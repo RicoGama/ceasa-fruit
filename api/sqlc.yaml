@@ -47,6 +47,14 @@ sql:
               import: github.com/RicoGama/ceasa-fruit/api/internal/money
               type: Percent
               pointer: true
+          - db_type: temperature_c
+            go_type: github.com/RicoGama/ceasa-fruit/api/internal/temperature.Celsius
+          - db_type: temperature_c
+            nullable: true
+            go_type:
+              import: github.com/RicoGama/ceasa-fruit/api/internal/temperature
+              type: Celsius
+              pointer: true
           - db_type: quantity_amount
             go_type: github.com/RicoGama/ceasa-fruit/api/internal/quantity.Quantity
           - db_type: quantity_amount

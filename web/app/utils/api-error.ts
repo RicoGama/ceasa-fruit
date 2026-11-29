@@ -96,6 +96,12 @@ const translations: Record<string, string> = {
   'days must be between 0 and 730': 'Os prazos vão de 0 a 730 dias',
   'each installment must be due after the previous one': 'Cada parcela precisa vencer depois da anterior (em ordem, sem repetir)',
   'invalid amount': 'Valor inválido',
+  // Locais de estoque
+  'stock location not found': 'Local de estoque não encontrado',
+  'a location with this name already exists': 'Já existe um local com este nome',
+  'highest temperature must be above the lowest': 'A temperatura máxima precisa ser maior que a mínima',
+  'there must always be a default location: mark another one as default first': 'Sempre há um local padrão: marque outro como padrão primeiro',
+  'the default location cannot be deactivated: mark another one as default first': 'O local padrão não pode ser inativado: marque outro como padrão primeiro',
   'invalid CNPJ': 'CNPJ inválido',
   'validation failed': 'Verifique os campos destacados',
   [STALE]: 'Outra pessoa salvou este registro enquanto você editava',

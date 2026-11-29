@@ -21,6 +21,7 @@ type Querier interface {
 	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
+	AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error)
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
 	AuditUserNames(ctx context.Context, ids []int64) ([]AuditUserNamesRow, error)
 	AuditVehicleNames(ctx context.Context, ids []int64) ([]AuditVehicleNamesRow, error)
@@ -37,6 +38,8 @@ type Querier interface {
 	ClaimPartyVersion(ctx context.Context, arg ClaimPartyVersionParams) (int64, error)
 	// Antes de marcar outra como principal (só pode haver uma por dono).
 	ClearBankAccountDefault(ctx context.Context, id int64) error
+	// Antes de marcar outro como padrão (só pode haver um).
+	ClearDefaultStockLocation(ctx context.Context, keepID int64) error
 	CompleteIdempotencyKey(ctx context.Context, arg CompleteIdempotencyKeyParams) error
 	// Marca o token como usado e devolve o usuário, numa operação só: dois
 	// pedidos simultâneos com o mesmo link não conseguem usá-lo duas vezes.
@@ -68,6 +71,7 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	// Registro de acessos (ver migration 00009).
 	CreateSessionLog(ctx context.Context, arg CreateSessionLogParams) (int64, error)
+	CreateStockLocation(ctx context.Context, arg CreateStockLocationParams) (StockLocation, error)
 	CreateSupplier(ctx context.Context, arg CreateSupplierParams) error
 	CreateSupplierProduct(ctx context.Context, arg CreateSupplierProductParams) error
 	// Queries de autenticação e senha.
@@ -79,6 +83,7 @@ type Querier interface {
 	// Inativa (não apaga: estoque e vendas vão apontar para o produto) e muda a
 	// versão, para quem estiver com a tela aberta não reativar sem perceber.
 	DeactivateProduct(ctx context.Context, id int64) (int64, error)
+	DeactivateStockLocation(ctx context.Context, id int64) (int64, error)
 	DeactivateSupplier(ctx context.Context, partyID int64) (int64, error)
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
 	DeleteBankAccount(ctx context.Context, id int64) error
@@ -123,6 +128,7 @@ type Querier interface {
 	// Carrega o que uma requisição autenticada precisa numa consulta só,
 	// inclusive as permissões do papel: mudar um papel vale na próxima requisição.
 	GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error)
+	GetStockLocation(ctx context.Context, id int64) (StockLocation, error)
 	// sqlc.embed devolve as colunas de cada tabela agrupadas (row.Party, row.Supplier).
 	GetSupplier(ctx context.Context, id int64) (GetSupplierRow, error)
 	GetSupplierProduct(ctx context.Context, arg GetSupplierProductParams) (GetSupplierProductRow, error)
@@ -166,6 +172,8 @@ type Querier interface {
 	ListProducts(ctx context.Context, arg ListProductsParams) ([]Product, error)
 	// Papéis de acesso e suas permissões (ver migration 00006).
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
+	ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error)
 	// Fornecedor × produto (ver migration 00008).
 	ListSupplierProducts(ctx context.Context, supplierID int64) ([]ListSupplierProductsRow, error)
 	ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([]ListSuppliersRow, error)
@@ -193,6 +201,9 @@ type Querier interface {
 	// 50 tentativas disparadas juntas são checadas uma de cada vez, e não passam
 	// todas pela contagem antes de alguma falha ser gravada.
 	LockLoginEmail(ctx context.Context, email string) error
+	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
+	// ao mesmo tempo não podem acabar com dois padrões).
+	LockStockLocations(ctx context.Context) error
 	// Falhas "de verdade" recentes deste e-mail desde o último login certo, da
 	// mais nova para a mais velha (as recusadas por bloqueio não contam).
 	RecentEmailFailures(ctx context.Context, arg RecentEmailFailuresParams) ([]time.Time, error)
@@ -232,6 +243,7 @@ type Querier interface {
 	UpdateProductPackaging(ctx context.Context, arg UpdateProductPackagingParams) (int64, error)
 	// Papel do sistema (key = 'admin') nunca é alterado por aqui.
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (int64, error)
+	UpdateStockLocation(ctx context.Context, arg UpdateStockLocationParams) (StockLocation, error)
 	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateSupplierProduct(ctx context.Context, arg UpdateSupplierProductParams) (int64, error)

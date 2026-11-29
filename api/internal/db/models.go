@@ -9,6 +9,7 @@ import (
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
+	"github.com/RicoGama/ceasa-fruit/api/internal/temperature"
 )
 
 type AccessLog struct {
@@ -278,6 +279,20 @@ type State struct {
 	Code   string
 	IbgeID int16
 	Name   string
+}
+
+type StockLocation struct {
+	ID        int64
+	Name      string
+	Kind      string
+	MinTemp   *temperature.Celsius
+	MaxTemp   *temperature.Celsius
+	IsDefault bool
+	Notes     *string
+	Active    bool
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Supplier struct {

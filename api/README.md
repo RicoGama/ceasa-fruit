@@ -429,6 +429,23 @@ make help
 - **Sem multi-tenant**: um servidor e um banco por cliente, dentro do box.
   Novo cliente = nova instalação (mesmo código, outro servidor).
 
+## Locais de estoque
+
+`internal/stocklocation`: o box, as câmaras frias, um depósito (migration `00020`).
+
+- **Tipos:** `box`, `cold_room`, `warehouse`, `other`. Só a câmara fria tem
+  faixa de temperatura (`minTemp`, `maxTemp`); nos outros é ignorada.
+- **Temperatura:** tipo `temperature.Celsius` (décimos de grau, ponto fixo,
+  como dinheiro e quantidade), domain `temperature_c` (NUMERIC(4,1), de -50 a
+  60 °C). Na API: texto `"-1.5"`. O monitoramento das câmaras vai usar o mesmo tipo.
+- **Local padrão:** para onde a mercadoria vai quando ninguém escolhe. Sempre
+  existe um (a instalação cria o "Box"): ele só deixa de ser quando outro é
+  marcado, e não pode ser inativado. Uma trava no banco
+  (`pg_advisory_xact_lock`) impede dois padrões quando duas pessoas marcam ao
+  mesmo tempo.
+- **Permissões:** ver, todos; cadastrar e alterar, `stock_locations.edit`
+  (gerente por padrão).
+
 ## Condições de pagamento
 
 `internal/paymentterm`: "à vista", "30 dias", "7/14/21"... (migration `00019`).

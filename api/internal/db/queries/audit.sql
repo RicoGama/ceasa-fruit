@@ -56,3 +56,6 @@ FROM financial_institutions WHERE ispb::bigint = ANY (@ids::bigint[]);
 
 -- name: AuditPaymentTermNames :many
 SELECT id, name FROM payment_terms WHERE id = ANY (@ids::bigint[]);
+
+-- name: AuditStockLocationNames :many
+SELECT id, name FROM stock_locations WHERE id = ANY (@ids::bigint[]);

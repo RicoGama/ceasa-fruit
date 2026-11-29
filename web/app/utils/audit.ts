@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -19,6 +19,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   driver: 'Motorista',
   certificate: 'Certificado digital',
   payment_term: 'Condição de pagamento',
+  stock_location: 'Local de estoque',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -32,6 +33,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'driver': return '/app/fleet/drivers'
     case 'certificate': return '/app/settings/certificate'
     case 'payment_term': return '/app/settings/payment-terms'
+    case 'stock_location': return '/app/settings/stock-locations'
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -54,6 +56,7 @@ export const auditTableLabels: Record<string, string> = {
   digital_certificates: 'Certificado digital',
   bank_accounts: 'Conta bancária',
   payment_terms: 'Condição de pagamento',
+  stock_locations: 'Local de estoque',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -157,6 +160,9 @@ const fieldLabels: Record<string, string> = {
   // condição de pagamento
   days: 'Prazos (dias)',
   default_payment_term_id: 'Condição de pagamento padrão',
+  // local de estoque
+  min_temp: 'Temperatura mínima',
+  max_temp: 'Temperatura máxima',
 }
 
 // Campos da própria ligação que não interessam na tela.
@@ -170,6 +176,8 @@ export function auditFieldLabel(table: string, field: string) {
   if (table === 'vehicles' && field === 'description') return 'Descrição'
   if (table === 'roles' && field === 'name') return 'Nome do papel'
   if (table === 'bank_accounts' && field === 'number') return 'Conta'
+  if (table === 'stock_locations' && field === 'is_default') return 'Local padrão'
+  if (table === 'stock_locations' && field === 'kind') return 'Tipo de local'
   return fieldLabels[field] ?? field
 }
 
@@ -192,7 +200,9 @@ const enumLabels: Record<string, Record<string, string>> = {
   category: productCategoryLabels,
   stock_unit: stockUnitLabels,
   tax_regime: taxRegimeLabels,
-  kind: vehicleKindLabels,
+  // "kind" existe no veículo e no local de estoque; os valores não se repetem
+  // (fora "other", que é "Outro" nos dois).
+  kind: { ...vehicleKindLabels, ...stockLocationKindLabels },
   account_type: bankAccountTypeLabels,
 }
 
@@ -238,6 +248,9 @@ export function auditValue(field: string, value: unknown, refs: Record<string, s
       return permissionText(s)
     case 'license_expires_on':
       return new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR')
+    case 'min_temp':
+    case 'max_temp':
+      return `${s.replace('.', ',')}\u00a0°C`
     case 'days':
       return Array.isArray(value) ? `${(value as number[]).join('/')} (${termDescription(value as number[])})` : s
     case 'not_before':

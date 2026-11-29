@@ -552,6 +552,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List stock locations (box, cold rooms...) */
+        get: operations["list-stock-locations"];
+        put?: never;
+        /** Create a stock location */
+        post: operations["create-stock-location"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock-locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One stock location */
+        get: operations["get-stock-location"];
+        /** Update a stock location */
+        put: operations["update-stock-location"];
+        post?: never;
+        /** Deactivate a stock location */
+        delete: operations["deactivate-stock-location"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -802,7 +839,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -1110,7 +1147,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -1587,6 +1624,15 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PaymentTerm"][];
         };
+        ListOutputBody7: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody7.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["StockLocation"][];
+        };
         ListSuppliersOutputBody: {
             /**
              * Format: uri
@@ -1640,6 +1686,29 @@ export interface components {
             motion: boolean | null;
             /** Format: float */
             speedKmh: number;
+        };
+        LocationFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LocationFields.json
+             */
+            readonly $schema?: string;
+            isDefault?: boolean;
+            /** @enum {string} */
+            kind: "box" | "cold_room" | "warehouse" | "other";
+            /**
+             * @description Cold room only
+             * @example 2.5
+             */
+            maxTemp?: string;
+            /**
+             * @description Cold room only
+             * @example 2.5
+             */
+            minTemp?: string;
+            name: string;
+            notes?: string;
         };
         LoginInputBody: {
             /**
@@ -1962,7 +2031,7 @@ export interface components {
             isAdmin: boolean;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -1977,7 +2046,7 @@ export interface components {
             readonly $schema?: string;
             description?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -1995,7 +2064,7 @@ export interface components {
             readonly $schema?: string;
             description?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -2015,6 +2084,38 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+        };
+        StockLocation: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StockLocation.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** Format: int64 */
+            id: number;
+            /** @description Where goods go when nobody chooses */
+            isDefault: boolean;
+            /** @enum {string} */
+            kind: "box" | "cold_room" | "warehouse" | "other";
+            /**
+             * @description Cold room: highest working temperature (°C)
+             * @example 2.5
+             */
+            maxTemp: string;
+            /**
+             * @description Cold room: lowest working temperature (°C)
+             * @example 2.5
+             */
+            minTemp: string;
+            /** @example Câmara 1 */
+            name: string;
+            notes: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
         };
         Supplier: {
             /**
@@ -2393,6 +2494,32 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        UpdateInputBody2: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody2.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            isDefault?: boolean;
+            /** @enum {string} */
+            kind: "box" | "cold_room" | "warehouse" | "other";
+            /**
+             * @description Cold room only
+             * @example 2.5
+             */
+            maxTemp?: string;
+            /**
+             * @description Cold room only
+             * @example 2.5
+             */
+            minTemp?: string;
+            name: string;
+            notes?: string;
+            /** Format: int32 */
+            version: number;
+        };
         UpdateUserInputBody: {
             /**
              * Format: uri
@@ -2581,7 +2708,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "all";
                 before?: number;
             };
             header?: never;
@@ -2618,7 +2745,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location";
                 entityId: number;
             };
             cookie?: never;
@@ -3602,7 +3729,7 @@ export interface operations {
     "payment-term-schedule": {
         parameters: {
             query: {
-                /** @description Days of each installment, e.g. 7,14,21 */
+                /** @description Days of each installment, one parameter each: days=7&days=14&days=21 */
                 days: number[];
                 /** @description Total, e.g. 1500.00 */
                 amount: string;
@@ -4054,6 +4181,165 @@ export interface operations {
         };
     };
     "delete-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-stock-locations": {
+        parameters: {
+            query?: {
+                includeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody7"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-stock-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLocation"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-stock-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLocation"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-stock-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody2"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLocation"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "deactivate-stock-location": {
         parameters: {
             query?: never;
             header?: never;

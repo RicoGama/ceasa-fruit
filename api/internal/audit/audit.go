@@ -42,6 +42,8 @@ var entityPermissions = map[string][]auth.Permission{
 	"certificate": {auth.CertificateManage},
 	// condições de pagamento: quem cadastra vê o histórico
 	"payment_term": {auth.PaymentTermsEdit},
+	// locais de estoque
+	"stock_location": {auth.StockLocationsEdit},
 }
 
 // Campos que apontam para outro cadastro: a resposta traz o nome em refs.
@@ -88,7 +90,7 @@ type AuditEvent struct {
 	ID         int64         `json:"id" doc:"Id of the newest row of the event (for keys and pagination)"`
 	OccurredAt time.Time     `json:"occurredAt"`
 	Actor      *AuditRef     `json:"actor" doc:"null = the system (sync, seed, script)"`
-	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term"`
+	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location"`
 	EntityID   int64         `json:"entityId"`
 	EntityName string        `json:"entityName"`
 	Changes    []AuditChange `json:"changes"`
@@ -107,7 +109,7 @@ type historyBody struct {
 type historyOutput struct{ Body historyBody }
 
 type entityInput struct {
-	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term"`
+	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location"`
 	EntityID   int64  `path:"entityId" minimum:"1"`
 	Before     int64  `query:"before" minimum:"0" doc:"Only rows older than this id"`
 }
@@ -115,7 +117,7 @@ type entityInput struct {
 type listInput struct {
 	Days       int32  `query:"days" minimum:"1" maximum:"366" default:"7"`
 	ActorID    int64  `query:"actorId" minimum:"0" doc:"Only changes made by this user"`
-	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,all" default:"all"`
+	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,all" default:"all"`
 	Before     int64  `query:"before" minimum:"0"`
 }
 
@@ -351,6 +353,8 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCompanyNames(ctx, list))(func(r db.AuditCompanyNamesRow) { add(r.ID, r.Name) })
 		case "certificate":
 			err = collect(tx.AuditCertificateNames(ctx, list))(func(r db.AuditCertificateNamesRow) { add(r.ID, r.Name) })
+		case "stock_location":
+			err = collect(tx.AuditStockLocationNames(ctx, list))(func(r db.AuditStockLocationNamesRow) { add(r.ID, r.Name) })
 		case "payment_term":
 			err = collect(tx.AuditPaymentTermNames(ctx, list))(func(r db.AuditPaymentTermNamesRow) { add(r.ID, r.Name) })
 		case "bank":

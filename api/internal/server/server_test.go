@@ -128,6 +128,9 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		"list-payment-terms":    true,
 		"get-payment-term":      true,
 		"payment-term-schedule": true,
+		// locais de estoque: entrada e saída de mercadoria escolhem um
+		"list-stock-locations": true,
+		"get-stock-location":   true,
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

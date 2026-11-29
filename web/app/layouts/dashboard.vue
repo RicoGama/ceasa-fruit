@@ -62,6 +62,7 @@ const adminLinks = computed<NavigationMenuItem[]>(() => {
       { label: 'Bancos', icon: 'i-lucide-landmark', to: '/app/settings/banks' },
     )
   }
+  if (auth.can('stock_locations.edit')) items.push({ label: 'Locais de estoque', icon: 'i-lucide-warehouse', to: '/app/settings/stock-locations' })
   if (auth.can('payment_terms.edit')) items.push({ label: 'Condições de pagamento', icon: 'i-lucide-calendar-clock', to: '/app/settings/payment-terms' })
   if (auth.can('certificate.manage')) {
     items.push({

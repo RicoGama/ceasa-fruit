@@ -249,7 +249,8 @@
               "vehicle",
               "driver",
               "certificate",
-              "payment_term"
+              "payment_term",
+              "stock_location"
             ],
             "type": "string"
           },
@@ -1220,6 +1221,7 @@
                 "fleet.view",
                 "fleet.edit",
                 "payment_terms.edit",
+                "stock_locations.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -2545,6 +2547,30 @@
         ],
         "type": "object"
       },
+      "ListOutputBody7": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody7.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockLocation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ListSuppliersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -2684,6 +2710,62 @@
           "course",
           "ignition",
           "motion"
+        ],
+        "type": "object"
+      },
+      "LocationFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LocationFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "box",
+              "cold_room",
+              "warehouse",
+              "other"
+            ],
+            "type": "string"
+          },
+          "maxTemp": {
+            "description": "Cold room only",
+            "examples": [
+              "2.5"
+            ],
+            "pattern": "^-?\\d{1,2}(\\.\\d)?$",
+            "type": "string"
+          },
+          "minTemp": {
+            "description": "Cold room only",
+            "examples": [
+              "2.5"
+            ],
+            "pattern": "^-?\\d{1,2}(\\.\\d)?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
         ],
         "type": "object"
       },
@@ -3667,6 +3749,7 @@
                 "fleet.view",
                 "fleet.edit",
                 "payment_terms.edit",
+                "stock_locations.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3732,6 +3815,7 @@
                 "fleet.view",
                 "fleet.edit",
                 "payment_terms.edit",
+                "stock_locations.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3805,6 +3889,7 @@
                 "fleet.view",
                 "fleet.edit",
                 "payment_terms.edit",
+                "stock_locations.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3860,6 +3945,89 @@
         "required": [
           "total",
           "installments"
+        ],
+        "type": "object"
+      },
+      "StockLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StockLocation.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isDefault": {
+            "description": "Where goods go when nobody chooses",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "box",
+              "cold_room",
+              "warehouse",
+              "other"
+            ],
+            "type": "string"
+          },
+          "maxTemp": {
+            "description": "Cold room: highest working temperature (°C)",
+            "examples": [
+              "2.5"
+            ],
+            "pattern": "^-?\\d{1,2}(\\.\\d)?$",
+            "type": "string"
+          },
+          "minTemp": {
+            "description": "Cold room: lowest working temperature (°C)",
+            "examples": [
+              "2.5"
+            ],
+            "pattern": "^-?\\d{1,2}(\\.\\d)?$",
+            "type": "string"
+          },
+          "name": {
+            "examples": [
+              "Câmara 1"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "minTemp",
+          "maxTemp",
+          "isDefault",
+          "notes",
+          "active",
+          "version",
+          "updatedAt"
         ],
         "type": "object"
       },
@@ -4932,6 +5100,72 @@
         ],
         "type": "object"
       },
+      "UpdateInputBody2": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody2.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "box",
+              "cold_room",
+              "warehouse",
+              "other"
+            ],
+            "type": "string"
+          },
+          "maxTemp": {
+            "description": "Cold room only",
+            "examples": [
+              "2.5"
+            ],
+            "pattern": "^-?\\d{1,2}(\\.\\d)?$",
+            "type": "string"
+          },
+          "minTemp": {
+            "description": "Cold room only",
+            "examples": [
+              "2.5"
+            ],
+            "pattern": "^-?\\d{1,2}(\\.\\d)?$",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "version",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
       "UpdateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -5462,6 +5696,7 @@
                 "driver",
                 "certificate",
                 "payment_term",
+                "stock_location",
                 "all"
               ],
               "type": "string"
@@ -5533,7 +5768,8 @@
                 "vehicle",
                 "driver",
                 "certificate",
-                "payment_term"
+                "payment_term",
+                "stock_location"
               ],
               "type": "string"
             }
@@ -5600,6 +5836,7 @@
           "fleet.view",
           "payment_terms.edit",
           "products.view",
+          "stock_locations.edit",
           "suppliers.view",
           "users.manage"
         ]
@@ -7112,13 +7349,13 @@
         "operationId": "payment-term-schedule",
         "parameters": [
           {
-            "description": "Days of each installment, e.g. 7,14,21",
-            "explode": false,
+            "description": "Days of each installment, one parameter each: days=7\u0026days=14\u0026days=21",
+            "explode": true,
             "in": "query",
             "name": "days",
             "required": true,
             "schema": {
-              "description": "Days of each installment, e.g. 7,14,21",
+              "description": "Days of each installment, one parameter each: days=7\u0026days=14\u0026days=21",
               "items": {
                 "format": "int64",
                 "type": "integer"
@@ -7920,6 +8157,245 @@
         ],
         "x-permissions": [
           "users.manage"
+        ]
+      }
+    },
+    "/stock-locations": {
+      "get": {
+        "operationId": "list-stock-locations",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody7"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List stock locations (box, cold rooms...)",
+        "tags": [
+          "Stock locations"
+        ]
+      },
+      "post": {
+        "operationId": "create-stock-location",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockLocation"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Create a stock location",
+        "tags": [
+          "Stock locations"
+        ],
+        "x-permissions": [
+          "stock_locations.edit"
+        ]
+      }
+    },
+    "/stock-locations/{id}": {
+      "delete": {
+        "operationId": "deactivate-stock-location",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Deactivate a stock location",
+        "tags": [
+          "Stock locations"
+        ],
+        "x-permissions": [
+          "stock_locations.edit"
+        ]
+      },
+      "get": {
+        "operationId": "get-stock-location",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockLocation"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "One stock location",
+        "tags": [
+          "Stock locations"
+        ]
+      },
+      "put": {
+        "operationId": "update-stock-location",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody2"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockLocation"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Update a stock location",
+        "tags": [
+          "Stock locations"
+        ],
+        "x-permissions": [
+          "stock_locations.edit"
         ]
       }
     },

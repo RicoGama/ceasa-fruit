@@ -131,6 +131,14 @@ export function toOptions<T extends Record<string, string>>(labels: T) {
 }
 
 // --- Frota ---------------------------------------------------------------------
+// Locais de estoque.
+export const stockLocationKindLabels = {
+  box: 'Box',
+  cold_room: 'Câmara fria',
+  warehouse: 'Depósito',
+  other: 'Outro',
+} as const
+
 export const vehicleKindLabels = {
   truck: 'Caminhão',
   van: 'Van / furgão',

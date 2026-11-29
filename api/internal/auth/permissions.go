@@ -35,8 +35,11 @@ const (
 	// PaymentTermsEdit: cadastrar e alterar as condições de pagamento
 	// (ver e usar nas vendas e compras, todos podem).
 	PaymentTermsEdit Permission = "payment_terms.edit"
-	QueuesView       Permission = "queues.view" // painel da fila de tarefas
-	AuditView        Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
+	// StockLocationsEdit: cadastrar e alterar os locais de estoque (box,
+	// câmaras frias). Ver, todos podem.
+	StockLocationsEdit Permission = "stock_locations.edit"
+	QueuesView         Permission = "queues.view" // painel da fila de tarefas
+	AuditView          Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
 
 // All é o catálogo completo, na ordem em que aparece na tela.
@@ -46,6 +49,7 @@ var All = []Permission{
 	ProductsView, ProductsEdit,
 	FleetView, FleetEdit,
 	PaymentTermsEdit,
+	StockLocationsEdit,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,
 }
 

@@ -274,6 +274,35 @@ func (q *Queries) AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleN
 	return items, nil
 }
 
+const auditStockLocationNames = `-- name: AuditStockLocationNames :many
+SELECT id, name FROM stock_locations WHERE id = ANY ($1::bigint[])
+`
+
+type AuditStockLocationNamesRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditStockLocationNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditStockLocationNamesRow
+	for rows.Next() {
+		var i AuditStockLocationNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditUserNames = `-- name: AuditUserNames :many
 
 SELECT id, name FROM users WHERE id = ANY ($1::bigint[])
