@@ -50,6 +50,7 @@ export const auditTableLabels: Record<string, string> = {
   drivers: 'Motorista',
   vehicles: 'Veículo',
   digital_certificates: 'Certificado digital',
+  bank_accounts: 'Conta bancária',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -137,10 +138,23 @@ const fieldLabels: Record<string, string> = {
   not_after: 'Vencimento',
   uploaded_by: 'Enviado por',
   replaced_at: 'Substituído em',
+  // conta bancária
+  ispb: 'Banco',
+  legacy_bank: 'Banco (digitado antes da lista)',
+  branch: 'Agência',
+  branch_digit: 'Dígito da agência',
+  number_digit: 'Dígito da conta',
+  account_type: 'Tipo de conta',
+  holder_document: 'CPF/CNPJ do titular',
+  label: 'Apelido',
+  is_default: 'Conta principal',
+  issues_boleto: 'Emite boleto',
+  boleto_wallet: 'Carteira',
+  boleto_agreement: 'Convênio',
 }
 
 // Campos da própria ligação que não interessam na tela.
-const hiddenFields = new Set(['supplier_id', 'party_id', 'role_id@role_permissions', 'product_id@product_packagings'])
+const hiddenFields = new Set(['supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
 
 export function auditFieldVisible(table: string, field: string) {
   return !hiddenFields.has(field) && !hiddenFields.has(`${field}@${table}`)
@@ -149,6 +163,7 @@ export function auditFieldVisible(table: string, field: string) {
 export function auditFieldLabel(table: string, field: string) {
   if (table === 'vehicles' && field === 'description') return 'Descrição'
   if (table === 'roles' && field === 'name') return 'Nome do papel'
+  if (table === 'bank_accounts' && field === 'number') return 'Conta'
   return fieldLabels[field] ?? field
 }
 
@@ -171,6 +186,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   stock_unit: stockUnitLabels,
   tax_regime: taxRegimeLabels,
   kind: vehicleKindLabels,
+  account_type: bankAccountTypeLabels,
 }
 
 // Texto de cada permissão ("Fornecedores: Ver").
@@ -188,10 +204,13 @@ export function auditValue(field: string, value: unknown, refs: Record<string, s
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
   const s = String(value)
   if (refKinds[field]) return refs[`${refKinds[field]}:${s}`] ?? `#${s}`
+  // Banco: a API manda o nome em refs pela chave numérica do ISPB ("bank:60701190").
+  if (field === 'ispb') return refs[`bank:${Number(s)}`] ?? `ISPB ${s}`
   if (enumLabels[field]?.[s]) return enumLabels[field][s]!
   switch (field) {
     case 'document':
     case 'bank_account_holder_document':
+    case 'holder_document':
       return formatDocument(s)
     case 'phone':
     case 'whatsapp':
@@ -231,6 +250,10 @@ export function auditRowTitle(table: string, fields: { name: string, old?: unkno
   const label = auditTableLabels[table] ?? table
   if (table === 'role_permissions') return `${label}: ${permissionText(String(get('permission')))}`
   if (table === 'supplier_products') return `${label}: ${auditValue('product_id', get('product_id'), refs)}`
+  if (table === 'bank_accounts') {
+    const bank = get('ispb') ? auditValue('ispb', get('ispb'), refs) : String(get('legacy_bank') ?? '')
+    return `${label}: ${bank}, ag. ${String(get('branch') ?? '')}, conta ${String(get('number') ?? '')}`
+  }
   const name = get('name') ?? get('plate') ?? get('legal_name') ?? get('holder_name')
   return name ? `${label}: ${String(name)}` : label
 }

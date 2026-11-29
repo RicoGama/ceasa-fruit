@@ -327,6 +327,9 @@ func (h *handler) update(ctx context.Context, in *updateCustomerInput) (*custome
 		if err := party.SaveContacts(ctx, s, in.ID, f.Contacts); err != nil {
 			return err
 		}
+		if err := party.SaveBankAccounts(ctx, s, in.ID, f.BankAccounts); err != nil {
+			return err
+		}
 		out, err = load(ctx, s, in.ID)
 		return err
 	})
@@ -369,10 +372,14 @@ func load(ctx context.Context, s Store, id int64) (Customer, error) {
 	if err != nil {
 		return Customer{}, err
 	}
+	accounts, err := s.ListPartyBankAccounts(ctx, &id)
+	if err != nil {
+		return Customer{}, err
+	}
 	c := row.Customer
 	return Customer{
 		ID:            c.PartyID,
-		Party:         party.FromDB(row.Party, row.CityName, row.CityState, contacts),
+		Party:         party.FromDB(row.Party, row.CityName, row.CityState, contacts, accounts),
 		CustomerType:  c.CustomerType,
 		CeasaPavilion: c.CeasaPavilion,
 		CeasaBox:      c.CeasaBox,

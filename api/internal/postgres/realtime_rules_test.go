@@ -157,7 +157,10 @@ func TestEveryTableIsAudited(t *testing.T) {
 	}
 	rows, err := pool.Query(ctx, `
 		SELECT c.relname,
-		       coalesce(bool_or(tg.tgtype & 4 > 0 AND tg.tgtype & 16 > 0 AND tg.tgtype & 8 > 0), false)
+		       -- inclusão (4), exclusão (8) e alteração (16): cada uma em algum
+		       -- gatilho de histórico (uma tabela pode dividir por dono, como
+		       -- bank_accounts: um gatilho para a pessoa, outro para a empresa)
+		       coalesce(bool_or(tg.tgtype & 4 > 0) AND bool_or(tg.tgtype & 8 > 0) AND bool_or(tg.tgtype & 16 > 0), false)
 		FROM pg_class c
 		JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
 		LEFT JOIN pg_trigger tg ON tg.tgrelid = c.oid AND NOT tg.tgisinternal

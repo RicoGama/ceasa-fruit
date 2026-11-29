@@ -309,6 +309,227 @@
         ],
         "type": "object"
       },
+      "BankAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "accountType": {
+            "enum": [
+              "checking",
+              "savings",
+              "payment"
+            ],
+            "type": "string"
+          },
+          "boletoAgreement": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "boletoWallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branchDigit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holderDocument": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holderName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "institution": {
+            "$ref": "#/components/schemas/BankInstitution",
+            "description": "null = bank typed before the bank list and not recognized: ask to choose it"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "issuesBoleto": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "legacyBank": {
+            "description": "The bank as it was typed, when not recognized",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "numberDigit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "institution",
+          "legacyBank",
+          "branch",
+          "branchDigit",
+          "number",
+          "numberDigit",
+          "accountType",
+          "holderName",
+          "holderDocument",
+          "label",
+          "isDefault",
+          "issuesBoleto",
+          "boletoWallet",
+          "boletoAgreement"
+        ],
+        "type": "object"
+      },
+      "BankAccountInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accountType": {
+            "default": "checking",
+            "enum": [
+              "checking",
+              "savings",
+              "payment"
+            ],
+            "type": "string"
+          },
+          "boletoAgreement": {
+            "description": "Company only: agreement (convênio) / beneficiary code",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "boletoWallet": {
+            "description": "Company only: wallet (carteira)",
+            "maxLength": 10,
+            "type": "string"
+          },
+          "branch": {
+            "description": "Branch (agência), digits only",
+            "maxLength": 10,
+            "type": "string"
+          },
+          "branchDigit": {
+            "description": "Branch check digit, when the bank uses it",
+            "maxLength": 1,
+            "type": "string"
+          },
+          "holderDocument": {
+            "description": "Holder CPF/CNPJ, when it is not the owner",
+            "maxLength": 18,
+            "type": "string"
+          },
+          "holderName": {
+            "description": "Holder, when it is not the owner",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "id": {
+            "description": "Existing account (update); omit for a new one",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isDefault": {
+            "description": "Main account (only one; the first one if none is marked)",
+            "type": "boolean"
+          },
+          "ispb": {
+            "description": "Bank (ISPB, from GET /financial-institutions). Required, except to keep an old account whose bank was not recognized yet",
+            "pattern": "^[0-9]{8}$",
+            "type": "string"
+          },
+          "issuesBoleto": {
+            "description": "Company only: issues boletos through this account",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "Nickname, e.g. Collection account",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "number": {
+            "description": "BankAccount number, digits only",
+            "maxLength": 25,
+            "type": "string"
+          },
+          "numberDigit": {
+            "description": "BankAccount check digit (may be X)",
+            "maxLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch",
+          "number"
+        ],
+        "type": "object"
+      },
+      "BankInstitution": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ispb": {
+            "type": "string"
+          },
+          "listed": {
+            "description": "false = no longer in the Central Bank list",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ispb",
+          "code",
+          "shortName",
+          "name",
+          "listed"
+        ],
+        "type": "object"
+      },
       "BankListStatus": {
         "additionalProperties": false,
         "properties": {
@@ -666,6 +887,12 @@
             "readOnly": true,
             "type": "string"
           },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccount"
+            },
+            "type": "array"
+          },
           "city": {
             "$ref": "#/components/schemas/City"
           },
@@ -768,6 +995,7 @@
           "complement",
           "district",
           "city",
+          "bankAccounts",
           "version",
           "updatedAt"
         ],
@@ -1031,6 +1259,12 @@
           "alsoSupplier": {
             "type": "boolean"
           },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccount"
+            },
+            "type": "array"
+          },
           "blockedReason": {
             "type": [
               "string",
@@ -1176,6 +1410,7 @@
           "address",
           "payment",
           "contacts",
+          "bankAccounts",
           "version",
           "notes",
           "createdAt",
@@ -1197,6 +1432,13 @@
           },
           "address": {
             "$ref": "#/components/schemas/AddressInput"
+          },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountInput"
+            },
+            "maxItems": 10,
+            "type": "array"
           },
           "blockedReason": {
             "maxLength": 500,
@@ -1428,6 +1670,13 @@
           },
           "address": {
             "$ref": "#/components/schemas/AddressInput"
+          },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountInput"
+            },
+            "maxItems": 10,
+            "type": "array"
           },
           "blockedReason": {
             "maxLength": 500,
@@ -2482,6 +2731,12 @@
           "address": {
             "$ref": "#/components/schemas/Address"
           },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccount"
+            },
+            "type": "array"
+          },
           "contacts": {
             "items": {
               "$ref": "#/components/schemas/Contact"
@@ -2582,6 +2837,7 @@
           "address",
           "payment",
           "contacts",
+          "bankAccounts",
           "version",
           "notes"
         ],
@@ -2590,47 +2846,6 @@
       "Payment": {
         "additionalProperties": false,
         "properties": {
-          "bank": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "bankAccount": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "bankAccountHolder": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "bankAccountHolderDocument": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "bankAccountType": {
-            "enum": [
-              "checking",
-              "savings",
-              "payment"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "bankBranch": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "pixKey": {
             "type": [
               "string",
@@ -2653,47 +2868,13 @@
         },
         "required": [
           "pixKeyType",
-          "pixKey",
-          "bank",
-          "bankBranch",
-          "bankAccount",
-          "bankAccountType",
-          "bankAccountHolder",
-          "bankAccountHolderDocument"
+          "pixKey"
         ],
         "type": "object"
       },
       "PaymentInput": {
         "additionalProperties": false,
         "properties": {
-          "bank": {
-            "maxLength": 100,
-            "type": "string"
-          },
-          "bankAccount": {
-            "maxLength": 30,
-            "type": "string"
-          },
-          "bankAccountHolder": {
-            "maxLength": 150,
-            "type": "string"
-          },
-          "bankAccountHolderDocument": {
-            "maxLength": 18,
-            "type": "string"
-          },
-          "bankAccountType": {
-            "enum": [
-              "checking",
-              "savings",
-              "payment"
-            ],
-            "type": "string"
-          },
-          "bankBranch": {
-            "maxLength": 20,
-            "type": "string"
-          },
           "pixKey": {
             "maxLength": 100,
             "type": "string"
@@ -3494,6 +3675,12 @@
           "alsoCustomer": {
             "type": "boolean"
           },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccount"
+            },
+            "type": "array"
+          },
           "blockedReason": {
             "type": [
               "string",
@@ -3658,6 +3845,7 @@
           "address",
           "payment",
           "contacts",
+          "bankAccounts",
           "version",
           "notes",
           "createdAt",
@@ -3679,6 +3867,13 @@
           },
           "address": {
             "$ref": "#/components/schemas/AddressInput"
+          },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountInput"
+            },
+            "maxItems": 10,
+            "type": "array"
           },
           "blockedReason": {
             "maxLength": 500,
@@ -4049,6 +4244,13 @@
           "address": {
             "$ref": "#/components/schemas/AddressInput"
           },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountInput"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
           "blockedReason": {
             "maxLength": 500,
             "type": "string"
@@ -4308,6 +4510,13 @@
             "format": "uri",
             "readOnly": true,
             "type": "string"
+          },
+          "bankAccounts": {
+            "items": {
+              "$ref": "#/components/schemas/BankAccountInput"
+            },
+            "maxItems": 10,
+            "type": "array"
           },
           "cityId": {
             "format": "int32",

@@ -5,14 +5,12 @@ INSERT INTO parties (
     person_type, document, legal_name, trade_name,
     state_registration, taxpayer_type, email, phone, whatsapp,
     postal_code, street, number, complement, district, city_id,
-    pix_key_type, pix_key, bank, bank_branch, bank_account, bank_account_type,
-    bank_account_holder, bank_account_holder_document, notes
+    pix_key_type, pix_key, notes
 ) VALUES (
     @person_type, @document, @legal_name, @trade_name,
     @state_registration, @taxpayer_type, @email, @phone, @whatsapp,
     @postal_code, @street, @number, @complement, @district, @city_id,
-    @pix_key_type, @pix_key, @bank, @bank_branch, @bank_account, @bank_account_type,
-    @bank_account_holder, @bank_account_holder_document, @notes
+    @pix_key_type, @pix_key, @notes
 )
 RETURNING id;
 
@@ -23,10 +21,7 @@ SET person_type = @person_type, document = @document, legal_name = @legal_name,
     taxpayer_type = @taxpayer_type, email = @email, phone = @phone, whatsapp = @whatsapp,
     postal_code = @postal_code, street = @street, number = @number,
     complement = @complement, district = @district, city_id = @city_id,
-    pix_key_type = @pix_key_type, pix_key = @pix_key, bank = @bank,
-    bank_branch = @bank_branch, bank_account = @bank_account,
-    bank_account_type = @bank_account_type, bank_account_holder = @bank_account_holder,
-    bank_account_holder_document = @bank_account_holder_document, notes = @notes,
+    pix_key_type = @pix_key_type, pix_key = @pix_key, notes = @notes,
     updated_at = now()
 WHERE id = @id;
 

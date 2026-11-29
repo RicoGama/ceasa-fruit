@@ -16,6 +16,7 @@ confiável): um servidor e um banco por cliente, sem multi-tenant.
 2e. Registro de acessos (só admin): quem entrou, quando, de qual aparelho, se está online e como saiu, inclusive tentativas que falharam ✅
 2f. Histórico de alterações em todos os cadastros: quem mudou o quê, quando, de quanto para quanto (botão "Histórico" em cada cadastro e página geral para o administrador) ✅
 2c. Tempo real em todas as telas: cadastros e alterações aparecem na hora para todo mundo ✅
+2j. Contas bancárias da empresa (com dados de boleto), dos fornecedores e dos clientes: várias por cadastro, banco escolhido da lista do Banco Central ✅
 2i. Lista de bancos do Banco Central (código, nome, ISPB), atualizada sozinha toda semana, para contas bancárias e cheques ✅
 2h. Certificado digital A1: envio pela tela, guardado criptografado no servidor, aviso de vencimento na tela e por e-mail ✅
 2g. Salvar duas vezes por causa do Wi-Fi não duplica nada: se a resposta se perdeu e a pessoa tenta de novo, o sistema reconhece o mesmo pedido e não grava outra vez ✅

@@ -75,6 +75,17 @@ const translations: Record<string, string> = {
   'could not download the Central Bank list (no internet?)': 'Não deu para baixar a lista do Banco Central agora (sem internet?). O sistema segue com a lista que já tem.',
   'automatic update of the bank list is turned off on this server': 'A atualização da lista de bancos está desligada neste servidor',
   'financial institution not found': 'Instituição financeira não encontrada',
+  // Contas bancárias
+  'bank is required': 'Escolha o banco',
+  'bank not found': 'Banco não encontrado na lista do Banco Central',
+  'invalid branch': 'Agência inválida (só números, até 5)',
+  'invalid branch digit': 'Dígito da agência inválido',
+  'invalid account number': 'Número da conta inválido',
+  'invalid account digit': 'Dígito da conta inválido',
+  'only one main bank account': 'Só uma conta pode ser a principal',
+  'bank account not found': 'Conta bancária não encontrada (recarregue a tela)',
+  'boleto settings are only for company accounts': 'Boleto só nas contas da empresa',
+  'at most 10 bank accounts': 'Máximo de 10 contas bancárias',
   'invalid CNPJ': 'CNPJ inválido',
   'validation failed': 'Verifique os campos destacados',
   [STALE]: 'Outra pessoa salvou este registro enquanto você editava',
@@ -154,7 +165,9 @@ export function apiFieldErrors(error: unknown): FormError[] {
     .filter(err => err.location?.startsWith('body.'))
     .map(err => ({
       // "body.contacts[1].name" -> "contacts.1.name" (o formato de caminho do UForm)
-      name: err.location!.slice('body.'.length).replace(/\[(\d+)\]/g, '.$1'),
+      name: err.location!.slice('body.'.length).replace(/\[(\d+)\]/g, '.$1')
+        // na tela o banco da conta é o campo "bank" (o objeto escolhido), na API é o ISPB
+        .replace(/^(bankAccounts\.\d+)\.ispb$/, '$1.bank'),
       message: translateApiMessage(err.message),
     }))
 }

@@ -27,6 +27,7 @@ type fakeStore struct {
 	parties   map[int64]db.Party
 	suppliers map[int64]db.Supplier
 	contacts  map[int64][]db.PartyContact
+	accounts  []db.BankAccount
 	nextID    int64
 }
 
@@ -447,4 +448,72 @@ func TestDeactivateAndListByStatus(t *testing.T) {
 	if resp := env.api.Get("/suppliers?status=inactive"); !strings.Contains(resp.Body.String(), `"total":1`) {
 		t.Errorf("expected 1 inactive, got %s", resp.Body.String())
 	}
+}
+
+// --- Contas bancárias (em memória) --------------------------------------------------
+// O banco falso conhece só o Itaú (60701190).
+
+func (f *fakeStore) ListPartyBankAccounts(_ context.Context, partyID *int64) ([]db.ListPartyBankAccountsRow, error) {
+	var out []db.ListPartyBankAccountsRow
+	for _, a := range f.accounts {
+		if a.PartyID != nil && partyID != nil && *a.PartyID == *partyID {
+			out = append(out, db.ListPartyBankAccountsRow{BankAccount: a,
+				BankCode: new("341"), BankShortName: new("ITAÚ UNIBANCO S.A."), BankName: new("ITAÚ UNIBANCO S.A."), BankListed: new(true)})
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListCompanyBankAccounts(context.Context) ([]db.ListCompanyBankAccountsRow, error) {
+	return nil, nil
+}
+
+func (f *fakeStore) CreateBankAccount(_ context.Context, a db.CreateBankAccountParams) (int64, error) {
+	f.nextID++
+	f.accounts = append(f.accounts, db.BankAccount{ID: f.nextID, PartyID: a.PartyID, Ispb: a.Ispb, Branch: a.Branch,
+		BranchDigit: a.BranchDigit, Number: a.Number, NumberDigit: a.NumberDigit, AccountType: a.AccountType,
+		HolderName: a.HolderName, HolderDocument: a.HolderDocument, Label: a.Label, IsDefault: a.IsDefault, Position: a.Position})
+	return f.nextID, nil
+}
+
+func (f *fakeStore) UpdateBankAccount(_ context.Context, a db.UpdateBankAccountParams) error {
+	for i := range f.accounts {
+		if f.accounts[i].ID == a.ID {
+			old := f.accounts[i]
+			f.accounts[i] = db.BankAccount{ID: a.ID, PartyID: old.PartyID, Ispb: a.Ispb, LegacyBank: a.LegacyBank,
+				Branch: a.Branch, BranchDigit: a.BranchDigit, Number: a.Number, NumberDigit: a.NumberDigit,
+				AccountType: a.AccountType, HolderName: a.HolderName, HolderDocument: a.HolderDocument,
+				Label: a.Label, IsDefault: a.IsDefault, Position: a.Position}
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) ClearBankAccountDefault(_ context.Context, id int64) error {
+	for i := range f.accounts {
+		if f.accounts[i].ID == id {
+			f.accounts[i].IsDefault = false
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) DeleteBankAccount(_ context.Context, id int64) error {
+	for i := range f.accounts {
+		if f.accounts[i].ID == id {
+			f.accounts = append(f.accounts[:i:i], f.accounts[i+1:]...)
+			return nil
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) ListFinancialInstitutionsByISPB(_ context.Context, ispbs []string) ([]db.ListFinancialInstitutionsByISPBRow, error) {
+	var out []db.ListFinancialInstitutionsByISPBRow
+	for _, i := range ispbs {
+		if i == "60701190" {
+			out = append(out, db.ListFinancialInstitutionsByISPBRow{Ispb: i, Listed: true})
+		}
+	}
+	return out, nil
 }

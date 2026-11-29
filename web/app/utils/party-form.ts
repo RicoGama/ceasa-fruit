@@ -30,13 +30,8 @@ export function emptyPartyState() {
     payment: {
       pixKeyType: undefined as Payment['pixKeyType'],
       pixKey: '',
-      bank: '',
-      bankBranch: '',
-      bankAccount: '',
-      bankAccountType: undefined as Payment['bankAccountType'],
-      bankAccountHolder: '',
-      bankAccountHolderDocument: '',
     },
+    bankAccounts: [] as BankAccountRow[],
     contacts: [] as ContactRow[],
     notes: '',
   }
@@ -46,7 +41,7 @@ export type PartyState = ReturnType<typeof emptyPartyState>
 // A pessoa como a API devolve (Supplier, Customer e PartyMatch têm estes campos).
 export type PartyData = Pick<PartyMatch,
   'personType' | 'document' | 'legalName' | 'tradeName' | 'stateRegistration' | 'taxpayerType'
-  | 'email' | 'phone' | 'whatsapp' | 'address' | 'payment' | 'contacts' | 'notes'>
+  | 'email' | 'phone' | 'whatsapp' | 'address' | 'payment' | 'contacts' | 'notes' | 'bankAccounts'>
 
 // Converte a pessoa que veio da API para o estado da tela.
 export function partyStateFrom(p: PartyData): PartyState {
@@ -72,13 +67,8 @@ export function partyStateFrom(p: PartyData): PartyState {
     payment: {
       pixKeyType: p.payment.pixKeyType ?? undefined,
       pixKey: v(p.payment.pixKey),
-      bank: v(p.payment.bank),
-      bankBranch: v(p.payment.bankBranch),
-      bankAccount: v(p.payment.bankAccount),
-      bankAccountType: p.payment.bankAccountType ?? undefined,
-      bankAccountHolder: v(p.payment.bankAccountHolder),
-      bankAccountHolderDocument: p.payment.bankAccountHolderDocument ? formatDocument(p.payment.bankAccountHolderDocument) : '',
     },
+    bankAccounts: bankAccountRowsFrom(p.bankAccounts),
     contacts: (p.contacts ?? []).map(c => ({
       name: c.name, role: v(c.role), phone: formatPhone(c.phone), isWhatsapp: c.isWhatsapp, email: v(c.email),
     })),
@@ -115,13 +105,8 @@ export function partyBody(v: PartyState) {
     payment: {
       pixKeyType: v.payment.pixKeyType || undefined,
       pixKey: t(v.payment.pixKey),
-      bank: t(v.payment.bank),
-      bankBranch: t(v.payment.bankBranch),
-      bankAccount: t(v.payment.bankAccount),
-      bankAccountType: v.payment.bankAccountType || undefined,
-      bankAccountHolder: t(v.payment.bankAccountHolder),
-      bankAccountHolderDocument: t(v.payment.bankAccountHolderDocument),
     },
+    bankAccounts: bankAccountsBody(v.bankAccounts),
     contacts: v.contacts.map(c => ({
       name: c.name.trim(), role: t(c.role), phone: t(c.phone), isWhatsapp: c.isWhatsapp, email: t(c.email),
     })),
@@ -157,13 +142,8 @@ export const partySchema = z.object({
   payment: z.object({
     pixKeyType: z.string().optional(),
     pixKey: textField(100),
-    bank: textField(100),
-    bankBranch: textField(20),
-    bankAccount: textField(30),
-    bankAccountType: z.string().optional(),
-    bankAccountHolder: textField(150),
-    bankAccountHolderDocument: z.string().refine(v => !v || isValidDocument(v), 'CPF ou CNPJ inválido'),
   }),
+  bankAccounts: bankAccountsSchema,
   contacts: z.array(z.object({
     name: z.string().trim().min(1, 'Informe o nome').max(100),
     role: textField(60),

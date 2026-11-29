@@ -48,3 +48,8 @@ SELECT id::bigint AS id, (name || '/' || state_code)::text AS name FROM cities W
 -- name: AuditCertificateNames :many
 SELECT id, ('Certificado de ' || holder_name || ', vence em ' || to_char(not_after AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY'))::text AS name
 FROM digital_certificates WHERE id = ANY (@ids::bigint[]);
+
+-- name: AuditBankNames :many
+-- O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
+SELECT ispb::bigint AS id, (coalesce(code || ' · ', '') || name)::text AS name
+FROM financial_institutions WHERE ispb::bigint = ANY (@ids::bigint[]);

@@ -33,6 +33,7 @@ function toState(c?: Company | null) {
     complement: c?.complement ?? '',
     district: c?.district ?? '',
     city: (c?.city ?? null) as City | null,
+    bankAccounts: bankAccountRowsFrom(c?.bankAccounts),
     // Versão lida (concorrência otimista): vai junto ao salvar.
     version: c?.version ?? 0,
   }
@@ -82,6 +83,7 @@ const schema = z.object({
   document: z.string().refine(v => !v || (onlyDigits(v).length === 14 && isValidDocument(v)), 'CNPJ inválido'),
   email: z.union([z.literal(''), z.email('E-mail inválido')]),
   postalCode: z.string().refine(v => !v || onlyDigits(v).length === 8, 'CEP inválido'),
+  bankAccounts: bankAccountsSchema,
 })
 
 const taxRegimeItems = toOptions(taxRegimeLabels)
@@ -128,6 +130,7 @@ async function onSubmit(_: FormSubmitEvent<unknown>) {
       complement: t(state.complement),
       district: t(state.district),
       cityId: state.city?.id,
+      bankAccounts: bankAccountsBody(state.bankAccounts, true),
       version: state.version,
     },
   })
@@ -237,6 +240,13 @@ async function onSubmit(_: FormSubmitEvent<unknown>) {
               <CityInput v-model="state.city" />
             </UFormField>
           </div>
+        </UPageCard>
+
+        <UPageCard
+          title="Contas bancárias"
+          description="Onde a empresa recebe e paga. Marque a que emite boleto e informe a carteira e o convênio do banco."
+        >
+          <BankAccountsEditor :accounts="state.bankAccounts" name="bankAccounts" for-company />
         </UPageCard>
       </UForm>
     </template>

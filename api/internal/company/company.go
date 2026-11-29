@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/bankaccount"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/document"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
@@ -36,8 +37,11 @@ type Company struct {
 	Complement        *string     `json:"complement"`
 	District          *string     `json:"district"`
 	City              *party.City `json:"city"`
-	Version           int32       `json:"version" doc:"Send it back on update (optimistic locking)"`
-	UpdatedAt         time.Time   `json:"updatedAt"`
+	// Contas bancárias da empresa (só para quem pode alterar a empresa; os
+	// demais recebem a lista vazia).
+	BankAccounts []bankaccount.BankAccount `json:"bankAccounts"`
+	Version      int32                     `json:"version" doc:"Send it back on update (optimistic locking)"`
+	UpdatedAt    time.Time                 `json:"updatedAt"`
 }
 
 type companyOutput struct {
@@ -60,6 +64,8 @@ type updateCompanyInput struct {
 		Complement        *string `json:"complement,omitempty" maxLength:"100"`
 		District          *string `json:"district,omitempty" maxLength:"100"`
 		CityID            *int32  `json:"cityId,omitempty" minimum:"1000000" maximum:"9999999"`
+		// Lista completa de contas (a que não vier é removida). Ausente = não mexe.
+		BankAccounts *[]bankaccount.BankAccountInput `json:"bankAccounts,omitempty" maxItems:"10"`
 	}
 }
 
@@ -89,6 +95,9 @@ func (in *updateCompanyInput) Resolve(huma.Context) []error {
 		}
 	} else {
 		b.PostalCode = nil
+	}
+	if b.BankAccounts != nil {
+		errs = append(errs, bankaccount.Normalize(*b.BankAccounts, "body.bankAccounts", true)...)
 	}
 	return errs
 }
@@ -149,6 +158,11 @@ func (h *handler) update(ctx context.Context, in *updateCompanyInput) (*companyO
 			}
 			return postgres.StaleError()
 		}
+		if b.BankAccounts != nil {
+			if err := bankaccount.Save(ctx, tx, bankaccount.Company, *b.BankAccounts, "body.bankAccounts"); err != nil {
+				return err
+			}
+		}
 		out, err = load(ctx, tx)
 		return err
 	})
@@ -180,6 +194,14 @@ func load(ctx context.Context, tx postgres.Tx) (Company, error) {
 	}
 	if c.CityID != nil && c.CityName != nil && c.CityState != nil {
 		out.City = &party.City{ID: *c.CityID, Name: *c.CityName, State: *c.CityState}
+	}
+	out.BankAccounts = []bankaccount.BankAccount{}
+	if s, ok := auth.FromContext(ctx); ok && s.Can(auth.CompanyEdit) {
+		rows, err := tx.ListCompanyBankAccounts(ctx)
+		if err != nil {
+			return Company{}, err
+		}
+		out.BankAccounts = bankaccount.FromCompanyRows(rows)
 	}
 	return out, nil
 }

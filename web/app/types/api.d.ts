@@ -764,6 +764,71 @@ export interface components {
             id: number;
             name: string;
         };
+        BankAccount: {
+            /** @enum {string} */
+            accountType: "checking" | "savings" | "payment";
+            boletoAgreement: string | null;
+            boletoWallet: string | null;
+            branch: string | null;
+            branchDigit: string | null;
+            holderDocument: string | null;
+            holderName: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @description null = bank typed before the bank list and not recognized: ask to choose it */
+            institution: components["schemas"]["BankInstitution"];
+            isDefault: boolean;
+            issuesBoleto: boolean;
+            label: string | null;
+            /** @description The bank as it was typed, when not recognized */
+            legacyBank: string | null;
+            number: string | null;
+            numberDigit: string | null;
+        };
+        BankAccountInput: {
+            /**
+             * @default checking
+             * @enum {string}
+             */
+            accountType: "checking" | "savings" | "payment";
+            /** @description Company only: agreement (convênio) / beneficiary code */
+            boletoAgreement?: string;
+            /** @description Company only: wallet (carteira) */
+            boletoWallet?: string;
+            /** @description Branch (agência), digits only */
+            branch: string;
+            /** @description Branch check digit, when the bank uses it */
+            branchDigit?: string;
+            /** @description Holder CPF/CNPJ, when it is not the owner */
+            holderDocument?: string;
+            /** @description Holder, when it is not the owner */
+            holderName?: string;
+            /**
+             * Format: int64
+             * @description Existing account (update); omit for a new one
+             */
+            id?: number;
+            /** @description Main account (only one; the first one if none is marked) */
+            isDefault?: boolean;
+            /** @description Bank (ISPB, from GET /financial-institutions). Required, except to keep an old account whose bank was not recognized yet */
+            ispb?: string;
+            /** @description Company only: issues boletos through this account */
+            issuesBoleto?: boolean;
+            /** @description Nickname, e.g. Collection account */
+            label?: string;
+            /** @description BankAccount number, digits only */
+            number: string;
+            /** @description BankAccount check digit (may be X) */
+            numberDigit?: string;
+        };
+        BankInstitution: {
+            code: string | null;
+            ispb: string;
+            /** @description false = no longer in the Central Bank list */
+            listed: boolean;
+            name: string;
+            shortName: string;
+        };
         BankListStatus: {
             /**
              * Format: uri
@@ -893,6 +958,7 @@ export interface components {
              * @example https://example.com/schemas/Company.json
              */
             readonly $schema?: string;
+            bankAccounts: components["schemas"]["BankAccount"][];
             city: components["schemas"]["City"];
             complement: string | null;
             district: string | null;
@@ -996,6 +1062,7 @@ export interface components {
             readonly $schema?: string;
             address: components["schemas"]["Address"];
             alsoSupplier: boolean;
+            bankAccounts: components["schemas"]["BankAccount"][];
             blockedReason: string | null;
             ceasaBox: string | null;
             ceasaPavilion: string | null;
@@ -1034,6 +1101,7 @@ export interface components {
              */
             readonly $schema?: string;
             address?: components["schemas"]["AddressInput"];
+            bankAccounts?: components["schemas"]["BankAccountInput"][];
             blockedReason?: string;
             ceasaBox?: string;
             ceasaPavilion?: string;
@@ -1109,6 +1177,7 @@ export interface components {
              */
             readonly $schema?: string;
             address?: components["schemas"]["AddressInput"];
+            bankAccounts?: components["schemas"]["BankAccountInput"][];
             blockedReason?: string;
             ceasaBox?: string;
             ceasaPavilion?: string;
@@ -1522,6 +1591,7 @@ export interface components {
              */
             readonly $schema?: string;
             address: components["schemas"]["Address"];
+            bankAccounts: components["schemas"]["BankAccount"][];
             contacts: components["schemas"]["Contact"][];
             document: string | null;
             email: string | null;
@@ -1544,25 +1614,11 @@ export interface components {
             whatsapp: string | null;
         };
         Payment: {
-            bank: string | null;
-            bankAccount: string | null;
-            bankAccountHolder: string | null;
-            bankAccountHolderDocument: string | null;
-            /** @enum {string|null} */
-            bankAccountType: "checking" | "savings" | "payment" | null;
-            bankBranch: string | null;
             pixKey: string | null;
             /** @enum {string|null} */
             pixKeyType: "cpf" | "cnpj" | "email" | "phone" | "random" | null;
         };
         PaymentInput: {
-            bank?: string;
-            bankAccount?: string;
-            bankAccountHolder?: string;
-            bankAccountHolderDocument?: string;
-            /** @enum {string} */
-            bankAccountType?: "checking" | "savings" | "payment";
-            bankBranch?: string;
             pixKey?: string;
             /** @enum {string} */
             pixKeyType?: "cpf" | "cnpj" | "email" | "phone" | "random";
@@ -1818,6 +1874,7 @@ export interface components {
             readonly $schema?: string;
             address: components["schemas"]["Address"];
             alsoCustomer: boolean;
+            bankAccounts: components["schemas"]["BankAccount"][];
             blockedReason: string | null;
             ceasaBox: string | null;
             ceasaPavilion: string | null;
@@ -1865,6 +1922,7 @@ export interface components {
              */
             readonly $schema?: string;
             address?: components["schemas"]["AddressInput"];
+            bankAccounts?: components["schemas"]["BankAccountInput"][];
             blockedReason?: string;
             ceasaBox?: string;
             ceasaPavilion?: string;
@@ -1995,6 +2053,7 @@ export interface components {
              */
             readonly $schema?: string;
             address?: components["schemas"]["AddressInput"];
+            bankAccounts?: components["schemas"]["BankAccountInput"][];
             blockedReason?: string;
             ceasaBox?: string;
             ceasaPavilion?: string;
@@ -2104,6 +2163,7 @@ export interface components {
              * @example https://example.com/schemas/UpdateCompanyInputBody.json
              */
             readonly $schema?: string;
+            bankAccounts?: components["schemas"]["BankAccountInput"][];
             /** Format: int32 */
             cityId?: number;
             complement?: string;

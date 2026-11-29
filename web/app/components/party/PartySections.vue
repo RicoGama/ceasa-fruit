@@ -40,7 +40,6 @@ function addContact() {
 
 const taxpayerOptions = toOptions(taxpayerTypeLabels)
 const pixKeyTypeOptions = toOptions(pixKeyTypeLabels)
-const bankAccountTypeOptions = toOptions(bankAccountTypeLabels)
 </script>
 
 <template>
@@ -116,30 +115,8 @@ const bankAccountTypeOptions = toOptions(bankAccountTypeLabels)
         <UInput v-model="state.payment.pixKey" class="w-full" />
       </UFormField>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-      <UFormField label="Banco" name="payment.bank" class="sm:col-span-2">
-        <UInput v-model="state.payment.bank" placeholder="Ex.: 001 - Banco do Brasil" class="w-full" />
-      </UFormField>
-      <UFormField label="Agência" name="payment.bankBranch">
-        <UInput v-model="state.payment.bankBranch" class="w-full" />
-      </UFormField>
-      <UFormField label="Conta" name="payment.bankAccount">
-        <UInput v-model="state.payment.bankAccount" class="w-full" />
-      </UFormField>
-      <UFormField label="Tipo de conta" name="payment.bankAccountType" class="sm:col-span-2">
-        <USelect v-model="state.payment.bankAccountType" :items="bankAccountTypeOptions" placeholder="Selecione" class="w-full" />
-      </UFormField>
-      <UFormField label="Titular (se for outra pessoa)" name="payment.bankAccountHolder" class="sm:col-span-2">
-        <UInput v-model="state.payment.bankAccountHolder" class="w-full" />
-      </UFormField>
-      <UFormField label="CPF/CNPJ do titular" name="payment.bankAccountHolderDocument" class="sm:col-span-2">
-        <UInput
-          v-model="state.payment.bankAccountHolderDocument"
-          class="w-full"
-          @blur="state.payment.bankAccountHolderDocument = formatDocument(state.payment.bankAccountHolderDocument)"
-        />
-      </UFormField>
-    </div>
+    <USeparator label="Contas bancárias" class="my-2" />
+    <BankAccountsEditor :accounts="state.bankAccounts" name="bankAccounts" />
   </UPageCard>
 
   <!-- Fiscal -->

@@ -10,6 +10,37 @@ import (
 	"time"
 )
 
+const auditBankNames = `-- name: AuditBankNames :many
+SELECT ispb::bigint AS id, (coalesce(code || ' · ', '') || name)::text AS name
+FROM financial_institutions WHERE ispb::bigint = ANY ($1::bigint[])
+`
+
+type AuditBankNamesRow struct {
+	ID   int64
+	Name string
+}
+
+// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
+func (q *Queries) AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditBankNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditBankNamesRow
+	for rows.Next() {
+		var i AuditBankNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditCertificateNames = `-- name: AuditCertificateNames :many
 SELECT id, ('Certificado de ' || holder_name || ', vence em ' || to_char(not_after AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY'))::text AS name
 FROM digital_certificates WHERE id = ANY ($1::bigint[])

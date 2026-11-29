@@ -37,6 +37,29 @@ type AuditLog struct {
 	Changes     []byte
 }
 
+type BankAccount struct {
+	ID              int64
+	PartyID         *int64
+	CompanyID       *int16
+	Ispb            *string
+	LegacyBank      *string
+	Branch          *string
+	BranchDigit     *string
+	Number          *string
+	NumberDigit     *string
+	AccountType     string
+	HolderName      *string
+	HolderDocument  *string
+	Label           *string
+	IsDefault       bool
+	Position        int16
+	IssuesBoleto    bool
+	BoletoWallet    *string
+	BoletoAgreement *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
 type City struct {
 	ID        int32
 	Name      string
@@ -147,34 +170,28 @@ type IdempotencyKey struct {
 }
 
 type Party struct {
-	ID                        int64
-	PersonType                string
-	Document                  *string
-	LegalName                 string
-	TradeName                 *string
-	StateRegistration         *string
-	TaxpayerType              string
-	Email                     *string
-	Phone                     *string
-	Whatsapp                  *string
-	PostalCode                *string
-	Street                    *string
-	Number                    *string
-	Complement                *string
-	District                  *string
-	CityID                    *int32
-	PixKeyType                *string
-	PixKey                    *string
-	Bank                      *string
-	BankBranch                *string
-	BankAccount               *string
-	BankAccountType           *string
-	BankAccountHolder         *string
-	BankAccountHolderDocument *string
-	Notes                     *string
-	CreatedAt                 time.Time
-	UpdatedAt                 time.Time
-	Version                   int32
+	ID                int64
+	PersonType        string
+	Document          *string
+	LegalName         string
+	TradeName         *string
+	StateRegistration *string
+	TaxpayerType      string
+	Email             *string
+	Phone             *string
+	Whatsapp          *string
+	PostalCode        *string
+	Street            *string
+	Number            *string
+	Complement        *string
+	District          *string
+	CityID            *int32
+	PixKeyType        *string
+	PixKey            *string
+	Notes             *string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	Version           int32
 }
 
 type PartyContact struct {

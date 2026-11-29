@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/bankaccount"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/document"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
@@ -41,6 +42,7 @@ func (e Existing) Validate() []error {
 // Store é o que Save precisa do banco.
 type Store interface {
 	ContactStore
+	bankaccount.Store
 	CreateParty(ctx context.Context, arg db.CreatePartyParams) (int64, error)
 	UpdateParty(ctx context.Context, arg db.UpdatePartyParams) (int64, error)
 	ClaimPartyVersion(ctx context.Context, arg db.ClaimPartyVersionParams) (int64, error)
@@ -72,7 +74,15 @@ func Save(ctx context.Context, s Store, f *Fields, e Existing) (int64, error) {
 			return 0, err
 		}
 	}
-	return id, SaveContacts(ctx, s, id, f.Contacts)
+	if err := SaveContacts(ctx, s, id, f.Contacts); err != nil {
+		return 0, err
+	}
+	return id, SaveBankAccounts(ctx, s, id, f.BankAccounts)
+}
+
+// SaveBankAccounts grava as contas bancárias da pessoa (pela diferença).
+func SaveBankAccounts(ctx context.Context, s bankaccount.Store, partyID int64, list []bankaccount.BankAccountInput) error {
+	return bankaccount.Save(ctx, s, bankaccount.Owner{PartyID: &partyID}, list, "body.bankAccounts")
 }
 
 // ---------------------------------------------------------------------------
@@ -91,6 +101,7 @@ type PartyMatch struct {
 type LookupStore interface {
 	GetPartyByDocument(ctx context.Context, document *string) (db.GetPartyByDocumentRow, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]db.PartyContact, error)
+	ListPartyBankAccounts(ctx context.Context, partyID *int64) ([]db.ListPartyBankAccountsRow, error)
 }
 
 type byDocumentInput struct {
@@ -126,9 +137,13 @@ func RegisterLookup(api huma.API, tx func(ctx context.Context, fn func(LookupSto
 			if err != nil {
 				return err
 			}
+			accounts, err := s.ListPartyBankAccounts(ctx, &row.Party.ID)
+			if err != nil {
+				return err
+			}
 			out = PartyMatch{
 				ID:         row.Party.ID,
-				Party:      FromDB(row.Party, row.CityName, row.CityState, contacts),
+				Party:      FromDB(row.Party, row.CityName, row.CityState, contacts, accounts),
 				IsSupplier: row.IsSupplier,
 				IsCustomer: row.IsCustomer,
 			}

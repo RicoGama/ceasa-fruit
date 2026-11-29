@@ -18,6 +18,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -50,6 +51,7 @@ var refFields = map[string]string{
 	"supplier_id": "party",
 	"party_id":    "party",
 	"uploaded_by": "user",
+	"ispb":        "bank",
 }
 
 // ---------------------------------------------------------------------------
@@ -346,6 +348,8 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCompanyNames(ctx, list))(func(r db.AuditCompanyNamesRow) { add(r.ID, r.Name) })
 		case "certificate":
 			err = collect(tx.AuditCertificateNames(ctx, list))(func(r db.AuditCertificateNamesRow) { add(r.ID, r.Name) })
+		case "bank":
+			err = collect(tx.AuditBankNames(ctx, list))(func(r db.AuditBankNamesRow) { add(r.ID, r.Name) })
 		case "city":
 			err = collect(tx.AuditCityNames(ctx, list))(func(r db.AuditCityNamesRow) { add(r.ID, r.Name) })
 		}
@@ -393,10 +397,19 @@ func key(kind string, id int64) string { return kind + ":" + strconv.FormatInt(i
 
 func asID(v json.RawMessage) (int64, bool) {
 	var id int64
-	if len(v) == 0 || json.Unmarshal(v, &id) != nil {
+	if len(v) == 0 {
 		return 0, false
 	}
-	return id, true
+	if json.Unmarshal(v, &id) == nil {
+		return id, true
+	}
+	// Chave em texto só de dígitos (o ISPB do banco, "60701190").
+	var s string
+	if json.Unmarshal(v, &s) != nil || s == "" || strings.Trim(s, "0123456789") != "" {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil
 }
 
 func sameID(v json.RawMessage, id int64) bool {

@@ -429,6 +429,30 @@ make help
 - **Sem multi-tenant**: um servidor e um banco por cliente, dentro do box.
   Novo cliente = nova instalação (mesmo código, outro servidor).
 
+## Contas bancárias
+
+`internal/bankaccount`: as contas da empresa e das pessoas (fornecedor,
+cliente), na tabela `bank_accounts` (migration `00018`).
+
+- **Dono:** `party_id` (pessoa) ou `company_id` (a empresa), nunca os dois.
+  Várias contas por dono, uma principal (se nenhuma vier marcada, a primeira).
+- **Banco:** o ISPB da lista do Banco Central (`internal/bank`). Conta nova só
+  com banco que está na lista; banco que saiu dela continua valendo na conta
+  que já era dele.
+- **Empresa:** só nela os campos de boleto (`issuesBoleto`, carteira, convênio).
+  `GET /company` devolve as contas só para quem tem `company.edit`.
+- **Gravação:** vai junto com o dono, na mesma transação, pela diferença e
+  pelo `id` de cada conta (a que não vier é removida, a igual não é regravada).
+  Fornecedor e cliente: campo `bankAccounts` do cadastro. Empresa:
+  `bankAccounts` no `PUT /company` (ausente = não mexe).
+- **Conversão:** as contas digitadas antes (banco em texto livre) vieram para
+  a tabela nova. Banco reconhecido pelo número ("001 - ...") ou pelo nome igual
+  ao da lista já fica ligado; senão fica em `legacy_bank` e a tela pede para
+  escolher. Agência ou conta grande demais não é cortada: vai para o apelido
+  com "Conferir".
+- **Histórico e tempo real:** gatilhos por dono (pessoa ou empresa); o histórico
+  mostra o banco pelo nome ("341 · ITAÚ UNIBANCO S.A.").
+
 ## Bancos (instituições financeiras)
 
 `internal/bank`: a lista de bancos, cooperativas e instituições de pagamento

@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/bankaccount"
 )
 
 // locations devolve os campos com erro, para comparar nos testes.
@@ -33,6 +35,10 @@ func TestNormalizeCleansAndFormats(t *testing.T) {
 		},
 		Payment:  PaymentInput{PixKeyType: new("cpf"), PixKey: new("529.982.247-25")},
 		Contacts: []ContactInput{{Name: " Maria ", Phone: new("21 98888-7777"), Email: new("Maria@X.com")}},
+		BankAccounts: []bankaccount.BankAccountInput{
+			{ISPB: new("60701190"), Branch: " 0001 ", Number: "12.345", NumberDigit: new("x"), HolderDocument: new("529.982.247-25")},
+			{ISPB: new("00000000"), Branch: "1234", Number: "99"},
+		},
 	}
 
 	if errs := f.Normalize(); len(errs) > 0 {
@@ -57,6 +63,11 @@ func TestNormalizeCleansAndFormats(t *testing.T) {
 		{"contact name", f.Contacts[0].Name, "Maria"},
 		{"contact phone", *f.Contacts[0].Phone, "21988887777"},
 		{"contact email", *f.Contacts[0].Email, "maria@x.com"},
+		{"account branch", f.BankAccounts[0].Branch, "0001"},
+		{"account number", f.BankAccounts[0].Number, "12345"},
+		{"account digit", *f.BankAccounts[0].NumberDigit, "X"},
+		{"account holder", *f.BankAccounts[0].HolderDocument, "52998224725"},
+		{"account type default", f.BankAccounts[1].AccountType, "checking"},
 	}
 	for _, c := range checks {
 		if c.got != c.want {
@@ -92,7 +103,24 @@ func TestNormalizeErrors(t *testing.T) {
 			f.Payment.PixKeyType = new("random")
 			f.Payment.PixKey = new("abc")
 		}, "body.payment.pixKey: invalid pix key"},
-		{"holder document invalid", func(f *Fields) { f.Payment.BankAccountHolderDocument = new("123") }, "body.payment.bankAccountHolderDocument"},
+		{"account holder document invalid", func(f *Fields) {
+			f.BankAccounts = []bankaccount.BankAccountInput{{ISPB: new("60701190"), Branch: "1", Number: "2", HolderDocument: new("123")}}
+		}, "body.bankAccounts[0].holderDocument"},
+		{"new account without bank", func(f *Fields) {
+			f.BankAccounts = []bankaccount.BankAccountInput{{Branch: "1", Number: "2"}}
+		}, "body.bankAccounts[0].ispb: bank is required"},
+		{"account without branch", func(f *Fields) {
+			f.BankAccounts = []bankaccount.BankAccountInput{{ISPB: new("60701190"), Branch: "", Number: "2"}}
+		}, "body.bankAccounts[0].branch: invalid branch"},
+		{"two main accounts", func(f *Fields) {
+			f.BankAccounts = []bankaccount.BankAccountInput{
+				{ISPB: new("60701190"), Branch: "1", Number: "2", IsDefault: true},
+				{ISPB: new("60701190"), Branch: "1", Number: "3", IsDefault: true},
+			}
+		}, "body.bankAccounts: only one main bank account"},
+		{"boleto on a person", func(f *Fields) {
+			f.BankAccounts = []bankaccount.BankAccountInput{{ISPB: new("60701190"), Branch: "1", Number: "2", IssuesBoleto: true}}
+		}, "body.bankAccounts[0].issuesBoleto"},
 		{"contact without name", func(f *Fields) { f.Contacts = []ContactInput{{Name: "ok"}, {Name: "   "}} }, "body.contacts[1].name"},
 	}
 
@@ -124,5 +152,18 @@ func TestNormalizeValidPixKeys(t *testing.T) {
 		if *f.Payment.PixKey != c.want {
 			t.Errorf("%s: key = %q, want %q", c.kind, *f.Payment.PixKey, c.want)
 		}
+	}
+}
+
+func TestFirstAccountBecomesMain(t *testing.T) {
+	f := Fields{PersonType: "individual", LegalName: "Zé", BankAccounts: []bankaccount.BankAccountInput{
+		{ISPB: new("60701190"), Branch: "1", Number: "2"},
+		{ISPB: new("00000000"), Branch: "1", Number: "3"},
+	}}
+	if errs := f.Normalize(); len(errs) > 0 {
+		t.Fatal(locations(errs))
+	}
+	if !f.BankAccounts[0].IsDefault || f.BankAccounts[1].IsDefault {
+		t.Fatalf("main account: %+v", f.BankAccounts)
 	}
 }

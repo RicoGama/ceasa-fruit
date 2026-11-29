@@ -14,6 +14,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/RicoGama/ceasa-fruit/api/internal/bankaccount"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/document"
 )
@@ -38,7 +39,9 @@ type Fields struct {
 	Address  AddressInput   `json:"address,omitempty"`
 	Payment  PaymentInput   `json:"payment,omitempty"`
 	Contacts []ContactInput `json:"contacts,omitempty" maxItems:"20"`
-	Notes    *string        `json:"notes,omitempty" maxLength:"2000"`
+	// Contas bancárias: a lista completa (a que não vier é removida).
+	BankAccounts []bankaccount.BankAccountInput `json:"bankAccounts,omitempty" maxItems:"10"`
+	Notes        *string                        `json:"notes,omitempty" maxLength:"2000"`
 }
 
 type AddressInput struct {
@@ -50,15 +53,11 @@ type AddressInput struct {
 	CityID     *int32  `json:"cityId,omitempty" minimum:"1000000" maximum:"9999999" doc:"IBGE city code"`
 }
 
+// PaymentInput: a chave PIX da pessoa. As contas bancárias ficam em
+// BankAccounts (podem ser várias).
 type PaymentInput struct {
-	PixKeyType                *string `json:"pixKeyType,omitempty" enum:"cpf,cnpj,email,phone,random"`
-	PixKey                    *string `json:"pixKey,omitempty" maxLength:"100"`
-	Bank                      *string `json:"bank,omitempty" maxLength:"100"`
-	BankBranch                *string `json:"bankBranch,omitempty" maxLength:"20"`
-	BankAccount               *string `json:"bankAccount,omitempty" maxLength:"30"`
-	BankAccountType           *string `json:"bankAccountType,omitempty" enum:"checking,savings,payment"`
-	BankAccountHolder         *string `json:"bankAccountHolder,omitempty" maxLength:"150"`
-	BankAccountHolderDocument *string `json:"bankAccountHolderDocument,omitempty" maxLength:"18"`
+	PixKeyType *string `json:"pixKeyType,omitempty" enum:"cpf,cnpj,email,phone,random"`
+	PixKey     *string `json:"pixKey,omitempty" maxLength:"100"`
 }
 
 type ContactInput struct {
@@ -81,18 +80,19 @@ type City struct {
 
 // Party é a pessoa como a API devolve.
 type Party struct {
-	PersonType        string    `json:"personType" enum:"individual,company"`
-	Document          *string   `json:"document"`
-	LegalName         string    `json:"legalName"`
-	TradeName         *string   `json:"tradeName"`
-	StateRegistration *string   `json:"stateRegistration"`
-	TaxpayerType      string    `json:"taxpayerType" enum:"taxpayer,exempt,non_taxpayer"`
-	Email             *string   `json:"email"`
-	Phone             *string   `json:"phone"`
-	Whatsapp          *string   `json:"whatsapp"`
-	Address           Address   `json:"address"`
-	Payment           Payment   `json:"payment"`
-	Contacts          []Contact `json:"contacts"`
+	PersonType        string                    `json:"personType" enum:"individual,company"`
+	Document          *string                   `json:"document"`
+	LegalName         string                    `json:"legalName"`
+	TradeName         *string                   `json:"tradeName"`
+	StateRegistration *string                   `json:"stateRegistration"`
+	TaxpayerType      string                    `json:"taxpayerType" enum:"taxpayer,exempt,non_taxpayer"`
+	Email             *string                   `json:"email"`
+	Phone             *string                   `json:"phone"`
+	Whatsapp          *string                   `json:"whatsapp"`
+	Address           Address                   `json:"address"`
+	Payment           Payment                   `json:"payment"`
+	Contacts          []Contact                 `json:"contacts"`
+	BankAccounts      []bankaccount.BankAccount `json:"bankAccounts"`
 	// Versão do cadastro (concorrência otimista): a tela devolve ao salvar.
 	Version int32   `json:"version"`
 	Notes   *string `json:"notes"`
@@ -108,14 +108,8 @@ type Address struct {
 }
 
 type Payment struct {
-	PixKeyType                *string `json:"pixKeyType" enum:"cpf,cnpj,email,phone,random"`
-	PixKey                    *string `json:"pixKey"`
-	Bank                      *string `json:"bank"`
-	BankBranch                *string `json:"bankBranch"`
-	BankAccount               *string `json:"bankAccount"`
-	BankAccountType           *string `json:"bankAccountType" enum:"checking,savings,payment"`
-	BankAccountHolder         *string `json:"bankAccountHolder"`
-	BankAccountHolderDocument *string `json:"bankAccountHolderDocument"`
+	PixKeyType *string `json:"pixKeyType" enum:"cpf,cnpj,email,phone,random"`
+	PixKey     *string `json:"pixKey"`
 }
 
 type Contact struct {
@@ -211,19 +205,7 @@ func (f *Fields) Normalize() []error {
 			fail("payment.pixKey", msg, *p.PixKey)
 		}
 	}
-	p.Bank = clean(p.Bank)
-	p.BankBranch = clean(p.BankBranch)
-	p.BankAccount = clean(p.BankAccount)
-	p.BankAccountHolder = clean(p.BankAccountHolder)
-	if d := clean(p.BankAccountHolderDocument); d != nil {
-		n := document.Normalize(*d)
-		p.BankAccountHolderDocument = &n
-		if !document.IsValid(n) {
-			fail("payment.bankAccountHolderDocument", "invalid CPF or CNPJ", n)
-		}
-	} else {
-		p.BankAccountHolderDocument = nil
-	}
+	errs = append(errs, bankaccount.Normalize(f.BankAccounts, "body.bankAccounts", false)...)
 
 	// Contatos
 	for i := range f.Contacts {
@@ -327,9 +309,7 @@ func (f *Fields) CreateParams() db.CreatePartyParams {
 		TaxpayerType: f.TaxpayerType, Email: f.Email, Phone: f.Phone, Whatsapp: f.Whatsapp,
 		PostalCode: a.PostalCode, Street: a.Street, Number: a.Number, Complement: a.Complement,
 		District: a.District, CityID: a.CityID,
-		PixKeyType: p.PixKeyType, PixKey: p.PixKey, Bank: p.Bank, BankBranch: p.BankBranch,
-		BankAccount: p.BankAccount, BankAccountType: p.BankAccountType,
-		BankAccountHolder: p.BankAccountHolder, BankAccountHolderDocument: p.BankAccountHolderDocument,
+		PixKeyType: p.PixKeyType, PixKey: p.PixKey,
 		Notes: f.Notes,
 	}
 }
@@ -345,15 +325,13 @@ func (f *Fields) UpdateParams(id int64) db.UpdatePartyParams {
 		TaxpayerType: c.TaxpayerType, Email: c.Email, Phone: c.Phone, Whatsapp: c.Whatsapp,
 		PostalCode: c.PostalCode, Street: c.Street, Number: c.Number, Complement: c.Complement,
 		District: c.District, CityID: c.CityID,
-		PixKeyType: c.PixKeyType, PixKey: c.PixKey, Bank: c.Bank, BankBranch: c.BankBranch,
-		BankAccount: c.BankAccount, BankAccountType: c.BankAccountType,
-		BankAccountHolder: c.BankAccountHolder, BankAccountHolderDocument: c.BankAccountHolderDocument,
+		PixKeyType: c.PixKeyType, PixKey: c.PixKey,
 		Notes: c.Notes,
 	}
 }
 
-// FromDB converte a linha do banco (com a cidade e os contatos) para a API.
-func FromDB(p db.Party, cityName, cityState *string, contacts []db.PartyContact) Party {
+// FromDB converte a linha do banco (com a cidade, os contatos e as contas) para a API.
+func FromDB(p db.Party, cityName, cityState *string, contacts []db.PartyContact, accounts []db.ListPartyBankAccountsRow) Party {
 	out := Party{
 		Version:    p.Version,
 		PersonType: p.PersonType, Document: p.Document, LegalName: p.LegalName,
@@ -363,13 +341,10 @@ func FromDB(p db.Party, cityName, cityState *string, contacts []db.PartyContact)
 			PostalCode: p.PostalCode, Street: p.Street, Number: p.Number,
 			Complement: p.Complement, District: p.District,
 		},
-		Payment: Payment{
-			PixKeyType: p.PixKeyType, PixKey: p.PixKey, Bank: p.Bank, BankBranch: p.BankBranch,
-			BankAccount: p.BankAccount, BankAccountType: p.BankAccountType,
-			BankAccountHolder: p.BankAccountHolder, BankAccountHolderDocument: p.BankAccountHolderDocument,
-		},
-		Contacts: make([]Contact, 0, len(contacts)),
-		Notes:    p.Notes,
+		Payment:      Payment{PixKeyType: p.PixKeyType, PixKey: p.PixKey},
+		Contacts:     make([]Contact, 0, len(contacts)),
+		BankAccounts: bankaccount.FromPartyRows(accounts),
+		Notes:        p.Notes,
 	}
 	if p.CityID != nil && cityName != nil && cityState != nil {
 		out.Address.City = &City{ID: *p.CityID, Name: *cityName, State: *cityState}

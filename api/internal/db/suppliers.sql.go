@@ -79,43 +79,35 @@ INSERT INTO parties (
     person_type, document, legal_name, trade_name,
     state_registration, taxpayer_type, email, phone, whatsapp,
     postal_code, street, number, complement, district, city_id,
-    pix_key_type, pix_key, bank, bank_branch, bank_account, bank_account_type,
-    bank_account_holder, bank_account_holder_document, notes
+    pix_key_type, pix_key, notes
 ) VALUES (
     $1, $2, $3, $4,
     $5, $6, $7, $8, $9,
     $10, $11, $12, $13, $14, $15,
-    $16, $17, $18, $19, $20, $21,
-    $22, $23, $24
+    $16, $17, $18
 )
 RETURNING id
 `
 
 type CreatePartyParams struct {
-	PersonType                string
-	Document                  *string
-	LegalName                 string
-	TradeName                 *string
-	StateRegistration         *string
-	TaxpayerType              string
-	Email                     *string
-	Phone                     *string
-	Whatsapp                  *string
-	PostalCode                *string
-	Street                    *string
-	Number                    *string
-	Complement                *string
-	District                  *string
-	CityID                    *int32
-	PixKeyType                *string
-	PixKey                    *string
-	Bank                      *string
-	BankBranch                *string
-	BankAccount               *string
-	BankAccountType           *string
-	BankAccountHolder         *string
-	BankAccountHolderDocument *string
-	Notes                     *string
+	PersonType        string
+	Document          *string
+	LegalName         string
+	TradeName         *string
+	StateRegistration *string
+	TaxpayerType      string
+	Email             *string
+	Phone             *string
+	Whatsapp          *string
+	PostalCode        *string
+	Street            *string
+	Number            *string
+	Complement        *string
+	District          *string
+	CityID            *int32
+	PixKeyType        *string
+	PixKey            *string
+	Notes             *string
 }
 
 // @nome é atalho do sqlc para sqlc.arg('nome'); sqlc.narg = pode ser NULL.
@@ -138,12 +130,6 @@ func (q *Queries) CreateParty(ctx context.Context, arg CreatePartyParams) (int64
 		arg.CityID,
 		arg.PixKeyType,
 		arg.PixKey,
-		arg.Bank,
-		arg.BankBranch,
-		arg.BankAccount,
-		arg.BankAccountType,
-		arg.BankAccountHolder,
-		arg.BankAccountHolderDocument,
 		arg.Notes,
 	)
 	var id int64
@@ -242,7 +228,7 @@ func (q *Queries) DeletePartyContact(ctx context.Context, id int64) error {
 }
 
 const getPartyByDocument = `-- name: GetPartyByDocument :one
-SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.bank, p.bank_branch, p.bank_account, p.bank_account_type, p.bank_account_holder, p.bank_account_holder_document, p.notes, p.created_at, p.updated_at, p.version,
+SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version,
        c.name       AS city_name,
        c.state_code AS city_state,
        EXISTS (SELECT 1 FROM suppliers su WHERE su.party_id = p.id) AS is_supplier,
@@ -284,12 +270,6 @@ func (q *Queries) GetPartyByDocument(ctx context.Context, document *string) (Get
 		&i.Party.CityID,
 		&i.Party.PixKeyType,
 		&i.Party.PixKey,
-		&i.Party.Bank,
-		&i.Party.BankBranch,
-		&i.Party.BankAccount,
-		&i.Party.BankAccountType,
-		&i.Party.BankAccountHolder,
-		&i.Party.BankAccountHolderDocument,
 		&i.Party.Notes,
 		&i.Party.CreatedAt,
 		&i.Party.UpdatedAt,
@@ -303,7 +283,7 @@ func (q *Queries) GetPartyByDocument(ctx context.Context, document *string) (Get
 }
 
 const getSupplier = `-- name: GetSupplier :one
-SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.bank, p.bank_branch, p.bank_account, p.bank_account_type, p.bank_account_holder, p.bank_account_holder_document, p.notes, p.created_at, p.updated_at, p.version, s.party_id, s.supplier_type, s.default_purchase_mode, s.consignment_commission, s.payment_term_days, s.ceasa_pavilion, s.ceasa_box, s.status, s.blocked_reason, s.created_at, s.updated_at,
+SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, s.party_id, s.supplier_type, s.default_purchase_mode, s.consignment_commission, s.payment_term_days, s.ceasa_pavilion, s.ceasa_box, s.status, s.blocked_reason, s.created_at, s.updated_at,
        c.name       AS city_name,
        c.state_code AS city_state,
        EXISTS (SELECT 1 FROM customers cu WHERE cu.party_id = s.party_id) AS is_customer
@@ -344,12 +324,6 @@ func (q *Queries) GetSupplier(ctx context.Context, id int64) (GetSupplierRow, er
 		&i.Party.CityID,
 		&i.Party.PixKeyType,
 		&i.Party.PixKey,
-		&i.Party.Bank,
-		&i.Party.BankBranch,
-		&i.Party.BankAccount,
-		&i.Party.BankAccountType,
-		&i.Party.BankAccountHolder,
-		&i.Party.BankAccountHolderDocument,
 		&i.Party.Notes,
 		&i.Party.CreatedAt,
 		&i.Party.UpdatedAt,
@@ -498,40 +472,31 @@ SET person_type = $1, document = $2, legal_name = $3,
     taxpayer_type = $6, email = $7, phone = $8, whatsapp = $9,
     postal_code = $10, street = $11, number = $12,
     complement = $13, district = $14, city_id = $15,
-    pix_key_type = $16, pix_key = $17, bank = $18,
-    bank_branch = $19, bank_account = $20,
-    bank_account_type = $21, bank_account_holder = $22,
-    bank_account_holder_document = $23, notes = $24,
+    pix_key_type = $16, pix_key = $17, notes = $18,
     updated_at = now()
-WHERE id = $25
+WHERE id = $19
 `
 
 type UpdatePartyParams struct {
-	PersonType                string
-	Document                  *string
-	LegalName                 string
-	TradeName                 *string
-	StateRegistration         *string
-	TaxpayerType              string
-	Email                     *string
-	Phone                     *string
-	Whatsapp                  *string
-	PostalCode                *string
-	Street                    *string
-	Number                    *string
-	Complement                *string
-	District                  *string
-	CityID                    *int32
-	PixKeyType                *string
-	PixKey                    *string
-	Bank                      *string
-	BankBranch                *string
-	BankAccount               *string
-	BankAccountType           *string
-	BankAccountHolder         *string
-	BankAccountHolderDocument *string
-	Notes                     *string
-	ID                        int64
+	PersonType        string
+	Document          *string
+	LegalName         string
+	TradeName         *string
+	StateRegistration *string
+	TaxpayerType      string
+	Email             *string
+	Phone             *string
+	Whatsapp          *string
+	PostalCode        *string
+	Street            *string
+	Number            *string
+	Complement        *string
+	District          *string
+	CityID            *int32
+	PixKeyType        *string
+	PixKey            *string
+	Notes             *string
+	ID                int64
 }
 
 func (q *Queries) UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error) {
@@ -553,12 +518,6 @@ func (q *Queries) UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64
 		arg.CityID,
 		arg.PixKeyType,
 		arg.PixKey,
-		arg.Bank,
-		arg.BankBranch,
-		arg.BankAccount,
-		arg.BankAccountType,
-		arg.BankAccountHolder,
-		arg.BankAccountHolderDocument,
 		arg.Notes,
 		arg.ID,
 	)

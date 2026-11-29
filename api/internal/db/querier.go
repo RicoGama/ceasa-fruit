@@ -11,6 +11,8 @@ import (
 
 type Querier interface {
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
+	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
+	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
 	AuditCertificateNames(ctx context.Context, ids []int64) ([]AuditCertificateNamesRow, error)
 	AuditCityNames(ctx context.Context, ids []int64) ([]AuditCityNamesRow, error)
 	AuditCompanyNames(ctx context.Context, ids []int64) ([]AuditCompanyNamesRow, error)
@@ -32,6 +34,8 @@ type Querier interface {
 	// leu (version igual) e já soma 1. 0 linhas = alterada por outra pessoa (ou
 	// inexistente). Toda gravação de fornecedor/cliente começa por aqui.
 	ClaimPartyVersion(ctx context.Context, arg ClaimPartyVersionParams) (int64, error)
+	// Antes de marcar outra como principal (só pode haver uma por dono).
+	ClearBankAccountDefault(ctx context.Context, id int64) error
 	CompleteIdempotencyKey(ctx context.Context, arg CompleteIdempotencyKeyParams) error
 	// Marca o token como usado e devolve o usuário, numa operação só: dois
 	// pedidos simultâneos com o mesmo link não conseguem usá-lo duas vezes.
@@ -42,6 +46,7 @@ type Querier interface {
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
+	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
 	// Clientes. A pessoa (parties, party_contacts) usa as consultas de
 	// suppliers.sql: CreateParty, UpdateParty, ClaimPartyVersion...
 	CreateCustomer(ctx context.Context, arg CreateCustomerParams) error
@@ -71,6 +76,7 @@ type Querier interface {
 	DeactivateProduct(ctx context.Context, id int64) (int64, error)
 	DeactivateSupplier(ctx context.Context, partyID int64) (int64, error)
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
+	DeleteBankAccount(ctx context.Context, id int64) error
 	DeleteOldIdempotencyKeys(ctx context.Context, before time.Time) (int64, error)
 	// Limpeza do histórico antigo (FLEET_RETENTION_DAYS).
 	DeleteOldVehiclePositions(ctx context.Context, before time.Time) (int64, error)
@@ -131,16 +137,20 @@ type Querier interface {
 	// before_id: paginação ("carregar mais" a partir do último que a tela tem).
 	ListAuditForEntity(ctx context.Context, arg ListAuditForEntityParams) ([]AuditLog, error)
 	ListCertificates(ctx context.Context) ([]ListCertificatesRow, error)
+	ListCompanyBankAccounts(ctx context.Context) ([]ListCompanyBankAccountsRow, error)
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
 	// Frota: motoristas, veículos, posições e a sincronização com o Traccar.
 	// ---------------------------------------------------------------------------
 	// Motoristas
 	// ---------------------------------------------------------------------------
 	ListDrivers(ctx context.Context, arg ListDriversParams) ([]ListDriversRow, error)
+	ListFinancialInstitutionsByISPB(ctx context.Context, ispbs []string) ([]ListFinancialInstitutionsByISPBRow, error)
 	// ---------------------------------------------------------------------------
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	// Contas bancárias, com o banco da lista do Banco Central.
+	ListPartyBankAccounts(ctx context.Context, partyID *int64) ([]ListPartyBankAccountsRow, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]PartyContact, error)
 	ListProductPackagings(ctx context.Context, productID int64) ([]ProductPackaging, error)
 	// Quem fornece este produto (preferidos primeiro).
@@ -200,6 +210,7 @@ type Querier interface {
 	TouchSessionLog(ctx context.Context, id int64) error
 	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).
 	UnlistMissingFinancialInstitutions(ctx context.Context, ispbs []string) (int64, error)
+	UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) error
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
 	UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error)
