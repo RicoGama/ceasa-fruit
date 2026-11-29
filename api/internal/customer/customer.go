@@ -22,6 +22,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
+	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 )
 
@@ -36,6 +37,7 @@ type Store interface {
 	CountCustomers(ctx context.Context, arg db.CountCustomersParams) (int64, error)
 	DeactivateCustomer(ctx context.Context, partyID int64) (int64, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]db.PartyContact, error)
+	GetPaymentTerm(ctx context.Context, id int64) (db.PaymentTerm, error)
 }
 
 // TxFunc abre uma transação e entrega um Store para usar dentro dela.
@@ -54,6 +56,8 @@ type CustomerFields struct {
 	CeasaBox      *string `json:"ceasaBox,omitempty" maxLength:"30"`
 	Status        string  `json:"status,omitempty" enum:"active,inactive,blocked" default:"active"`
 	BlockedReason *string `json:"blockedReason,omitempty" maxLength:"500"`
+	// Condição de pagamento padrão (cada venda pode usar outra).
+	DefaultPaymentTermID *int64 `json:"defaultPaymentTermId,omitempty" minimum:"1" doc:"Default payment term (GET /payment-terms); each sale can use another"`
 }
 
 func (f *CustomerFields) normalize() []error {
@@ -80,11 +84,12 @@ func (f *CustomerFields) normalize() []error {
 type Customer struct {
 	ID int64 `json:"id"`
 	party.Party
-	CustomerType  string  `json:"customerType" enum:"retailer,supermarket,restaurant,street_vendor,wholesaler,institutional,consumer,other"`
-	CeasaPavilion *string `json:"ceasaPavilion"`
-	CeasaBox      *string `json:"ceasaBox"`
-	Status        string  `json:"status" enum:"active,inactive,blocked"`
-	BlockedReason *string `json:"blockedReason"`
+	CustomerType       string                      `json:"customerType" enum:"retailer,supermarket,restaurant,street_vendor,wholesaler,institutional,consumer,other"`
+	CeasaPavilion      *string                     `json:"ceasaPavilion"`
+	CeasaBox           *string                     `json:"ceasaBox"`
+	Status             string                      `json:"status" enum:"active,inactive,blocked"`
+	BlockedReason      *string                     `json:"blockedReason"`
+	DefaultPaymentTerm *paymentterm.PaymentTermRef `json:"defaultPaymentTerm"`
 	// O mesmo cadastro também é fornecedor.
 	AlsoSupplier bool `json:"alsoSupplier"`
 	party.Timestamps
@@ -277,10 +282,14 @@ func (h *handler) create(ctx context.Context, in *createCustomerInput) (*custome
 		if err != nil {
 			return err
 		}
+		if err := paymentterm.Check(ctx, s, f.DefaultPaymentTermID, nil, "body.defaultPaymentTermId"); err != nil {
+			return err
+		}
 		err = s.CreateCustomer(ctx, db.CreateCustomerParams{
 			PartyID: partyID, CustomerType: f.CustomerType,
 			CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
+			DefaultPaymentTermID: f.DefaultPaymentTermID,
 		})
 		if err != nil {
 			return err
@@ -309,11 +318,19 @@ func (h *handler) update(ctx context.Context, in *updateCustomerInput) (*custome
 			}
 			return postgres.StaleError()
 		}
+		current, err := s.GetCustomer(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if err := paymentterm.Check(ctx, s, f.DefaultPaymentTermID, current.Customer.DefaultPaymentTermID, "body.defaultPaymentTermId"); err != nil {
+			return err
+		}
 		// 2. Se a pessoa existe mas não é cliente, 404.
 		n, err = s.UpdateCustomer(ctx, db.UpdateCustomerParams{
 			PartyID: in.ID, CustomerType: f.CustomerType,
 			CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
+			DefaultPaymentTermID: f.DefaultPaymentTermID,
 		})
 		if err != nil {
 			return err
@@ -377,16 +394,21 @@ func load(ctx context.Context, s Store, id int64) (Customer, error) {
 		return Customer{}, err
 	}
 	c := row.Customer
+	term, err := paymentterm.LoadRef(ctx, s, c.DefaultPaymentTermID)
+	if err != nil {
+		return Customer{}, err
+	}
 	return Customer{
-		ID:            c.PartyID,
-		Party:         party.FromDB(row.Party, row.CityName, row.CityState, contacts, accounts),
-		CustomerType:  c.CustomerType,
-		CeasaPavilion: c.CeasaPavilion,
-		CeasaBox:      c.CeasaBox,
-		Status:        c.Status,
-		BlockedReason: c.BlockedReason,
-		AlsoSupplier:  row.IsSupplier,
-		Timestamps:    party.Timestamps{CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt},
+		ID:                 c.PartyID,
+		Party:              party.FromDB(row.Party, row.CityName, row.CityState, contacts, accounts),
+		CustomerType:       c.CustomerType,
+		CeasaPavilion:      c.CeasaPavilion,
+		CeasaBox:           c.CeasaBox,
+		Status:             c.Status,
+		BlockedReason:      c.BlockedReason,
+		DefaultPaymentTerm: term,
+		AlsoSupplier:       row.IsSupplier,
+		Timestamps:         party.Timestamps{CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt},
 	}, nil
 }
 

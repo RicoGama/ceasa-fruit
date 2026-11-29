@@ -32,6 +32,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet"
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
+	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/product"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
@@ -222,6 +223,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	audit.Register(authed, database)
 	certificate.Register(authed, database, d.Secrets)
 	bank.Register(authed, database, d.BankSyncer)
+	paymentterm.Register(authed, database)
 	providers := d.CNPJProviders
 	if len(providers) == 0 {
 		providers = []cnpj.Provider{cnpj.BrasilAPI{}, cnpj.CNPJa{}}

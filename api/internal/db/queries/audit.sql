@@ -53,3 +53,6 @@ FROM digital_certificates WHERE id = ANY (@ids::bigint[]);
 -- O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 SELECT ispb::bigint AS id, (coalesce(code || ' · ', '') || name)::text AS name
 FROM financial_institutions WHERE ispb::bigint = ANY (@ids::bigint[]);
+
+-- name: AuditPaymentTermNames :many
+SELECT id, name FROM payment_terms WHERE id = ANY (@ids::bigint[]);

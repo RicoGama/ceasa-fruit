@@ -32,8 +32,11 @@ const (
 	// CertificateManage: enviar, trocar e remover o certificado digital A1.
 	// Separada de company.edit porque o certificado assina notas em nome da empresa.
 	CertificateManage Permission = "certificate.manage"
-	QueuesView        Permission = "queues.view" // painel da fila de tarefas
-	AuditView         Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
+	// PaymentTermsEdit: cadastrar e alterar as condições de pagamento
+	// (ver e usar nas vendas e compras, todos podem).
+	PaymentTermsEdit Permission = "payment_terms.edit"
+	QueuesView       Permission = "queues.view" // painel da fila de tarefas
+	AuditView        Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
 
 // All é o catálogo completo, na ordem em que aparece na tela.
@@ -42,6 +45,7 @@ var All = []Permission{
 	CustomersView, CustomersEdit,
 	ProductsView, ProductsEdit,
 	FleetView, FleetEdit,
+	PaymentTermsEdit,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,
 }
 

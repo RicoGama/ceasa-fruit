@@ -429,6 +429,26 @@ make help
 - **Sem multi-tenant**: um servidor e um banco por cliente, dentro do box.
   Novo cliente = nova instalação (mesmo código, outro servidor).
 
+## Condições de pagamento
+
+`internal/paymentterm`: "à vista", "30 dias", "7/14/21"... (migration `00019`).
+
+- **Uma condição é a lista de dias** até o vencimento de cada parcela, contados
+  da data de emissão: `{0}` à vista, `{30}`, `{7,14,21}`, `{0,30}` (entrada +
+  30). De 1 a 24 parcelas, de 0 a 730 dias, em ordem crescente.
+- **Parcelas** (`paymentterm.Schedule`): partes iguais que somam EXATAMENTE o
+  total; os centavos que sobram vão para as primeiras (R$ 100,00 em 3 = 33,34 +
+  33,33 + 33,33). Vencimento = emissão + dias (fim de semana não muda: o banco
+  recebe o boleto no dia útil seguinte). `GET /payment-terms/schedule?days=7&days=14&amount=100.00&date=2026-11-29`
+  (um `days` por parcela; com vírgula dá erro, em vez de pegar só o primeiro).
+- **Nome** automático quando vazio ("À vista", "30 dias", "7/14/21", "Entrada + 30").
+  Nome e prazos não se repetem entre as ativas.
+- **Padrão do fornecedor e do cliente** (`defaultPaymentTermId`): cada compra ou
+  venda pode usar outra. O antigo `payment_term_days` do fornecedor virou a
+  condição equivalente. Inativar não tira de quem já usa; só não deixa escolher.
+- **Permissões:** ver e calcular, todos; cadastrar e alterar, `payment_terms.edit`
+  (gerente e financeiro por padrão).
+
 ## Contas bancárias
 
 `internal/bankaccount`: as contas da empresa e das pessoas (fornecedor,

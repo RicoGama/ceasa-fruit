@@ -38,7 +38,7 @@ function emptyState() {
     supplierType: 'producer' as NonNullable<SupplierFields['supplierType']>,
     defaultPurchaseMode: 'direct' as NonNullable<SupplierFields['defaultPurchaseMode']>,
     consignmentCommission: null as number | null,
-    paymentTermDays: 0,
+    defaultPaymentTermId: null as number | null,
     ceasaPavilion: '',
     ceasaBox: '',
     status: 'active' as NonNullable<SupplierFields['status']>,
@@ -54,7 +54,7 @@ function fromSupplier(s: Supplier): State {
     supplierType: s.supplierType,
     defaultPurchaseMode: s.defaultPurchaseMode,
     consignmentCommission: decimalToNumber(s.consignmentCommission),
-    paymentTermDays: s.paymentTermDays,
+    defaultPaymentTermId: s.defaultPaymentTerm?.id ?? null,
     ceasaPavilion: s.ceasaPavilion ?? '',
     ceasaBox: s.ceasaBox ?? '',
     status: s.status,
@@ -85,7 +85,7 @@ const schema = partySchema.extend({
   supplierType: z.string(),
   defaultPurchaseMode: z.string(),
   consignmentCommission: z.number().min(0, 'Mínimo 0%').max(100, 'Máximo 100%').nullable(),
-  paymentTermDays: z.number().int().min(0, 'Mínimo 0').max(365, 'Máximo de 365 dias'),
+  defaultPaymentTermId: z.number().nullable(),
   ceasaPavilion: textField(30),
   ceasaBox: textField(30),
   status: z.string(),
@@ -109,7 +109,7 @@ function toBody(v: State): SupplierFields {
     supplierType: v.supplierType,
     defaultPurchaseMode: v.defaultPurchaseMode,
     consignmentCommission: numberToDecimal(v.consignmentCommission, 4),
-    paymentTermDays: v.paymentTermDays,
+    defaultPaymentTermId: v.defaultPaymentTermId ?? undefined,
     ceasaPavilion: t(v.ceasaPavilion),
     ceasaBox: t(v.ceasaBox),
     status: v.status,
@@ -274,8 +274,8 @@ const statusOptions = toOptions(supplierStatusLabels)
                     class="w-full"
                   />
                 </UFormField>
-                <UFormField label="Prazo de pagamento padrão (dias)" name="paymentTermDays" help="0 = à vista">
-                  <UInputNumber v-model="state.paymentTermDays" :min="0" :max="365" class="w-full" />
+                <UFormField label="Condição de pagamento padrão" name="defaultPaymentTermId" help="Cada compra pode usar outra">
+                  <PaymentTermSelect v-model="state.defaultPaymentTermId" :current="supplier?.defaultPaymentTerm" />
                 </UFormField>
                 <div class="grid grid-cols-2 gap-4">
                   <UFormField label="Pavilhão na CEASA" name="ceasaPavilion">

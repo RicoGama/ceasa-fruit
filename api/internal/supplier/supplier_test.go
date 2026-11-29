@@ -108,7 +108,7 @@ func (f *fakeStore) CreateSupplier(_ context.Context, a db.CreateSupplierParams)
 	f.suppliers[a.PartyID] = db.Supplier{
 		PartyID: a.PartyID, SupplierType: a.SupplierType,
 		DefaultPurchaseMode: a.DefaultPurchaseMode, ConsignmentCommission: a.ConsignmentCommission,
-		PaymentTermDays: a.PaymentTermDays, CeasaPavilion: a.CeasaPavilion, CeasaBox: a.CeasaBox,
+		DefaultPaymentTermID: a.DefaultPaymentTermID, CeasaPavilion: a.CeasaPavilion, CeasaBox: a.CeasaBox,
 		Status: a.Status, BlockedReason: a.BlockedReason, CreatedAt: now, UpdatedAt: now,
 	}
 	return nil
@@ -121,6 +121,7 @@ func (f *fakeStore) UpdateSupplier(_ context.Context, a db.UpdateSupplierParams)
 	}
 	s.SupplierType, s.DefaultPurchaseMode, s.Status = a.SupplierType, a.DefaultPurchaseMode, a.Status
 	s.ConsignmentCommission, s.BlockedReason = a.ConsignmentCommission, a.BlockedReason
+	s.DefaultPaymentTermID = a.DefaultPaymentTermID
 	f.suppliers[a.PartyID] = s
 	return 1, nil
 }
@@ -263,7 +264,7 @@ func fullBody() map[string]any {
 		"payment":      map[string]any{"pixKeyType": "cpf", "pixKey": "529.982.247-25"},
 		"contacts":     []map[string]any{{"name": "José", "role": "dono", "phone": "21999990000", "isWhatsapp": true}, {"name": "Maria", "role": "filha"}},
 		"supplierType": "producer", "defaultPurchaseMode": "consignment", "consignmentCommission": "12.5",
-		"paymentTermDays": 7, "ceasaPavilion": "21", "ceasaBox": "14",
+		"defaultPaymentTermId": 7, "ceasaPavilion": "21", "ceasaBox": "14",
 	}
 }
 
@@ -322,7 +323,8 @@ func TestCreateSupplierValidation(t *testing.T) {
 		{"document does not match person type", func(b map[string]any) { b["personType"] = "company" }, "a company must have a CNPJ"},
 		{"invalid postal code", func(b map[string]any) { b["address"].(map[string]any)["postalCode"] = "123" }, "body.address.postalCode"},
 		{"unknown supplier type", func(b map[string]any) { b["supplierType"] = "alien" }, "body.supplierType"},
-		{"payment term over a year", func(b map[string]any) { b["paymentTermDays"] = 400 }, "body.paymentTermDays"},
+		{"payment term that does not exist", func(b map[string]any) { b["defaultPaymentTermId"] = 999 }, "payment term not found"},
+		{"inactive payment term", func(b map[string]any) { b["defaultPaymentTermId"] = 8 }, "payment term is inactive"},
 	}
 
 	for _, c := range cases {
@@ -516,4 +518,15 @@ func (f *fakeStore) ListFinancialInstitutionsByISPB(_ context.Context, ispbs []s
 		}
 	}
 	return out, nil
+}
+
+// Condições de pagamento do banco falso: 7 = "7/14/21" (ativa), 8 = inativa.
+func (f *fakeStore) GetPaymentTerm(_ context.Context, id int64) (db.PaymentTerm, error) {
+	switch id {
+	case 7:
+		return db.PaymentTerm{ID: 7, Name: "7/14/21", Days: []int16{7, 14, 21}, Active: true, Version: 1}, nil
+	case 8:
+		return db.PaymentTerm{ID: 8, Name: "Antiga", Days: []int16{45}, Active: false, Version: 1}, nil
+	}
+	return db.PaymentTerm{}, pgx.ErrNoRows
 }

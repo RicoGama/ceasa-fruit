@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -18,6 +18,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   vehicle: 'Veículo',
   driver: 'Motorista',
   certificate: 'Certificado digital',
+  payment_term: 'Condição de pagamento',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -30,6 +31,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'vehicle': return '/app/fleet/vehicles'
     case 'driver': return '/app/fleet/drivers'
     case 'certificate': return '/app/settings/certificate'
+    case 'payment_term': return '/app/settings/payment-terms'
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -51,6 +53,7 @@ export const auditTableLabels: Record<string, string> = {
   vehicles: 'Veículo',
   digital_certificates: 'Certificado digital',
   bank_accounts: 'Conta bancária',
+  payment_terms: 'Condição de pagamento',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -151,6 +154,9 @@ const fieldLabels: Record<string, string> = {
   issues_boleto: 'Emite boleto',
   boleto_wallet: 'Carteira',
   boleto_agreement: 'Convênio',
+  // condição de pagamento
+  days: 'Prazos (dias)',
+  default_payment_term_id: 'Condição de pagamento padrão',
 }
 
 // Campos da própria ligação que não interessam na tela.
@@ -170,6 +176,7 @@ export function auditFieldLabel(table: string, field: string) {
 // Campos que apontam para outro cadastro: o nome vem em refs ("product:12").
 const refKinds: Record<string, string> = {
   product_id: 'product', role_id: 'role', driver_id: 'driver', city_id: 'city', uploaded_by: 'user',
+  default_payment_term_id: 'payment_term',
 }
 
 const enumLabels: Record<string, Record<string, string>> = {
@@ -231,6 +238,8 @@ export function auditValue(field: string, value: unknown, refs: Record<string, s
       return permissionText(s)
     case 'license_expires_on':
       return new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR')
+    case 'days':
+      return Array.isArray(value) ? `${(value as number[]).join('/')} (${termDescription(value as number[])})` : s
     case 'not_before':
     case 'not_after':
     case 'replaced_at':

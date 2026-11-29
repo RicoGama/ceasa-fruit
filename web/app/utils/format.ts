@@ -137,3 +137,13 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
 export function formatPlate(plate: string): string {
   return /^[A-Z]{3}[0-9]{4}$/.test(plate) ? `${plate.slice(0, 3)}-${plate.slice(3)}` : plate
 }
+
+// Condição de pagamento por extenso:
+// [0] -> "à vista"; [30] -> "em 30 dias"; [7,14,21] -> "3 parcelas: 7, 14 e 21 dias";
+// [0,30] -> "entrada + 30 dias"
+export function termDescription(days: number[]): string {
+  if (days.length === 1) return days[0] === 0 ? 'à vista' : `em ${days[0]} dias`
+  const list = (d: number[]) => d.length === 1 ? `${d[0]}` : `${d.slice(0, -1).join(', ')} e ${d[d.length - 1]}`
+  if (days[0] === 0) return `entrada + ${list(days.slice(1))} dias`
+  return `${days.length} parcelas: ${list(days)} dias`
+}

@@ -248,7 +248,8 @@
               "company",
               "vehicle",
               "driver",
-              "certificate"
+              "certificate",
+              "payment_term"
             ],
             "type": "string"
           },
@@ -1218,6 +1219,7 @@
                 "products.edit",
                 "fleet.view",
                 "fleet.edit",
+                "payment_terms.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -1305,6 +1307,9 @@
               "other"
             ],
             "type": "string"
+          },
+          "defaultPaymentTerm": {
+            "$ref": "#/components/schemas/PaymentTermRef"
           },
           "document": {
             "type": [
@@ -1397,6 +1402,7 @@
           "ceasaBox",
           "status",
           "blockedReason",
+          "defaultPaymentTerm",
           "alsoSupplier",
           "personType",
           "document",
@@ -1472,6 +1478,12 @@
               "other"
             ],
             "type": "string"
+          },
+          "defaultPaymentTermId": {
+            "description": "Default payment term (GET /payment-terms); each sale can use another",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "document": {
             "description": "CPF or CNPJ, with or without mask",
@@ -1710,6 +1722,12 @@
               "other"
             ],
             "type": "string"
+          },
+          "defaultPaymentTermId": {
+            "description": "Default payment term (GET /payment-terms); each sale can use another",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "document": {
             "description": "CPF or CNPJ, with or without mask",
@@ -2231,6 +2249,41 @@
         ],
         "type": "object"
       },
+      "Installment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "days": {
+            "description": "Days after the issue date",
+            "format": "int64",
+            "type": "integer"
+          },
+          "dueDate": {
+            "description": "Due date (YYYY-MM-DD)",
+            "format": "date",
+            "type": "string"
+          },
+          "number": {
+            "description": "1, 2, 3...",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "days",
+          "dueDate",
+          "amount"
+        ],
+        "type": "object"
+      },
       "ListCustomersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -2459,6 +2512,30 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/FinancialInstitution"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListOutputBody6": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody6.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentTerm"
             },
             "type": "array"
           }
@@ -2890,6 +2967,99 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "PaymentTerm": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PaymentTerm.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "days": {
+            "description": "Days after the issue date of each installment",
+            "examples": [
+              [
+                7,
+                14,
+                21
+              ]
+            ],
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installments": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "examples": [
+              "7/14/21"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "days",
+          "installments",
+          "active",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PaymentTermRef": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "days",
+          "active"
+        ],
         "type": "object"
       },
       "Product": {
@@ -3496,6 +3666,7 @@
                 "products.edit",
                 "fleet.view",
                 "fleet.edit",
+                "payment_terms.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3560,6 +3731,7 @@
                 "products.edit",
                 "fleet.view",
                 "fleet.edit",
+                "payment_terms.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3632,6 +3804,7 @@
                 "products.edit",
                 "fleet.view",
                 "fleet.edit",
+                "payment_terms.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3654,6 +3827,39 @@
           "version",
           "name",
           "permissions"
+        ],
+        "type": "object"
+      },
+      "ScheduleOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ScheduleOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/Installment"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "total",
+          "installments"
         ],
         "type": "object"
       },
@@ -3717,6 +3923,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "defaultPaymentTerm": {
+            "$ref": "#/components/schemas/PaymentTermRef"
+          },
           "defaultPurchaseMode": {
             "enum": [
               "direct",
@@ -3751,10 +3960,6 @@
           },
           "payment": {
             "$ref": "#/components/schemas/Payment"
-          },
-          "paymentTermDays": {
-            "format": "int32",
-            "type": "integer"
           },
           "personType": {
             "enum": [
@@ -3827,7 +4032,7 @@
           "supplierType",
           "defaultPurchaseMode",
           "consignmentCommission",
-          "paymentTermDays",
+          "defaultPaymentTerm",
           "ceasaPavilion",
           "ceasaBox",
           "status",
@@ -3902,6 +4107,12 @@
             "maxItems": 20,
             "type": "array"
           },
+          "defaultPaymentTermId": {
+            "description": "Default payment term (GET /payment-terms); each purchase can use another",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "defaultPurchaseMode": {
             "default": "direct",
             "description": "direct = buys the goods; consignment = sells first and pays later minus commission",
@@ -3945,14 +4156,6 @@
           },
           "payment": {
             "$ref": "#/components/schemas/PaymentInput"
-          },
-          "paymentTermDays": {
-            "default": 0,
-            "description": "Default payment term in days (0 = cash)",
-            "format": "int32",
-            "maximum": 365,
-            "minimum": 0,
-            "type": "integer"
           },
           "personType": {
             "description": "individual = CPF, company = CNPJ",
@@ -4278,6 +4481,12 @@
             "maxItems": 20,
             "type": "array"
           },
+          "defaultPaymentTermId": {
+            "description": "Default payment term (GET /payment-terms); each purchase can use another",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "defaultPurchaseMode": {
             "default": "direct",
             "description": "direct = buys the goods; consignment = sells first and pays later minus commission",
@@ -4309,14 +4518,6 @@
           },
           "payment": {
             "$ref": "#/components/schemas/PaymentInput"
-          },
-          "paymentTermDays": {
-            "default": 0,
-            "description": "Default payment term in days (0 = cash)",
-            "format": "int32",
-            "maximum": 365,
-            "minimum": 0,
-            "type": "integer"
           },
           "personType": {
             "description": "individual = CPF, company = CNPJ",
@@ -4421,6 +4622,39 @@
           "lastSuccessAt",
           "lastError",
           "lastErrorAt"
+        ],
+        "type": "object"
+      },
+      "TermFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TermFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "days": {
+            "description": "Days after the issue date of each installment, ascending",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "Empty = automatic (À vista, 30 dias, 7/14/21...)",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "required": [
+          "days"
         ],
         "type": "object"
       },
@@ -4652,6 +4886,49 @@
         },
         "required": [
           "version"
+        ],
+        "type": "object"
+      },
+      "UpdateInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "days": {
+            "description": "Days after the issue date of each installment, ascending",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "description": "Empty = automatic (À vista, 30 dias, 7/14/21...)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "version",
+          "days"
         ],
         "type": "object"
       },
@@ -5184,6 +5461,7 @@
                 "vehicle",
                 "driver",
                 "certificate",
+                "payment_term",
                 "all"
               ],
               "type": "string"
@@ -5254,7 +5532,8 @@
                 "company",
                 "vehicle",
                 "driver",
-                "certificate"
+                "certificate",
+                "payment_term"
               ],
               "type": "string"
             }
@@ -5319,6 +5598,7 @@
           "company.edit",
           "customers.view",
           "fleet.view",
+          "payment_terms.edit",
           "products.view",
           "suppliers.view",
           "users.manage"
@@ -6730,6 +7010,321 @@
         "x-permissions": [
           "suppliers.edit",
           "customers.edit"
+        ]
+      }
+    },
+    "/payment-terms": {
+      "get": {
+        "operationId": "list-payment-terms",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody6"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List payment terms",
+        "tags": [
+          "Payment terms"
+        ]
+      },
+      "post": {
+        "operationId": "create-payment-term",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentTerm"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Create a payment term",
+        "tags": [
+          "Payment terms"
+        ],
+        "x-permissions": [
+          "payment_terms.edit"
+        ]
+      }
+    },
+    "/payment-terms/schedule": {
+      "get": {
+        "description": "The installments always add up to the total: leftover cents go to the first ones.",
+        "operationId": "payment-term-schedule",
+        "parameters": [
+          {
+            "description": "Days of each installment, e.g. 7,14,21",
+            "explode": false,
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "description": "Days of each installment, e.g. 7,14,21",
+              "items": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Total, e.g. 1500.00",
+            "explode": false,
+            "in": "query",
+            "name": "amount",
+            "required": true,
+            "schema": {
+              "description": "Total, e.g. 1500.00",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Issue date (YYYY-MM-DD); default today",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "Issue date (YYYY-MM-DD); default today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Installments and due dates for a total",
+        "tags": [
+          "Payment terms"
+        ]
+      }
+    },
+    "/payment-terms/{id}": {
+      "delete": {
+        "description": "Logical delete: it stops being offered, but suppliers and customers that already use it keep it.",
+        "operationId": "deactivate-payment-term",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Deactivate a payment term",
+        "tags": [
+          "Payment terms"
+        ],
+        "x-permissions": [
+          "payment_terms.edit"
+        ]
+      },
+      "get": {
+        "operationId": "get-payment-term",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentTerm"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "One payment term",
+        "tags": [
+          "Payment terms"
+        ]
+      },
+      "put": {
+        "operationId": "update-payment-term",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentTerm"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Update a payment term",
+        "tags": [
+          "Payment terms"
+        ],
+        "x-permissions": [
+          "payment_terms.edit"
         ]
       }
     },

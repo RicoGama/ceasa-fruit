@@ -40,18 +40,21 @@ var entityPermissions = map[string][]auth.Permission{
 	"driver":  {auth.FleetView},
 	// certificado digital: só o arquivo e a senha ficam de fora do histórico
 	"certificate": {auth.CertificateManage},
+	// condições de pagamento: quem cadastra vê o histórico
+	"payment_term": {auth.PaymentTermsEdit},
 }
 
 // Campos que apontam para outro cadastro: a resposta traz o nome em refs.
 var refFields = map[string]string{
-	"product_id":  "product",
-	"role_id":     "role",
-	"driver_id":   "driver",
-	"city_id":     "city",
-	"supplier_id": "party",
-	"party_id":    "party",
-	"uploaded_by": "user",
-	"ispb":        "bank",
+	"product_id":              "product",
+	"role_id":                 "role",
+	"driver_id":               "driver",
+	"city_id":                 "city",
+	"supplier_id":             "party",
+	"party_id":                "party",
+	"uploaded_by":             "user",
+	"ispb":                    "bank",
+	"default_payment_term_id": "payment_term",
 }
 
 // ---------------------------------------------------------------------------
@@ -85,7 +88,7 @@ type AuditEvent struct {
 	ID         int64         `json:"id" doc:"Id of the newest row of the event (for keys and pagination)"`
 	OccurredAt time.Time     `json:"occurredAt"`
 	Actor      *AuditRef     `json:"actor" doc:"null = the system (sync, seed, script)"`
-	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate"`
+	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term"`
 	EntityID   int64         `json:"entityId"`
 	EntityName string        `json:"entityName"`
 	Changes    []AuditChange `json:"changes"`
@@ -104,7 +107,7 @@ type historyBody struct {
 type historyOutput struct{ Body historyBody }
 
 type entityInput struct {
-	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate"`
+	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term"`
 	EntityID   int64  `path:"entityId" minimum:"1"`
 	Before     int64  `query:"before" minimum:"0" doc:"Only rows older than this id"`
 }
@@ -112,7 +115,7 @@ type entityInput struct {
 type listInput struct {
 	Days       int32  `query:"days" minimum:"1" maximum:"366" default:"7"`
 	ActorID    int64  `query:"actorId" minimum:"0" doc:"Only changes made by this user"`
-	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,all" default:"all"`
+	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,all" default:"all"`
 	Before     int64  `query:"before" minimum:"0"`
 }
 
@@ -348,6 +351,8 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCompanyNames(ctx, list))(func(r db.AuditCompanyNamesRow) { add(r.ID, r.Name) })
 		case "certificate":
 			err = collect(tx.AuditCertificateNames(ctx, list))(func(r db.AuditCertificateNamesRow) { add(r.ID, r.Name) })
+		case "payment_term":
+			err = collect(tx.AuditPaymentTermNames(ctx, list))(func(r db.AuditPaymentTermNamesRow) { add(r.ID, r.Name) })
 		case "bank":
 			err = collect(tx.AuditBankNames(ctx, list))(func(r db.AuditBankNamesRow) { add(r.ID, r.Name) })
 		case "city":

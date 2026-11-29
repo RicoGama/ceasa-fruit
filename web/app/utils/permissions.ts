@@ -52,6 +52,16 @@ export const permissionGroups = [
     ],
   },
   {
+    label: 'Financeiro',
+    resources: [
+      {
+        label: 'Condições de pagamento',
+        description: 'Prazos de pagamento (à vista, 30 dias, 7/14/21...) usados nas vendas e compras. Ver e escolher, todos podem.',
+        actions: [{ permission: 'payment_terms.edit', label: 'Cadastrar e editar' }],
+      },
+    ],
+  },
+  {
     label: 'Administração',
     resources: [
       {

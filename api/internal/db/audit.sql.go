@@ -187,6 +187,35 @@ func (q *Queries) AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPart
 	return items, nil
 }
 
+const auditPaymentTermNames = `-- name: AuditPaymentTermNames :many
+SELECT id, name FROM payment_terms WHERE id = ANY ($1::bigint[])
+`
+
+type AuditPaymentTermNamesRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditPaymentTermNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditPaymentTermNamesRow
+	for rows.Next() {
+		var i AuditPaymentTermNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditProductNames = `-- name: AuditProductNames :many
 SELECT id, concat_ws(' ', name, variety, grade)::text AS name FROM products WHERE id = ANY ($1::bigint[])
 `

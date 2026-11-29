@@ -43,18 +43,18 @@ WHERE id = @id;
 -- name: CreateSupplier :exec
 INSERT INTO suppliers (
     party_id, supplier_type, default_purchase_mode,
-    consignment_commission, payment_term_days, ceasa_pavilion, ceasa_box,
+    consignment_commission, default_payment_term_id, ceasa_pavilion, ceasa_box,
     status, blocked_reason
 ) VALUES (
     @party_id, @supplier_type, @default_purchase_mode,
-    @consignment_commission, @payment_term_days, @ceasa_pavilion, @ceasa_box,
+    @consignment_commission, sqlc.narg('default_payment_term_id'), @ceasa_pavilion, @ceasa_box,
     @status, @blocked_reason
 );
 
 -- name: UpdateSupplier :execrows
 UPDATE suppliers
 SET supplier_type = @supplier_type, default_purchase_mode = @default_purchase_mode,
-    consignment_commission = @consignment_commission, payment_term_days = @payment_term_days,
+    consignment_commission = @consignment_commission, default_payment_term_id = sqlc.narg('default_payment_term_id'),
     ceasa_pavilion = @ceasa_pavilion, ceasa_box = @ceasa_box,
     status = @status, blocked_reason = @blocked_reason, updated_at = now()
 WHERE party_id = @party_id;

@@ -168,7 +168,7 @@ func (q *Queries) CreatePartyContact(ctx context.Context, arg CreatePartyContact
 const createSupplier = `-- name: CreateSupplier :exec
 INSERT INTO suppliers (
     party_id, supplier_type, default_purchase_mode,
-    consignment_commission, payment_term_days, ceasa_pavilion, ceasa_box,
+    consignment_commission, default_payment_term_id, ceasa_pavilion, ceasa_box,
     status, blocked_reason
 ) VALUES (
     $1, $2, $3,
@@ -182,7 +182,7 @@ type CreateSupplierParams struct {
 	SupplierType          string
 	DefaultPurchaseMode   string
 	ConsignmentCommission *money.Percent
-	PaymentTermDays       int32
+	DefaultPaymentTermID  *int64
 	CeasaPavilion         *string
 	CeasaBox              *string
 	Status                string
@@ -195,7 +195,7 @@ func (q *Queries) CreateSupplier(ctx context.Context, arg CreateSupplierParams) 
 		arg.SupplierType,
 		arg.DefaultPurchaseMode,
 		arg.ConsignmentCommission,
-		arg.PaymentTermDays,
+		arg.DefaultPaymentTermID,
 		arg.CeasaPavilion,
 		arg.CeasaBox,
 		arg.Status,
@@ -283,7 +283,7 @@ func (q *Queries) GetPartyByDocument(ctx context.Context, document *string) (Get
 }
 
 const getSupplier = `-- name: GetSupplier :one
-SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, s.party_id, s.supplier_type, s.default_purchase_mode, s.consignment_commission, s.payment_term_days, s.ceasa_pavilion, s.ceasa_box, s.status, s.blocked_reason, s.created_at, s.updated_at,
+SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, s.party_id, s.supplier_type, s.default_purchase_mode, s.consignment_commission, s.ceasa_pavilion, s.ceasa_box, s.status, s.blocked_reason, s.created_at, s.updated_at, s.default_payment_term_id,
        c.name       AS city_name,
        c.state_code AS city_state,
        EXISTS (SELECT 1 FROM customers cu WHERE cu.party_id = s.party_id) AS is_customer
@@ -332,13 +332,13 @@ func (q *Queries) GetSupplier(ctx context.Context, id int64) (GetSupplierRow, er
 		&i.Supplier.SupplierType,
 		&i.Supplier.DefaultPurchaseMode,
 		&i.Supplier.ConsignmentCommission,
-		&i.Supplier.PaymentTermDays,
 		&i.Supplier.CeasaPavilion,
 		&i.Supplier.CeasaBox,
 		&i.Supplier.Status,
 		&i.Supplier.BlockedReason,
 		&i.Supplier.CreatedAt,
 		&i.Supplier.UpdatedAt,
+		&i.Supplier.DefaultPaymentTermID,
 		&i.CityName,
 		&i.CityState,
 		&i.IsCustomer,
@@ -559,7 +559,7 @@ func (q *Queries) UpdatePartyContact(ctx context.Context, arg UpdatePartyContact
 const updateSupplier = `-- name: UpdateSupplier :execrows
 UPDATE suppliers
 SET supplier_type = $1, default_purchase_mode = $2,
-    consignment_commission = $3, payment_term_days = $4,
+    consignment_commission = $3, default_payment_term_id = $4,
     ceasa_pavilion = $5, ceasa_box = $6,
     status = $7, blocked_reason = $8, updated_at = now()
 WHERE party_id = $9
@@ -569,7 +569,7 @@ type UpdateSupplierParams struct {
 	SupplierType          string
 	DefaultPurchaseMode   string
 	ConsignmentCommission *money.Percent
-	PaymentTermDays       int32
+	DefaultPaymentTermID  *int64
 	CeasaPavilion         *string
 	CeasaBox              *string
 	Status                string
@@ -582,7 +582,7 @@ func (q *Queries) UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) 
 		arg.SupplierType,
 		arg.DefaultPurchaseMode,
 		arg.ConsignmentCommission,
-		arg.PaymentTermDays,
+		arg.DefaultPaymentTermID,
 		arg.CeasaPavilion,
 		arg.CeasaBox,
 		arg.Status,

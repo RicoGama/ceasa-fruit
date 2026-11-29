@@ -395,6 +395,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payment-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payment terms */
+        get: operations["list-payment-terms"];
+        put?: never;
+        /** Create a payment term */
+        post: operations["create-payment-term"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment-terms/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Installments and due dates for a total
+         * @description The installments always add up to the total: leftover cents go to the first ones.
+         */
+        get: operations["payment-term-schedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payment-terms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One payment term */
+        get: operations["get-payment-term"];
+        /** Update a payment term */
+        put: operations["update-payment-term"];
+        post?: never;
+        /**
+         * Deactivate a payment term
+         * @description Logical delete: it stops being offered, but suppliers and customers that already use it keep it.
+         */
+        delete: operations["deactivate-payment-term"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -742,7 +802,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -1050,7 +1110,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -1071,6 +1131,7 @@ export interface components {
             createdAt: string;
             /** @enum {string} */
             customerType: "retailer" | "supermarket" | "restaurant" | "street_vendor" | "wholesaler" | "institutional" | "consumer" | "other";
+            defaultPaymentTerm: components["schemas"]["PaymentTermRef"];
             document: string | null;
             email: string | null;
             /** Format: int64 */
@@ -1111,6 +1172,11 @@ export interface components {
              * @enum {string}
              */
             customerType: "retailer" | "supermarket" | "restaurant" | "street_vendor" | "wholesaler" | "institutional" | "consumer" | "other";
+            /**
+             * Format: int64
+             * @description Default payment term (GET /payment-terms); each sale can use another
+             */
+            defaultPaymentTermId?: number;
             /** @description CPF or CNPJ, with or without mask */
             document?: string;
             /** Format: email */
@@ -1187,6 +1253,11 @@ export interface components {
              * @enum {string}
              */
             customerType: "retailer" | "supermarket" | "restaurant" | "street_vendor" | "wholesaler" | "institutional" | "consumer" | "other";
+            /**
+             * Format: int64
+             * @description Default payment term (GET /payment-terms); each sale can use another
+             */
+            defaultPaymentTermId?: number;
             /** @description CPF or CNPJ, with or without mask */
             document?: string;
             /** Format: email */
@@ -1395,6 +1466,28 @@ export interface components {
                 [key: string]: string;
             };
         };
+        Installment: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /**
+             * Format: int64
+             * @description Days after the issue date
+             */
+            days: number;
+            /**
+             * Format: date
+             * @description Due date (YYYY-MM-DD)
+             */
+            dueDate: string;
+            /**
+             * Format: int64
+             * @description 1, 2, 3...
+             */
+            number: number;
+        };
         ListCustomersOutputBody: {
             /**
              * Format: uri
@@ -1484,6 +1577,15 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["FinancialInstitution"][];
+        };
+        ListOutputBody6: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody6.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PaymentTerm"][];
         };
         ListSuppliersOutputBody: {
             /**
@@ -1622,6 +1724,41 @@ export interface components {
             pixKey?: string;
             /** @enum {string} */
             pixKeyType?: "cpf" | "cnpj" | "email" | "phone" | "random";
+        };
+        PaymentTerm: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PaymentTerm.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /**
+             * @description Days after the issue date of each installment
+             * @example [
+             *       7,
+             *       14,
+             *       21
+             *     ]
+             */
+            days: number[];
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            installments: number;
+            /** @example 7/14/21 */
+            name: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
+        PaymentTermRef: {
+            active: boolean;
+            days: number[];
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         Product: {
             /**
@@ -1825,7 +1962,7 @@ export interface components {
             isAdmin: boolean;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -1840,7 +1977,7 @@ export interface components {
             readonly $schema?: string;
             description?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -1858,12 +1995,26 @@ export interface components {
             readonly $schema?: string;
             description?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
              */
             version: number;
+        };
+        ScheduleOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ScheduleOutputBody.json
+             */
+            readonly $schema?: string;
+            installments: components["schemas"]["Installment"][];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
         };
         Supplier: {
             /**
@@ -1886,6 +2037,7 @@ export interface components {
             contacts: components["schemas"]["Contact"][];
             /** Format: date-time */
             createdAt: string;
+            defaultPaymentTerm: components["schemas"]["PaymentTermRef"];
             /** @enum {string} */
             defaultPurchaseMode: "direct" | "consignment";
             document: string | null;
@@ -1895,8 +2047,6 @@ export interface components {
             legalName: string;
             notes: string | null;
             payment: components["schemas"]["Payment"];
-            /** Format: int32 */
-            paymentTermDays: number;
             /** @enum {string} */
             personType: "individual" | "company";
             phone: string | null;
@@ -1933,6 +2083,11 @@ export interface components {
             consignmentCommission?: string;
             contacts?: components["schemas"]["ContactInput"][];
             /**
+             * Format: int64
+             * @description Default payment term (GET /payment-terms); each purchase can use another
+             */
+            defaultPaymentTermId?: number;
+            /**
              * @description direct = buys the goods; consignment = sells first and pays later minus commission
              * @default direct
              * @enum {string}
@@ -1956,12 +2111,6 @@ export interface components {
              */
             partyVersion?: number;
             payment?: components["schemas"]["PaymentInput"];
-            /**
-             * Format: int32
-             * @description Default payment term in days (0 = cash)
-             * @default 0
-             */
-            paymentTermDays: number;
             /**
              * @description individual = CPF, company = CNPJ
              * @enum {string}
@@ -2064,6 +2213,11 @@ export interface components {
             consignmentCommission?: string;
             contacts?: components["schemas"]["ContactInput"][];
             /**
+             * Format: int64
+             * @description Default payment term (GET /payment-terms); each purchase can use another
+             */
+            defaultPaymentTermId?: number;
+            /**
              * @description direct = buys the goods; consignment = sells first and pays later minus commission
              * @default direct
              * @enum {string}
@@ -2077,12 +2231,6 @@ export interface components {
             legalName: string;
             notes?: string;
             payment?: components["schemas"]["PaymentInput"];
-            /**
-             * Format: int32
-             * @description Default payment term in days (0 = cash)
-             * @default 0
-             */
-            paymentTermDays: number;
             /**
              * @description individual = CPF, company = CNPJ
              * @enum {string}
@@ -2126,6 +2274,18 @@ export interface components {
             lastErrorAt: string | null;
             /** Format: date-time */
             lastSuccessAt: string | null;
+        };
+        TermFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/TermFields.json
+             */
+            readonly $schema?: string;
+            /** @description Days after the issue date of each installment, ascending */
+            days: number[];
+            /** @description Empty = automatic (À vista, 30 dias, 7/14/21...) */
+            name?: string;
         };
         TrackOutputBody: {
             /**
@@ -2216,6 +2376,21 @@ export interface components {
              * Format: int32
              * @description The version read; 409 if someone saved in between
              */
+            version: number;
+        };
+        UpdateInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody1.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** @description Days after the issue date of each installment, ascending */
+            days: number[];
+            /** @description Empty = automatic (À vista, 30 dias, 7/14/21...) */
+            name?: string;
+            /** Format: int32 */
             version: number;
         };
         UpdateUserInputBody: {
@@ -2406,7 +2581,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "all";
                 before?: number;
             };
             header?: never;
@@ -2443,7 +2618,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term";
                 entityId: number;
             };
             cookie?: never;
@@ -3348,6 +3523,201 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PartyMatch"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-payment-terms": {
+        parameters: {
+            query?: {
+                includeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody6"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-payment-term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTerm"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "payment-term-schedule": {
+        parameters: {
+            query: {
+                /** @description Days of each installment, e.g. 7,14,21 */
+                days: number[];
+                /** @description Total, e.g. 1500.00 */
+                amount: string;
+                /** @description Issue date (YYYY-MM-DD); default today */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-payment-term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTerm"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-payment-term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentTerm"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "deactivate-payment-term": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

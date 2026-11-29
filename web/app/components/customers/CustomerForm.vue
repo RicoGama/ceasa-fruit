@@ -28,6 +28,7 @@ function emptyState() {
     ceasaBox: '',
     status: 'active' as NonNullable<CustomerFields['status']>,
     blockedReason: '',
+    defaultPaymentTermId: null as number | null,
   }
 }
 type State = ReturnType<typeof emptyState>
@@ -40,6 +41,7 @@ function fromCustomer(c: Customer): State {
     ceasaBox: c.ceasaBox ?? '',
     status: c.status,
     blockedReason: c.blockedReason ?? '',
+    defaultPaymentTermId: c.defaultPaymentTerm?.id ?? null,
   }
 }
 
@@ -63,6 +65,7 @@ const schema = partySchema.extend({
   ceasaBox: textField(30),
   status: z.string(),
   blockedReason: textField(500),
+  defaultPaymentTermId: z.number().nullable(),
 }).superRefine((v, ctx) => {
   checkPartyRules(v, ctx)
   if (v.status === 'blocked' && !v.blockedReason.trim()) {
@@ -80,6 +83,7 @@ function toBody(v: State): CustomerFields {
     ceasaBox: t(v.ceasaBox),
     status: v.status,
     blockedReason: v.status === 'blocked' ? t(v.blockedReason) : undefined,
+    defaultPaymentTermId: v.defaultPaymentTermId ?? undefined,
   }
 }
 
@@ -198,6 +202,9 @@ const statusOptions = toOptions(supplierStatusLabels)
           </UFormField>
           <UFormField v-if="state.status === 'blocked'" label="Motivo do bloqueio" name="blockedReason" required class="sm:col-span-2">
             <UInput v-model="state.blockedReason" placeholder="Ex.: cheque devolvido" class="w-full" />
+          </UFormField>
+          <UFormField label="Condição de pagamento padrão" name="defaultPaymentTermId" help="Cada venda pode usar outra">
+            <PaymentTermSelect v-model="state.defaultPaymentTermId" :current="customer?.defaultPaymentTerm" />
           </UFormField>
           <div class="grid grid-cols-2 gap-4 sm:col-span-2 sm:w-1/2 sm:pr-2">
             <UFormField label="Pavilhão na CEASA" name="ceasaPavilion" help="Se ele tem box">

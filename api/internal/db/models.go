@@ -87,14 +87,15 @@ type Company struct {
 }
 
 type Customer struct {
-	PartyID       int64
-	CustomerType  string
-	CeasaPavilion *string
-	CeasaBox      *string
-	Status        string
-	BlockedReason *string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	PartyID              int64
+	CustomerType         string
+	CeasaPavilion        *string
+	CeasaBox             *string
+	Status               string
+	BlockedReason        *string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	DefaultPaymentTermID *int64
 }
 
 type DigitalCertificate struct {
@@ -213,6 +214,16 @@ type PasswordResetToken struct {
 	CreatedAt time.Time
 }
 
+type PaymentTerm struct {
+	ID        int64
+	Name      string
+	Days      []int16
+	Active    bool
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Product struct {
 	ID              int64
 	Code            *string
@@ -274,13 +285,13 @@ type Supplier struct {
 	SupplierType          string
 	DefaultPurchaseMode   string
 	ConsignmentCommission *money.Percent
-	PaymentTermDays       int32
 	CeasaPavilion         *string
 	CeasaBox              *string
 	Status                string
 	BlockedReason         *string
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
+	DefaultPaymentTermID  *int64
 }
 
 type SupplierProduct struct {

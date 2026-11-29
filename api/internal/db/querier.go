@@ -18,6 +18,7 @@ type Querier interface {
 	AuditCompanyNames(ctx context.Context, ids []int64) ([]AuditCompanyNamesRow, error)
 	AuditDriverNames(ctx context.Context, ids []int64) ([]AuditDriverNamesRow, error)
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
+	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
@@ -44,6 +45,8 @@ type Querier interface {
 	// Usada para impedir que o sistema fique sem nenhum administrador ativo.
 	CountActiveAdmins(ctx context.Context) (int64, error)
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
+	// Quantos fornecedores e clientes usam a condição como padrão.
+	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
@@ -57,6 +60,7 @@ type Querier interface {
 	CreateParty(ctx context.Context, arg CreatePartyParams) (int64, error)
 	CreatePartyContact(ctx context.Context, arg CreatePartyContactParams) error
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) error
+	CreatePaymentTerm(ctx context.Context, arg CreatePaymentTermParams) (PaymentTerm, error)
 	// Cadastro de produtos e suas embalagens.
 	CreateProduct(ctx context.Context, arg CreateProductParams) (int64, error)
 	CreateProductPackaging(ctx context.Context, arg CreateProductPackagingParams) error
@@ -71,6 +75,7 @@ type Querier interface {
 	CreateVehicle(ctx context.Context, arg CreateVehicleParams) (int64, error)
 	DeactivateCustomer(ctx context.Context, partyID int64) (int64, error)
 	DeactivateDriver(ctx context.Context, id int64) (int64, error)
+	DeactivatePaymentTerm(ctx context.Context, id int64) (int64, error)
 	// Inativa (não apaga: estoque e vendas vão apontar para o produto) e muda a
 	// versão, para quem estiver com a tela aberta não reativar sem perceber.
 	DeactivateProduct(ctx context.Context, id int64) (int64, error)
@@ -111,6 +116,7 @@ type Querier interface {
 	// Pessoa pelo CPF/CNPJ, com os papéis que ela já tem. Usado ao cadastrar um
 	// cliente que já é fornecedor (ou o contrário): aproveita o mesmo cadastro.
 	GetPartyByDocument(ctx context.Context, document *string) (GetPartyByDocumentRow, error)
+	GetPaymentTerm(ctx context.Context, id int64) (PaymentTerm, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
 	GetRole(ctx context.Context, id int64) (GetRoleRow, error)
 	GetRoleIDByKey(ctx context.Context, key *string) (int64, error)
@@ -152,6 +158,8 @@ type Querier interface {
 	// Contas bancárias, com o banco da lista do Banco Central.
 	ListPartyBankAccounts(ctx context.Context, partyID *int64) ([]ListPartyBankAccountsRow, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]PartyContact, error)
+	// Ordem: à vista primeiro, depois pelo prazo da última parcela e pelo número de parcelas.
+	ListPaymentTerms(ctx context.Context, includeInactive bool) ([]PaymentTerm, error)
 	ListProductPackagings(ctx context.Context, productID int64) ([]ProductPackaging, error)
 	// Quem fornece este produto (preferidos primeiro).
 	ListProductSuppliers(ctx context.Context, productID int64) ([]ListProductSuppliersRow, error)
@@ -218,6 +226,7 @@ type Querier interface {
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)
 	UpdatePartyContact(ctx context.Context, arg UpdatePartyContactParams) error
+	UpdatePaymentTerm(ctx context.Context, arg UpdatePaymentTermParams) (PaymentTerm, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateProduct(ctx context.Context, arg UpdateProductParams) (int64, error)
 	UpdateProductPackaging(ctx context.Context, arg UpdateProductPackagingParams) (int64, error)

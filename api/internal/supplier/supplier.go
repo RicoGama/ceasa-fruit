@@ -26,6 +26,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
+	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 )
 
@@ -43,6 +44,7 @@ type Store interface {
 	CountSuppliers(ctx context.Context, arg db.CountSuppliersParams) (int64, error)
 	DeactivateSupplier(ctx context.Context, partyID int64) (int64, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]db.PartyContact, error)
+	GetPaymentTerm(ctx context.Context, id int64) (db.PaymentTerm, error)
 }
 
 // TxFunc abre uma transação e entrega um Store para usar dentro dela: ou tudo
@@ -61,7 +63,7 @@ type SupplierFields struct {
 	SupplierType          string         `json:"supplierType,omitempty" enum:"producer,wholesaler,cooperative,importer,other" default:"producer"`
 	DefaultPurchaseMode   string         `json:"defaultPurchaseMode,omitempty" enum:"direct,consignment" default:"direct" doc:"direct = buys the goods; consignment = sells first and pays later minus commission"`
 	ConsignmentCommission *money.Percent `json:"consignmentCommission,omitempty" doc:"Commission in % kept on consignment sales (\"12.5\" = 12.5%)"`
-	PaymentTermDays       int32          `json:"paymentTermDays,omitempty" minimum:"0" maximum:"365" default:"0" doc:"Default payment term in days (0 = cash)"`
+	DefaultPaymentTermID  *int64         `json:"defaultPaymentTermId,omitempty" minimum:"1" doc:"Default payment term (GET /payment-terms); each purchase can use another"`
 	CeasaPavilion         *string        `json:"ceasaPavilion,omitempty" maxLength:"30"`
 	CeasaBox              *string        `json:"ceasaBox,omitempty" maxLength:"30"`
 	Status                string         `json:"status,omitempty" enum:"active,inactive,blocked" default:"active"`
@@ -107,14 +109,14 @@ func (f *SupplierFields) normalize() []error {
 type Supplier struct {
 	ID int64 `json:"id"`
 	party.Party
-	SupplierType          string         `json:"supplierType" enum:"producer,wholesaler,cooperative,importer,other"`
-	DefaultPurchaseMode   string         `json:"defaultPurchaseMode" enum:"direct,consignment"`
-	ConsignmentCommission *money.Percent `json:"consignmentCommission"`
-	PaymentTermDays       int32          `json:"paymentTermDays"`
-	CeasaPavilion         *string        `json:"ceasaPavilion"`
-	CeasaBox              *string        `json:"ceasaBox"`
-	Status                string         `json:"status" enum:"active,inactive,blocked"`
-	BlockedReason         *string        `json:"blockedReason"`
+	SupplierType          string                      `json:"supplierType" enum:"producer,wholesaler,cooperative,importer,other"`
+	DefaultPurchaseMode   string                      `json:"defaultPurchaseMode" enum:"direct,consignment"`
+	ConsignmentCommission *money.Percent              `json:"consignmentCommission"`
+	DefaultPaymentTerm    *paymentterm.PaymentTermRef `json:"defaultPaymentTerm"`
+	CeasaPavilion         *string                     `json:"ceasaPavilion"`
+	CeasaBox              *string                     `json:"ceasaBox"`
+	Status                string                      `json:"status" enum:"active,inactive,blocked"`
+	BlockedReason         *string                     `json:"blockedReason"`
 	// O mesmo cadastro também é cliente: mudar nome, endereço ou contatos
 	// aqui muda lá também.
 	AlsoCustomer bool `json:"alsoCustomer"`
@@ -318,10 +320,13 @@ func (h *handler) create(ctx context.Context, in *createInput) (*supplierOutput,
 		if err != nil {
 			return err
 		}
+		if err := paymentterm.Check(ctx, s, f.DefaultPaymentTermID, nil, "body.defaultPaymentTermId"); err != nil {
+			return err
+		}
 		err = s.CreateSupplier(ctx, db.CreateSupplierParams{
 			PartyID: partyID, SupplierType: f.SupplierType,
 			DefaultPurchaseMode: f.DefaultPurchaseMode, ConsignmentCommission: f.ConsignmentCommission,
-			PaymentTermDays: f.PaymentTermDays, CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
+			DefaultPaymentTermID: f.DefaultPaymentTermID, CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
 		})
 		if err != nil {
@@ -353,12 +358,19 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*supplierOutput,
 			}
 			return postgres.StaleError()
 		}
+		current, err := s.GetSupplier(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if err := paymentterm.Check(ctx, s, f.DefaultPaymentTermID, current.Supplier.DefaultPaymentTermID, "body.defaultPaymentTermId"); err != nil {
+			return err
+		}
 
 		// 2. Fornecedor: se a pessoa existe mas não é fornecedor, 404.
 		n, err = s.UpdateSupplier(ctx, db.UpdateSupplierParams{
 			PartyID: in.ID, SupplierType: f.SupplierType,
 			DefaultPurchaseMode: f.DefaultPurchaseMode, ConsignmentCommission: f.ConsignmentCommission,
-			PaymentTermDays: f.PaymentTermDays, CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
+			DefaultPaymentTermID: f.DefaultPaymentTermID, CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
 		})
 		if err != nil {
@@ -426,13 +438,17 @@ func load(ctx context.Context, s Store, id int64) (Supplier, error) {
 		return Supplier{}, err
 	}
 	sup := row.Supplier
+	term, err := paymentterm.LoadRef(ctx, s, sup.DefaultPaymentTermID)
+	if err != nil {
+		return Supplier{}, err
+	}
 	return Supplier{
 		ID:                    sup.PartyID,
 		Party:                 party.FromDB(row.Party, row.CityName, row.CityState, contacts, accounts),
 		SupplierType:          sup.SupplierType,
 		DefaultPurchaseMode:   sup.DefaultPurchaseMode,
 		ConsignmentCommission: sup.ConsignmentCommission,
-		PaymentTermDays:       sup.PaymentTermDays,
+		DefaultPaymentTerm:    term,
 		CeasaPavilion:         sup.CeasaPavilion,
 		CeasaBox:              sup.CeasaBox,
 		Status:                sup.Status,

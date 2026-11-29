@@ -124,6 +124,10 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		"list-financial-institutions":     true,
 		"get-financial-institution":       true,
 		"get-financial-institutions-sync": true,
+		// condições de pagamento: todos escolhem uma ao vender e comprar
+		"list-payment-terms":    true,
+		"get-payment-term":      true,
+		"payment-term-schedule": true,
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
