@@ -97,6 +97,8 @@ type Querier interface {
 	GetCompany(ctx context.Context) (GetCompanyRow, error)
 	GetCustomer(ctx context.Context, id int64) (GetCustomerRow, error)
 	GetDriver(ctx context.Context, id int64) (Driver, error)
+	GetFinancialInstitution(ctx context.Context, ispb string) (GetFinancialInstitutionRow, error)
+	GetFinancialInstitutionsSync(ctx context.Context) (GetFinancialInstitutionsSyncRow, error)
 	GetFleetSync(ctx context.Context) (FleetSync, error)
 	// Idempotência (migration 00014).
 	GetIdempotencyKey(ctx context.Context, key string) (IdempotencyKey, error)
@@ -178,6 +180,9 @@ type Querier interface {
 	RecentEmailFailures(ctx context.Context, arg RecentEmailFailuresParams) ([]time.Time, error)
 	// Falhas recentes vindas deste IP (com qualquer e-mail).
 	RecentIPFailures(ctx context.Context, arg RecentIPFailuresParams) ([]time.Time, error)
+	RecordFinancialInstitutionsSync(ctx context.Context, arg RecordFinancialInstitutionsSyncParams) error
+	// O Banco Central passou este código para outra instituição: a antiga fica sem.
+	ReleaseFinancialInstitutionCode(ctx context.Context, arg ReleaseFinancialInstitutionCodeParams) error
 	// Deixa o papel com exatamente estas permissões, mexendo só no que mudou
 	// (o histórico mostra "ganhou X, perdeu Y", e não "apagou tudo e criou tudo").
 	RemoveRolePermissionsNotIn(ctx context.Context, arg RemoveRolePermissionsNotInParams) error
@@ -186,10 +191,15 @@ type Querier interface {
 	// Municípios do IBGE (tabela de referência, sem organização).
 	// Busca sem acento; quem começa com o texto aparece primeiro.
 	SearchCities(ctx context.Context, arg SearchCitiesParams) ([]City, error)
+	// Busca por código ("341"), ISPB ("60701190") ou nome, sem acento.
+	// O código exato vem primeiro; depois as que estão na lista, por código.
+	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
 	TouchSessionLog(ctx context.Context, id int64) error
+	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).
+	UnlistMissingFinancialInstitutions(ctx context.Context, ispbs []string) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
 	UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error)
@@ -214,6 +224,8 @@ type Querier interface {
 	// Atualiza a última posição só se a nova for mais recente (posições guardadas
 	// sem sinal chegam depois, mais antigas).
 	UpdateVehicleLastPosition(ctx context.Context, arg UpdateVehicleLastPositionParams) error
+	// Só grava (e muda updated_at) se algo mudou de fato.
+	UpsertFinancialInstitution(ctx context.Context, arg UpsertFinancialInstitutionParams) error
 }
 
 var _ Querier = (*Queries)(nil)

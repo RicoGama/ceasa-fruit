@@ -56,7 +56,12 @@ const adminLinks = computed<NavigationMenuItem[]>(() => {
       { label: 'Alterações', icon: 'i-lucide-file-pen-line', to: '/app/settings/changes' },
     )
   }
-  if (auth.can('company.edit')) items.push({ label: 'Dados da empresa', icon: 'i-lucide-building-2', to: '/app/settings/company' })
+  if (auth.can('company.edit')) {
+    items.push(
+      { label: 'Dados da empresa', icon: 'i-lucide-building-2', to: '/app/settings/company' },
+      { label: 'Bancos', icon: 'i-lucide-landmark', to: '/app/settings/banks' },
+    )
+  }
   if (auth.can('certificate.manage')) {
     items.push({
       label: 'Certificado digital', icon: 'i-lucide-file-key-2', to: '/app/settings/certificate',

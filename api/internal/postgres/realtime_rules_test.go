@@ -24,6 +24,10 @@ var notRealtime = map[string]string{
 	"password_reset_tokens": "links de troca de senha, nunca aparecem em tela",
 	"goose_db_version":      "controle das migrations",
 	"idempotency_keys":      "controle de pedidos repetidos, nunca aparece em tela",
+	// Lista do Banco Central: atualizada em lote (centenas de linhas de uma vez)
+	// pela sincronização semanal; avisar linha a linha inundaria as telas.
+	"financial_institutions":      "lista do Banco Central, atualizada em lote pela sincronização",
+	"financial_institutions_sync": "situação da sincronização da lista de bancos",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.
@@ -123,16 +127,18 @@ func TestEveryTableNotifiesChanges(t *testing.T) {
 // (gatilho audit_row, migration 00013). Tabela nova sem histórico reprova,
 // a não ser que esteja aqui com o motivo.
 var notAudited = map[string]string{
-	"cities":                "lista fixa do IBGE",
-	"states":                "lista fixa do IBGE",
-	"sessions":              "sessões de login; o registro de acessos cobre",
-	"password_reset_tokens": "links de troca de senha",
-	"goose_db_version":      "controle das migrations",
-	"access_log":            "já é um registro (de acessos)",
-	"vehicle_positions":     "posições do GPS, não são alterações de cadastro",
-	"fleet_sync":            "situação da sincronização, muda a cada rodada",
-	"audit_log":             "é o próprio histórico",
-	"idempotency_keys":      "controle de pedidos repetidos",
+	"cities":                      "lista fixa do IBGE",
+	"states":                      "lista fixa do IBGE",
+	"sessions":                    "sessões de login; o registro de acessos cobre",
+	"password_reset_tokens":       "links de troca de senha",
+	"goose_db_version":            "controle das migrations",
+	"access_log":                  "já é um registro (de acessos)",
+	"vehicle_positions":           "posições do GPS, não são alterações de cadastro",
+	"fleet_sync":                  "situação da sincronização, muda a cada rodada",
+	"audit_log":                   "é o próprio histórico",
+	"idempotency_keys":            "controle de pedidos repetidos",
+	"financial_institutions":      "lista do Banco Central, não é editada pela tela",
+	"financial_institutions_sync": "situação da sincronização, muda a cada rodada",
 }
 
 func TestEveryTableIsAudited(t *testing.T) {

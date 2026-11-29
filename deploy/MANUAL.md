@@ -245,6 +245,12 @@ Ao enviar, o sistema confere a senha, a validade e se o CNPJ é o da empresa.
 - **Trocar:** envie o novo pela mesma tela. O antigo fica só como histórico
   (titular, validade, quem enviou); o arquivo e a senha dele são apagados.
 
+### Lista de bancos
+
+A lista de bancos (Administração → Bancos) vem do Banco Central e o servidor
+atualiza sozinho toda semana, quando há internet. Sem internet, segue com a
+que tem. Precisa que o servidor alcance `www.bcb.gov.br`.
+
 ## 10. Comandos
 
 | Comando | Para quê |

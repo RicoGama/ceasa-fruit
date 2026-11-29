@@ -429,6 +429,30 @@ make help
 - **Sem multi-tenant**: um servidor e um banco por cliente, dentro do box.
   Novo cliente = nova instalação (mesmo código, outro servidor).
 
+## Bancos (instituições financeiras)
+
+`internal/bank`: a lista de bancos, cooperativas e instituições de pagamento
+que as contas bancárias e os cheques usam.
+
+- **Fonte:** Lista de Participantes do STR, do Banco Central
+  (`ParticipantesSTR.csv`, atualizada todo dia). A chave é o **ISPB** (8
+  dígitos, nunca muda); o **código** (001, 341...) pode faltar ("n/a", e "0"
+  nas câmaras da B3, viram vazio).
+- **Sem internet também funciona:** a migration `00017` traz a lista de
+  29/11/2026. O `bank.Syncer` confere a cada 6 h e baixa a lista nova quando a
+  última tem mais de 7 dias; o botão "Atualizar agora" da tela (`company.edit`)
+  força. `BANK_LIST_URL=off` desliga.
+- **Atualizar nunca estraga:** tudo numa transação; arquivo estranho (página de
+  erro, lista cortada com menos de 100 instituições) é recusado e só anota o
+  erro. Quem sai da lista não é apagado (`listed = false`): contas e cheques
+  antigos continuam apontando para ela. Código que passou para outra
+  instituição sai da antiga. Linha que não mudou não é regravada.
+- **Leitura do CSV:** UTF-8 (com ou sem BOM) ou Latin-1; colunas achadas pelo
+  nome, em qualquer ordem. Teste com o arquivo real em `internal/bank/testdata`.
+- **Rotas:** `GET /financial-institutions?search=341` (código, ISPB ou nome sem
+  acento; o código exato vem primeiro), `GET /financial-institutions/{ispb}`,
+  `GET|POST /financial-institutions-sync`.
+
 ## Certificado digital (A1)
 
 `internal/certificate`: a tela envia o `.pfx` e a senha

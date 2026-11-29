@@ -17,6 +17,7 @@ import (
 	"riverqueue.com/riverui"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/bank"
 	"github.com/RicoGama/ceasa-fruit/api/internal/cnpj"
 	"github.com/RicoGama/ceasa-fruit/api/internal/config"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet"
@@ -72,6 +73,14 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	logger.Info("database ready")
+
+	// Lista de bancos do Banco Central: confere a cada 6 h e atualiza toda
+	// semana. Sem internet, o sistema segue com a lista que já tem.
+	var bankSyncer *bank.Syncer
+	if cfg.BankListURL != "off" {
+		bankSyncer = &bank.Syncer{DB: postgres.NewDB(pool), URL: cfg.BankListURL, Logger: logger}
+		go bankSyncer.Run(ctx)
+	}
 
 	// Fila de jobs. Com WORKERS_ENABLED=true (padrão) este mesmo processo
 	// executa os jobs; senão ele só enfileira e o cmd/worker executa.
@@ -146,6 +155,7 @@ func run(logger *slog.Logger) error {
 			Realtime:          hub,
 			TraccarConfigured: cfg.Fleet.TraccarURL != "",
 			Secrets:           box,
+			BankSyncer:        bankSyncer,
 			CNPJProviders: []cnpj.Provider{
 				cnpj.BrasilAPI{BaseURL: cfg.CNPJBrasilAPIURL}, cnpj.CNPJa{BaseURL: cfg.CNPJCNPJaURL},
 			},

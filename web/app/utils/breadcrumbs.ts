@@ -37,6 +37,7 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/settings\/users$/, [home, admin, { label: 'Usuários' }]],
   [/^\/app\/settings\/company$/, [home, admin, { label: 'Dados da empresa' }]],
   [/^\/app\/settings\/certificate$/, [home, admin, { label: 'Certificado digital' }]],
+  [/^\/app\/settings\/banks$/, [home, admin, { label: 'Bancos' }]],
   [/^\/app\/settings\/changes$/, [home, admin, { label: 'Histórico de alterações' }]],
   [/^\/app\/settings\/access$/, [home, admin, { label: 'Registro de acessos' }]],
   [/^\/app\/settings\/roles\/?$/, [home, admin, { label: 'Papéis e permissões' }]],

@@ -306,6 +306,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/financial-institutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search banks and other financial institutions */
+        get: operations["list-financial-institutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/financial-institutions-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When the list was last updated from the Central Bank */
+        get: operations["get-financial-institutions-sync"];
+        put?: never;
+        /** Download the Central Bank list now */
+        post: operations["sync-financial-institutions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/financial-institutions/{ispb}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One financial institution */
+        get: operations["get-financial-institution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fleet/live": {
         parameters: {
             query?: never;
@@ -711,6 +763,30 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        BankListStatus: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BankListStatus.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int32
+             * @description Institutions in use (listed)
+             */
+            institutions: number;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** @description Error of the last attempt, if it failed */
+            lastError: string | null;
+            /**
+             * Format: date-time
+             * @description When the list was last updated
+             */
+            lastSuccessAt: string | null;
+            /** @description Where the list comes from */
+            source: string;
         };
         CNPJAddress: {
             city: components["schemas"]["City"];
@@ -1209,6 +1285,24 @@ export interface components {
              */
             type: string;
         };
+        FinancialInstitution: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/FinancialInstitution.json
+             */
+            readonly $schema?: string;
+            /** @description Bank number (e.g. 341); null when it has none */
+            code: string | null;
+            /** @description Takes part in check clearing */
+            inCompe: boolean;
+            /** @description Central Bank identifier (8 digits) */
+            ispb: string;
+            /** @description false = no longer in the Central Bank list (kept for old accounts and checks) */
+            listed: boolean;
+            name: string;
+            shortName: string;
+        };
         ForgotPasswordInputBody: {
             /**
              * Format: uri
@@ -1312,6 +1406,15 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["SupplierProduct"][];
+        };
+        ListOutputBody5: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody5.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["FinancialInstitution"][];
         };
         ListSuppliersOutputBody: {
             /**
@@ -3000,6 +3103,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-financial-institutions": {
+        parameters: {
+            query?: {
+                /** @description Code, ISPB or part of the name */
+                search?: string;
+                /** @description Also institutions that left the list */
+                includeUnlisted?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody5"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-financial-institutions-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankListStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "sync-financial-institutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankListStatus"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-financial-institution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ispb: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialInstitution"];
+                };
             };
             /** @description Error */
             default: {

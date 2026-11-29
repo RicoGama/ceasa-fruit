@@ -71,6 +71,10 @@ const translations: Record<string, string> = {
   'secrets key not configured on the server (SECRETS_KEY)': 'O servidor ainda não está preparado para guardar o certificado (falta a SECRETS_KEY). Fale com o suporte.',
   'no certificate in use': 'Nenhum certificado em uso',
   'could not read the file': 'Não deu para ler o arquivo',
+  // Lista de bancos
+  'could not download the Central Bank list (no internet?)': 'Não deu para baixar a lista do Banco Central agora (sem internet?). O sistema segue com a lista que já tem.',
+  'automatic update of the bank list is turned off on this server': 'A atualização da lista de bancos está desligada neste servidor',
+  'financial institution not found': 'Instituição financeira não encontrada',
   'invalid CNPJ': 'CNPJ inválido',
   'validation failed': 'Verifique os campos destacados',
   [STALE]: 'Outra pessoa salvou este registro enquanto você editava',

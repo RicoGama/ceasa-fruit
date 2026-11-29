@@ -22,6 +22,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/access"
 	"github.com/RicoGama/ceasa-fruit/api/internal/audit"
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/bank"
 	"github.com/RicoGama/ceasa-fruit/api/internal/certificate"
 	"github.com/RicoGama/ceasa-fruit/api/internal/city"
 	"github.com/RicoGama/ceasa-fruit/api/internal/cnpj"
@@ -81,6 +82,9 @@ type Deps struct {
 	// Secrets criptografa o certificado digital no banco (SECRETS_KEY).
 	// nil: o servidor não aceita certificado (a tela explica).
 	Secrets *secrets.Box
+	// BankSyncer atualiza a lista de bancos do Banco Central (botão da tela).
+	// nil: a tela mostra a lista que veio na instalação, sem o botão.
+	BankSyncer *bank.Syncer
 }
 
 // New devolve o http.Handler raiz da aplicação.
@@ -217,6 +221,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	fleet.Register(authed, database, fleet.Options{TraccarConfigured: d.TraccarConfigured})
 	audit.Register(authed, database)
 	certificate.Register(authed, database, d.Secrets)
+	bank.Register(authed, database, d.BankSyncer)
 	providers := d.CNPJProviders
 	if len(providers) == 0 {
 		providers = []cnpj.Provider{cnpj.BrasilAPI{}, cnpj.CNPJa{}}

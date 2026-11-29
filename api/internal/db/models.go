@@ -107,6 +107,24 @@ type Driver struct {
 	UpdatedAt        time.Time
 }
 
+type FinancialInstitution struct {
+	Ispb      string
+	Code      *string
+	ShortName string
+	Name      string
+	InCompe   bool
+	Listed    bool
+	UpdatedAt time.Time
+}
+
+type FinancialInstitutionsSync struct {
+	ID            int32
+	LastAttemptAt *time.Time
+	LastSuccessAt *time.Time
+	LastError     *string
+	Institutions  *int32
+}
+
 type FleetSync struct {
 	ID            int16
 	LastAttemptAt *time.Time

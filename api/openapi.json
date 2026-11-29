@@ -309,6 +309,59 @@
         ],
         "type": "object"
       },
+      "BankListStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BankListStatus.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "institutions": {
+            "description": "Institutions in use (listed)",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lastAttemptAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "description": "Error of the last attempt, if it failed",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastSuccessAt": {
+            "description": "When the list was last updated",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "Where the list comes from",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lastSuccessAt",
+          "lastAttemptAt",
+          "lastError",
+          "institutions",
+          "source"
+        ],
+        "type": "object"
+      },
       "CNPJAddress": {
         "additionalProperties": false,
         "properties": {
@@ -1820,6 +1873,54 @@
         },
         "type": "object"
       },
+      "FinancialInstitution": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/FinancialInstitution.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "code": {
+            "description": "Bank number (e.g. 341); null when it has none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inCompe": {
+            "description": "Takes part in check clearing",
+            "type": "boolean"
+          },
+          "ispb": {
+            "description": "Central Bank identifier (8 digits)",
+            "type": "string"
+          },
+          "listed": {
+            "description": "false = no longer in the Central Bank list (kept for old accounts and checks)",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ispb",
+          "code",
+          "shortName",
+          "name",
+          "inCompe",
+          "listed"
+        ],
+        "type": "object"
+      },
       "ForgotPasswordInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -2085,6 +2186,30 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/SupplierProduct"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListOutputBody5": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody5.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FinancialInstitution"
             },
             "type": "array"
           }
@@ -6112,6 +6237,197 @@
         ],
         "x-permissions": [
           "fleet.edit"
+        ]
+      }
+    },
+    "/financial-institutions": {
+      "get": {
+        "operationId": "list-financial-institutions",
+        "parameters": [
+          {
+            "description": "Code, ISPB or part of the name",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Code, ISPB or part of the name",
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also institutions that left the list",
+            "explode": false,
+            "in": "query",
+            "name": "includeUnlisted",
+            "schema": {
+              "description": "Also institutions that left the list",
+              "type": "boolean"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody5"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Search banks and other financial institutions",
+        "tags": [
+          "Financial institutions"
+        ]
+      }
+    },
+    "/financial-institutions-sync": {
+      "get": {
+        "operationId": "get-financial-institutions-sync",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankListStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "When the list was last updated from the Central Bank",
+        "tags": [
+          "Financial institutions"
+        ]
+      },
+      "post": {
+        "operationId": "sync-financial-institutions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankListStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Download the Central Bank list now",
+        "tags": [
+          "Financial institutions"
+        ],
+        "x-permissions": [
+          "company.edit"
+        ]
+      }
+    },
+    "/financial-institutions/{ispb}": {
+      "get": {
+        "operationId": "get-financial-institution",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ispb",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{8}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialInstitution"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "One financial institution",
+        "tags": [
+          "Financial institutions"
         ]
       }
     },

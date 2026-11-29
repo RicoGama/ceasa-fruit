@@ -120,6 +120,10 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		"get-me":        true, // quem sou eu
 		"search-cities": true, // lista pública do IBGE, usada em vários formulários
 		"get-company":   true, // nome da empresa no menu e nos documentos
+		// lista pública do Banco Central, usada nas contas bancárias e nos cheques
+		"list-financial-institutions":     true,
+		"get-financial-institution":       true,
+		"get-financial-institutions-sync": true,
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
