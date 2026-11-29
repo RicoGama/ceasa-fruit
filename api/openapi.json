@@ -101,6 +101,30 @@
         ],
         "type": "object"
       },
+      "AccountsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AccountsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyAccountOption"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Address": {
         "additionalProperties": false,
         "properties": {
@@ -250,7 +274,8 @@
               "driver",
               "certificate",
               "payment_term",
-              "stock_location"
+              "stock_location",
+              "check"
             ],
             "type": "string"
           },
@@ -585,6 +610,29 @@
         ],
         "type": "object"
       },
+      "BankRef": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ispb": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ispb",
+          "code",
+          "shortName"
+        ],
+        "type": "object"
+      },
       "CNPJAddress": {
         "additionalProperties": false,
         "properties": {
@@ -847,6 +895,269 @@
         ],
         "type": "object"
       },
+      "Check": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "bank": {
+            "$ref": "#/components/schemas/BankRef"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "companyAccountId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "received",
+              "issued"
+            ],
+            "type": "string"
+          },
+          "goodFor": {
+            "description": "\"Bom para\" date",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "issueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "issuerDocument": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issuerName": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyRef",
+            "description": "Received: who gave it (customer). Issued: who it was paid to (supplier)"
+          },
+          "returnsCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "in_hand",
+              "deposited",
+              "cleared",
+              "returned",
+              "passed_on",
+              "redeemed",
+              "cancelled",
+              "issued"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "direction",
+          "bank",
+          "branch",
+          "account",
+          "number",
+          "amount",
+          "issueDate",
+          "goodFor",
+          "issuerName",
+          "issuerDocument",
+          "party",
+          "companyAccountId",
+          "status",
+          "returnsCount",
+          "notes",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "CheckDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CheckDetail.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "actions": {
+            "description": "Movements allowed now",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "bank": {
+            "$ref": "#/components/schemas/BankRef"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "companyAccountId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "received",
+              "issued"
+            ],
+            "type": "string"
+          },
+          "editable": {
+            "description": "Data can still be fixed (no movement after registering)",
+            "type": "boolean"
+          },
+          "goodFor": {
+            "description": "\"Bom para\" date",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "issueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "issuerDocument": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issuerName": {
+            "type": "string"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/Movement"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyRef",
+            "description": "Received: who gave it (customer). Issued: who it was paid to (supplier)"
+          },
+          "returnsCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "in_hand",
+              "deposited",
+              "cleared",
+              "returned",
+              "passed_on",
+              "redeemed",
+              "cancelled",
+              "issued"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "movements",
+          "actions",
+          "editable",
+          "id",
+          "direction",
+          "bank",
+          "branch",
+          "account",
+          "number",
+          "amount",
+          "issueDate",
+          "goodFor",
+          "issuerName",
+          "issuerDocument",
+          "party",
+          "companyAccountId",
+          "status",
+          "returnsCount",
+          "notes",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "City": {
         "additionalProperties": false,
         "properties": {
@@ -1003,6 +1314,30 @@
         ],
         "type": "object"
       },
+      "CompanyAccountOption": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "label": {
+            "examples": [
+              "341 · ag. 0910 · cc 12345-1 (Cobrança)"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "isDefault"
+        ],
+        "type": "object"
+      },
       "CompanyName": {
         "additionalProperties": false,
         "properties": {
@@ -1156,6 +1491,97 @@
         ],
         "type": "object"
       },
+      "CreateInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateInputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "account": {
+            "description": "Account with check digit, e.g. 12345-6",
+            "maxLength": 25,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "branch": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "companyAccountId": {
+            "description": "Issued checks: the company account",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "received",
+              "issued"
+            ],
+            "type": "string"
+          },
+          "goodFor": {
+            "description": "\"Bom para\"; empty = issue date",
+            "format": "date",
+            "type": "string"
+          },
+          "ispb": {
+            "description": "Bank (GET /financial-institutions)",
+            "pattern": "^[0-9]{8}$",
+            "type": "string"
+          },
+          "issueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "issuerDocument": {
+            "maxLength": 18,
+            "type": "string"
+          },
+          "issuerName": {
+            "description": "Account holder; issued checks: empty = the company",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "number": {
+            "description": "Check number",
+            "maxLength": 12,
+            "type": "string"
+          },
+          "partyId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "ispb",
+          "branch",
+          "account",
+          "number",
+          "amount",
+          "issueDate"
+        ],
+        "type": "object"
+      },
       "CreateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1222,6 +1648,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "checks.view",
+                "checks.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -2571,6 +2999,43 @@
         ],
         "type": "object"
       },
+      "ListOutputBody8": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody8.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totals": {
+            "description": "Count and amount per status (whole direction, ignoring filters)",
+            "items": {
+              "$ref": "#/components/schemas/StatusTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "totals"
+        ],
+        "type": "object"
+      },
       "ListSuppliersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -2822,6 +3287,152 @@
         ],
         "type": "object"
       },
+      "Movement": {
+        "additionalProperties": false,
+        "properties": {
+          "companyAccount": {
+            "description": "Account where it was deposited, as text",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "register",
+              "deposit",
+              "clear",
+              "return",
+              "pass_on",
+              "redeem",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurredOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "party": {
+            "$ref": "#/components/schemas/PartyRef",
+            "description": "Pass on: the supplier"
+          },
+          "returnReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "occurredOn",
+          "companyAccount",
+          "party",
+          "returnReason",
+          "notes",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "MovementInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MovementInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "companyAccountId": {
+            "description": "Deposit: where",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "deposit",
+              "clear",
+              "return",
+              "pass_on",
+              "redeem",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "occurredOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "partyId": {
+            "description": "Pass on: which supplier",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnReason": {
+            "enum": [
+              "11",
+              "12",
+              "13",
+              "14",
+              "20",
+              "21",
+              "22",
+              "25",
+              "28",
+              "31",
+              "35",
+              "44",
+              "48",
+              "49",
+              "other"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "occurredOn",
+          "version"
+        ],
+        "type": "object"
+      },
       "Packaging": {
         "additionalProperties": false,
         "properties": {
@@ -2999,6 +3610,23 @@
           "bankAccounts",
           "version",
           "notes"
+        ],
+        "type": "object"
+      },
+      "PartyRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -3750,6 +4378,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "checks.view",
+                "checks.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3816,6 +4446,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "checks.view",
+                "checks.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3890,6 +4522,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "checks.view",
+                "checks.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -3945,6 +4579,32 @@
         "required": [
           "total",
           "installments"
+        ],
+        "type": "object"
+      },
+      "StatusTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "quantity",
+          "total"
         ],
         "type": "object"
       },
@@ -5166,6 +5826,95 @@
         ],
         "type": "object"
       },
+      "UpdateInputBody3": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody3.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "account": {
+            "description": "Account with check digit, e.g. 12345-6",
+            "maxLength": 25,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "branch": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "companyAccountId": {
+            "description": "Issued checks: the company account",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "goodFor": {
+            "description": "\"Bom para\"; empty = issue date",
+            "format": "date",
+            "type": "string"
+          },
+          "ispb": {
+            "description": "Bank (GET /financial-institutions)",
+            "pattern": "^[0-9]{8}$",
+            "type": "string"
+          },
+          "issueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "issuerDocument": {
+            "maxLength": 18,
+            "type": "string"
+          },
+          "issuerName": {
+            "description": "Account holder; issued checks: empty = the company",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "number": {
+            "description": "Check number",
+            "maxLength": 12,
+            "type": "string"
+          },
+          "partyId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "ispb",
+          "branch",
+          "account",
+          "number",
+          "amount",
+          "issueDate"
+        ],
+        "type": "object"
+      },
       "UpdateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -5697,6 +6446,7 @@
                 "certificate",
                 "payment_term",
                 "stock_location",
+                "check",
                 "all"
               ],
               "type": "string"
@@ -5769,7 +6519,8 @@
                 "driver",
                 "certificate",
                 "payment_term",
-                "stock_location"
+                "stock_location",
+                "check"
               ],
               "type": "string"
             }
@@ -5831,6 +6582,7 @@
         "x-permissions": [
           "audit.view",
           "certificate.manage",
+          "checks.view",
           "company.edit",
           "customers.view",
           "fleet.view",
@@ -6033,6 +6785,386 @@
         "summary": "Set a new password using the emailed token (reset or invite)",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/checks": {
+      "get": {
+        "operationId": "list-checks",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "default": "received",
+              "enum": [
+                "received",
+                "issued"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "in_hand",
+                "deposited",
+                "cleared",
+                "returned",
+                "passed_on",
+                "redeemed",
+                "cancelled",
+                "issued"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "goodForFrom",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "goodForTo",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Check number, issuer or customer/supplier",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Check number, issuer or customer/supplier",
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Checks received (wallet) or issued, with totals per status",
+        "tags": [
+          "Checks"
+        ],
+        "x-permissions": [
+          "checks.view"
+        ]
+      },
+      "post": {
+        "operationId": "create-check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Register a check (received or issued)",
+        "tags": [
+          "Checks"
+        ],
+        "x-permissions": [
+          "checks.edit"
+        ]
+      }
+    },
+    "/checks/company-accounts": {
+      "get": {
+        "operationId": "check-company-accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Company accounts to deposit into or issue from",
+        "tags": [
+          "Checks"
+        ],
+        "x-permissions": [
+          "checks.view"
+        ]
+      }
+    },
+    "/checks/{id}": {
+      "get": {
+        "operationId": "get-check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A check with its movements",
+        "tags": [
+          "Checks"
+        ],
+        "x-permissions": [
+          "checks.view"
+        ]
+      },
+      "put": {
+        "description": "Only before any movement (deposit, pass on...): after that, the history must stay as it was.",
+        "operationId": "update-check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody3"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Fix the data of a check",
+        "tags": [
+          "Checks"
+        ],
+        "x-permissions": [
+          "checks.edit"
+        ]
+      }
+    },
+    "/checks/{id}/movements": {
+      "post": {
+        "description": "Only the movements in `actions` are accepted. A return needs the reason (alínea).",
+        "operationId": "move-check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Deposit, clear, return, pass on, redeem or cancel a check",
+        "tags": [
+          "Checks"
+        ],
+        "x-permissions": [
+          "checks.edit"
         ]
       }
     },

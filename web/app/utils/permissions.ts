@@ -65,6 +65,14 @@ export const permissionGroups = [
     label: 'Financeiro',
     resources: [
       {
+        label: 'Cheques',
+        description: 'Cheques recebidos (carteira) e emitidos: cadastrar, depositar, repassar, dar baixa',
+        actions: [
+          { permission: 'checks.view', label: 'Ver' },
+          { permission: 'checks.edit', label: 'Cadastrar e movimentar' },
+        ],
+      },
+      {
         label: 'Condições de pagamento',
         description: 'Prazos de pagamento (à vista, 30 dias, 7/14/21...) usados nas vendas e compras. Ver e escolher, todos podem.',
         actions: [{ permission: 'payment_terms.edit', label: 'Cadastrar e editar' }],
@@ -113,6 +121,7 @@ export const permissionResources: readonly PermissionResource[] = (permissionGro
 
 // Igual à API (auth.Implies): quem edita também precisa ver.
 export const permissionImplies: Partial<Record<Permission, Permission>> = {
+  'checks.edit': 'checks.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
   'products.edit': 'products.view',

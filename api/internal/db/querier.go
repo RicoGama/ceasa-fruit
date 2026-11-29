@@ -14,6 +14,7 @@ type Querier interface {
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
 	AuditCertificateNames(ctx context.Context, ids []int64) ([]AuditCertificateNamesRow, error)
+	AuditCheckNames(ctx context.Context, ids []int64) ([]AuditCheckNamesRow, error)
 	AuditCityNames(ctx context.Context, ids []int64) ([]AuditCityNamesRow, error)
 	AuditCompanyNames(ctx context.Context, ids []int64) ([]AuditCompanyNamesRow, error)
 	AuditDriverNames(ctx context.Context, ids []int64) ([]AuditDriverNamesRow, error)
@@ -28,6 +29,8 @@ type Querier interface {
 	// Soma 1 na versão sem conferir (ações que não vêm de um formulário, como
 	// inativar): quem estiver com a tela aberta recebe 409 ao salvar.
 	BumpPartyVersion(ctx context.Context, id int64) error
+	// Quantos e quanto em cada situação (o resumo do topo da tela).
+	CheckTotals(ctx context.Context, direction string) ([]CheckTotalsRow, error)
 	// Grava a chave na transação da gravação de verdade. ON CONFLICT: se outro
 	// pedido com a mesma chave chegou junto, este espera aquele terminar e não
 	// grava (0 linhas).
@@ -47,12 +50,16 @@ type Querier interface {
 	CountAccessLog(ctx context.Context, arg CountAccessLogParams) (int64, error)
 	// Usada para impedir que o sistema fique sem nenhum administrador ativo.
 	CountActiveAdmins(ctx context.Context) (int64, error)
+	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
+	CountChecks(ctx context.Context, arg CountChecksParams) (int64, error)
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
+	CreateCheck(ctx context.Context, arg CreateCheckParams) (int64, error)
+	CreateCheckMovement(ctx context.Context, arg CreateCheckMovementParams) error
 	// Clientes. A pessoa (parties, party_contacts) usa as consultas de
 	// suppliers.sql: CreateParty, UpdateParty, ClaimPartyVersion...
 	CreateCustomer(ctx context.Context, arg CreateCustomerParams) error
@@ -108,6 +115,7 @@ type Querier interface {
 	GetActiveCertificate(ctx context.Context) (GetActiveCertificateRow, error)
 	// O arquivo e a senha (criptografados): só para quem vai assinar.
 	GetActiveCertificateSecret(ctx context.Context) (GetActiveCertificateSecretRow, error)
+	GetCheck(ctx context.Context, id int64) (GetCheckRow, error)
 	GetCity(ctx context.Context, id int32) (City, error)
 	// Empresa desta instalação (um registro só, id = 1).
 	GetCompany(ctx context.Context) (GetCompanyRow, error)
@@ -140,6 +148,8 @@ type Querier interface {
 	InsertVehiclePosition(ctx context.Context, arg InsertVehiclePositionParams) (int64, error)
 	// Depois de redefinir, os outros links pendentes deixam de valer.
 	InvalidatePasswordResetTokens(ctx context.Context, userID int64) error
+	IsCompanyBankAccount(ctx context.Context, id int64) (bool, error)
+	IsSupplierParty(ctx context.Context, id int64) (bool, error)
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
 	// Histórico geral (tela do administrador), com filtros.
@@ -149,6 +159,10 @@ type Querier interface {
 	// before_id: paginação ("carregar mais" a partir do último que a tela tem).
 	ListAuditForEntity(ctx context.Context, arg ListAuditForEntityParams) ([]AuditLog, error)
 	ListCertificates(ctx context.Context) ([]ListCertificatesRow, error)
+	ListCheckMovements(ctx context.Context, checkID int64) ([]ListCheckMovementsRow, error)
+	ListChecks(ctx context.Context, arg ListChecksParams) ([]ListChecksRow, error)
+	// Contas da empresa, para escolher onde depositar ou de onde sai o cheque.
+	ListCompanyAccountOptions(ctx context.Context) ([]ListCompanyAccountOptionsRow, error)
 	ListCompanyBankAccounts(ctx context.Context) ([]ListCompanyBankAccountsRow, error)
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
 	// Frota: motoristas, veículos, posições e a sincronização com o Traccar.
@@ -223,6 +237,7 @@ type Querier interface {
 	// Busca por código ("341"), ISPB ("60701190") ou nome, sem acento.
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
+	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
@@ -230,6 +245,7 @@ type Querier interface {
 	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).
 	UnlistMissingFinancialInstitutions(ctx context.Context, ispbs []string) (int64, error)
 	UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) error
+	UpdateCheckData(ctx context.Context, arg UpdateCheckDataParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
 	UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error)

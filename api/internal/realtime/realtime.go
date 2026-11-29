@@ -178,6 +178,7 @@ var topicPermission = map[string]auth.Permission{
 	"users":             auth.UsersManage,
 	// certificado digital: troca e vencimento
 	"digital_certificates": auth.CertificateManage,
+	"checks":               auth.ChecksView,
 	"roles":                auth.UsersManage,
 	// fornecedor × produto: a aba do fornecedor e a lista no produto
 	"supplier_products": auth.SuppliersView,

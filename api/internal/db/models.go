@@ -61,6 +61,41 @@ type BankAccount struct {
 	UpdatedAt       time.Time
 }
 
+type Check struct {
+	ID               int64
+	Direction        string
+	Ispb             string
+	Branch           string
+	Account          string
+	Number           string
+	Amount           money.Money
+	IssueDate        time.Time
+	GoodFor          time.Time
+	IssuerName       string
+	IssuerDocument   *string
+	PartyID          *int64
+	CompanyAccountID *int64
+	Status           string
+	ReturnsCount     int16
+	Notes            *string
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type CheckMovement struct {
+	ID               int64
+	CheckID          int64
+	Kind             string
+	OccurredOn       time.Time
+	CompanyAccountID *int64
+	PartyID          *int64
+	ReturnReason     *string
+	Notes            *string
+	CreatedBy        *int64
+	CreatedAt        time.Time
+}
+
 type City struct {
 	ID        int32
 	Name      string

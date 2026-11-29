@@ -38,6 +38,8 @@ const (
 	// StockLocationsEdit: cadastrar e alterar os locais de estoque (box,
 	// câmaras frias). Ver, todos podem.
 	StockLocationsEdit Permission = "stock_locations.edit"
+	ChecksView         Permission = "checks.view" // ver os cheques (carteira e emitidos)
+	ChecksEdit         Permission = "checks.edit" // cadastrar, depositar, repassar, dar baixa
 	QueuesView         Permission = "queues.view" // painel da fila de tarefas
 	AuditView          Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
@@ -50,6 +52,7 @@ var All = []Permission{
 	FleetView, FleetEdit,
 	PaymentTermsEdit,
 	StockLocationsEdit,
+	ChecksView, ChecksEdit,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,
 }
 
@@ -60,6 +63,7 @@ var Implies = map[Permission]Permission{
 	CustomersEdit: CustomersView,
 	ProductsEdit:  ProductsView,
 	FleetEdit:     FleetView,
+	ChecksEdit:    ChecksView,
 }
 
 // Valid diz se a permissão existe no catálogo.

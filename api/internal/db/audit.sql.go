@@ -71,6 +71,35 @@ func (q *Queries) AuditCertificateNames(ctx context.Context, ids []int64) ([]Aud
 	return items, nil
 }
 
+const auditCheckNames = `-- name: AuditCheckNames :many
+SELECT id, ('Cheque nº ' || number || ' de ' || issuer_name)::text AS name FROM checks WHERE id = ANY ($1::bigint[])
+`
+
+type AuditCheckNamesRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) AuditCheckNames(ctx context.Context, ids []int64) ([]AuditCheckNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditCheckNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditCheckNamesRow
+	for rows.Next() {
+		var i AuditCheckNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditCityNames = `-- name: AuditCityNames :many
 SELECT id::bigint AS id, (name || '/' || state_code)::text AS name FROM cities WHERE id::bigint = ANY ($1::bigint[])
 `

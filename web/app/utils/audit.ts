@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -20,6 +20,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   certificate: 'Certificado digital',
   payment_term: 'Condição de pagamento',
   stock_location: 'Local de estoque',
+  check: 'Cheque',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -34,6 +35,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'certificate': return '/app/settings/certificate'
     case 'payment_term': return '/app/settings/payment-terms'
     case 'stock_location': return '/app/settings/stock-locations'
+    case 'check': return `/app/finance/checks?cheque=${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -57,6 +59,8 @@ export const auditTableLabels: Record<string, string> = {
   bank_accounts: 'Conta bancária',
   payment_terms: 'Condição de pagamento',
   stock_locations: 'Local de estoque',
+  checks: 'Cheque',
+  check_movements: 'Movimentação do cheque',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -163,6 +167,17 @@ const fieldLabels: Record<string, string> = {
   // local de estoque
   min_temp: 'Temperatura mínima',
   max_temp: 'Temperatura máxima',
+  // cheque
+  amount: 'Valor',
+  issue_date: 'Emissão',
+  good_for: 'Bom para',
+  issuer_name: 'Emitente',
+  issuer_document: 'CPF/CNPJ do emitente',
+  returns_count: 'Devoluções',
+  occurred_on: 'Data',
+  return_reason: 'Alínea',
+  company_account_id: 'Conta da empresa',
+  check_id: 'Cheque',
 }
 
 // Campos da própria ligação que não interessam na tela.
@@ -177,6 +192,11 @@ export function auditFieldLabel(table: string, field: string) {
   if (table === 'roles' && field === 'name') return 'Nome do papel'
   if (table === 'bank_accounts' && field === 'number') return 'Conta'
   if (table === 'stock_locations' && field === 'is_default') return 'Local padrão'
+  if (table === 'checks' && field === 'number') return 'Número do cheque'
+  if (table === 'checks' && field === 'account') return 'Conta'
+  if (table === 'checks' && field === 'party_id') return 'Cliente / fornecedor'
+  if (table === 'check_movements' && field === 'kind') return 'Movimentação'
+  if (table === 'check_movements' && field === 'party_id') return 'Fornecedor'
   if (table === 'stock_locations' && field === 'kind') return 'Tipo de local'
   return fieldLabels[field] ?? field
 }
@@ -196,13 +216,15 @@ const enumLabels: Record<string, Record<string, string>> = {
   customer_type: customerTypeLabels,
   default_purchase_mode: purchaseModeLabels,
   purchase_mode: purchaseModeLabels,
-  status: supplierStatusLabels,
+  // situação do fornecedor/cliente e do cheque (valores diferentes)
+  status: { ...supplierStatusLabels, ...checkStatusLabels },
+  return_reason: checkReturnReasonLabels,
   category: productCategoryLabels,
   stock_unit: stockUnitLabels,
   tax_regime: taxRegimeLabels,
   // "kind" existe no veículo e no local de estoque; os valores não se repetem
   // (fora "other", que é "Outro" nos dois).
-  kind: { ...vehicleKindLabels, ...stockLocationKindLabels },
+  kind: { ...vehicleKindLabels, ...stockLocationKindLabels, ...checkMovementLabels },
   account_type: bankAccountTypeLabels,
 }
 
@@ -248,6 +270,14 @@ export function auditValue(field: string, value: unknown, refs: Record<string, s
       return permissionText(s)
     case 'license_expires_on':
       return new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR')
+    case 'amount':
+      return Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    case 'issue_date':
+    case 'good_for':
+    case 'occurred_on':
+      return new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR')
+    case 'issuer_document':
+      return formatDocument(s)
     case 'min_temp':
     case 'max_temp':
       return `${s.replace('.', ',')}\u00a0°C`

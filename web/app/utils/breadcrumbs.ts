@@ -40,6 +40,7 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/settings\/banks$/, [home, admin, { label: 'Bancos' }]],
   [/^\/app\/settings\/payment-terms$/, [home, admin, { label: 'Condições de pagamento' }]],
   [/^\/app\/settings\/stock-locations$/, [home, admin, { label: 'Locais de estoque' }]],
+  [/^\/app\/finance\/checks$/, [home, { label: 'Financeiro' }, { label: 'Cheques' }]],
   [/^\/app\/settings\/changes$/, [home, admin, { label: 'Histórico de alterações' }]],
   [/^\/app\/settings\/access$/, [home, admin, { label: 'Registro de acessos' }]],
   [/^\/app\/settings\/roles\/?$/, [home, admin, { label: 'Papéis e permissões' }]],

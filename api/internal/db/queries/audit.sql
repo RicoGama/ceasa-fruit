@@ -59,3 +59,6 @@ SELECT id, name FROM payment_terms WHERE id = ANY (@ids::bigint[]);
 
 -- name: AuditStockLocationNames :many
 SELECT id, name FROM stock_locations WHERE id = ANY (@ids::bigint[]);
+
+-- name: AuditCheckNames :many
+SELECT id, ('Cheque nº ' || number || ' de ' || issuer_name)::text AS name FROM checks WHERE id = ANY (@ids::bigint[]);

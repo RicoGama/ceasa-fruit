@@ -131,6 +131,57 @@ export function toOptions<T extends Record<string, string>>(labels: T) {
 }
 
 // --- Frota ---------------------------------------------------------------------
+// Cheques: situação, movimentações e alíneas de devolução.
+export const checkStatusLabels = {
+  in_hand: 'Em carteira',
+  deposited: 'Depositado',
+  cleared: 'Compensado',
+  returned: 'Devolvido',
+  passed_on: 'Repassado',
+  redeemed: 'Resgatado pelo cliente',
+  cancelled: 'Cancelado',
+  issued: 'Emitido',
+} as const
+
+export const checkMovementLabels = {
+  register: 'Cadastrado',
+  deposit: 'Depositado',
+  clear: 'Compensado',
+  return: 'Devolvido',
+  pass_on: 'Repassado ao fornecedor',
+  redeem: 'Resgatado pelo cliente',
+  cancel: 'Cancelado',
+} as const
+
+// Botões das movimentações (o verbo).
+export const checkActionLabels = {
+  deposit: 'Depositar',
+  clear: 'Compensou',
+  return: 'Voltou (devolvido)',
+  pass_on: 'Repassar a fornecedor',
+  redeem: 'Cliente resgatou',
+  cancel: 'Cancelar',
+} as const
+
+// Alíneas de devolução mais comuns (Banco Central).
+export const checkReturnReasonLabels = {
+  11: '11 · Sem fundos (1ª apresentação)',
+  12: '12 · Sem fundos (2ª apresentação)',
+  13: '13 · Conta encerrada',
+  14: '14 · Prática espúria',
+  20: '20 · Folha cancelada pelo correntista',
+  21: '21 · Contra-ordem ou sustação',
+  22: '22 · Divergência ou falta de assinatura',
+  25: '25 · Talonário cancelado pelo banco',
+  28: '28 · Sustação por furto ou roubo',
+  31: '31 · Erro formal (data, valor por extenso...)',
+  35: '35 · Cheque fraudado',
+  44: '44 · Cheque prescrito',
+  48: '48 · Acima de R$ 100 sem beneficiário',
+  49: '49 · Remessa nula',
+  other: 'Outra (descreva nas observações)',
+} as const
+
 // Locais de estoque.
 export const stockLocationKindLabels = {
   box: 'Box',

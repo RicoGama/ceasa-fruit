@@ -149,6 +149,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checks received (wallet) or issued, with totals per status */
+        get: operations["list-checks"];
+        put?: never;
+        /** Register a check (received or issued) */
+        post: operations["create-check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checks/company-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company accounts to deposit into or issue from */
+        get: operations["check-company-accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A check with its movements */
+        get: operations["get-check"];
+        /**
+         * Fix the data of a check
+         * @description Only before any movement (deposit, pass on...): after that, the history must stay as it was.
+         */
+        put: operations["update-check"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checks/{id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deposit, clear, return, pass on, redeem or cancel a check
+         * @description Only the movements in `actions` are accepted. A return needs the reason (alínea).
+         */
+        post: operations["move-check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cities": {
         parameters: {
             query?: never;
@@ -801,6 +877,15 @@ export interface components {
             /** @description null when the email does not belong to any user */
             userName: string | null;
         };
+        AccountsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AccountsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["CompanyAccountOption"][];
+        };
         Address: {
             city: components["schemas"]["City"];
             complement: string | null;
@@ -839,7 +924,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -950,6 +1035,11 @@ export interface components {
             /** @description Where the list comes from */
             source: string;
         };
+        BankRef: {
+            code: string | null;
+            ispb: string;
+            shortName: string;
+        };
         CNPJAddress: {
             city: components["schemas"]["City"];
             complement: string | null;
@@ -1037,6 +1127,91 @@ export interface components {
             /** @description false = the server has no SECRETS_KEY and cannot receive a certificate */
             keyConfigured: boolean;
         };
+        Check: {
+            account: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            bank: components["schemas"]["BankRef"];
+            branch: string;
+            /** Format: int64 */
+            companyAccountId: number | null;
+            /** @enum {string} */
+            direction: "received" | "issued";
+            /**
+             * Format: date
+             * @description "Bom para" date
+             */
+            goodFor: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            issueDate: string;
+            issuerDocument: string | null;
+            issuerName: string;
+            notes: string | null;
+            number: string;
+            /** @description Received: who gave it (customer). Issued: who it was paid to (supplier) */
+            party: components["schemas"]["PartyRef"];
+            /** Format: int64 */
+            returnsCount: number;
+            /** @enum {string} */
+            status: "in_hand" | "deposited" | "cleared" | "returned" | "passed_on" | "redeemed" | "cancelled" | "issued";
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
+        CheckDetail: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CheckDetail.json
+             */
+            readonly $schema?: string;
+            account: string;
+            /** @description Movements allowed now */
+            actions: string[];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            bank: components["schemas"]["BankRef"];
+            branch: string;
+            /** Format: int64 */
+            companyAccountId: number | null;
+            /** @enum {string} */
+            direction: "received" | "issued";
+            /** @description Data can still be fixed (no movement after registering) */
+            editable: boolean;
+            /**
+             * Format: date
+             * @description "Bom para" date
+             */
+            goodFor: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            issueDate: string;
+            issuerDocument: string | null;
+            issuerName: string;
+            movements: components["schemas"]["Movement"][];
+            notes: string | null;
+            number: string;
+            /** @description Received: who gave it (customer). Issued: who it was paid to (supplier) */
+            party: components["schemas"]["PartyRef"];
+            /** Format: int64 */
+            returnsCount: number;
+            /** @enum {string} */
+            status: "in_hand" | "deposited" | "cleared" | "returned" | "passed_on" | "redeemed" | "cancelled" | "issued";
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
         City: {
             /**
              * Format: int32
@@ -1078,6 +1253,13 @@ export interface components {
              * @description Send it back on update (optimistic locking)
              */
             version: number;
+        };
+        CompanyAccountOption: {
+            /** Format: int64 */
+            id: number;
+            isDefault: boolean;
+            /** @example 341 · ag. 0910 · cc 12345-1 (Cobrança) */
+            label: string;
         };
         CompanyName: {
             name: string;
@@ -1128,6 +1310,46 @@ export interface components {
             /** @description How the supplier calls the product (on their invoice) */
             supplierProductName?: string;
         };
+        CreateInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateInputBody1.json
+             */
+            readonly $schema?: string;
+            /** @description Account with check digit, e.g. 12345-6 */
+            account: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            branch: string;
+            /**
+             * Format: int64
+             * @description Issued checks: the company account
+             */
+            companyAccountId?: number;
+            /** @enum {string} */
+            direction: "received" | "issued";
+            /**
+             * Format: date
+             * @description "Bom para"; empty = issue date
+             */
+            goodFor?: string;
+            /** @description Bank (GET /financial-institutions) */
+            ispb: string;
+            /** Format: date */
+            issueDate: string;
+            issuerDocument?: string;
+            /** @description Account holder; issued checks: empty = the company */
+            issuerName?: string;
+            notes?: string;
+            /** @description Check number */
+            number: string;
+            /** Format: int64 */
+            partyId?: number;
+        };
         CreateUserInputBody: {
             /**
              * Format: uri
@@ -1147,7 +1369,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -1633,6 +1855,19 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["StockLocation"][];
         };
+        ListOutputBody8: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody8.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Check"][];
+            /** Format: int64 */
+            total: number;
+            /** @description Count and amount per status (whole direction, ignoring filters) */
+            totals: components["schemas"]["StatusTotal"][];
+        };
         ListSuppliersOutputBody: {
             /**
              * Format: uri
@@ -1731,6 +1966,50 @@ export interface components {
             company: components["schemas"]["CompanyName"];
             user: components["schemas"]["CurrentUser"];
         };
+        Movement: {
+            /** @description Account where it was deposited, as text */
+            companyAccount: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "register" | "deposit" | "clear" | "return" | "pass_on" | "redeem" | "cancel";
+            notes: string | null;
+            /** Format: date */
+            occurredOn: string;
+            /** @description Pass on: the supplier */
+            party: components["schemas"]["PartyRef"];
+            returnReason: string | null;
+        };
+        MovementInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MovementInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Deposit: where
+             */
+            companyAccountId?: number;
+            /** @enum {string} */
+            kind: "deposit" | "clear" | "return" | "pass_on" | "redeem" | "cancel";
+            notes?: string;
+            /** Format: date */
+            occurredOn: string;
+            /**
+             * Format: int64
+             * @description Pass on: which supplier
+             */
+            partyId?: number;
+            /** @enum {string} */
+            returnReason?: "11" | "12" | "13" | "14" | "20" | "21" | "22" | "25" | "28" | "31" | "35" | "44" | "48" | "49" | "other";
+            /** Format: int32 */
+            version: number;
+        };
         Packaging: {
             /** Format: int64 */
             id: number;
@@ -1783,6 +2062,11 @@ export interface components {
             /** Format: int32 */
             version: number;
             whatsapp: string | null;
+        };
+        PartyRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         Payment: {
             pixKey: string | null;
@@ -2031,7 +2315,7 @@ export interface components {
             isAdmin: boolean;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -2046,7 +2330,7 @@ export interface components {
             readonly $schema?: string;
             description?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -2064,7 +2348,7 @@ export interface components {
             readonly $schema?: string;
             description?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -2079,6 +2363,16 @@ export interface components {
              */
             readonly $schema?: string;
             installments: components["schemas"]["Installment"][];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        StatusTotal: {
+            /** Format: int32 */
+            quantity: number;
+            status: string;
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -2520,6 +2814,46 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        UpdateInputBody3: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody3.json
+             */
+            readonly $schema?: string;
+            /** @description Account with check digit, e.g. 12345-6 */
+            account: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            branch: string;
+            /**
+             * Format: int64
+             * @description Issued checks: the company account
+             */
+            companyAccountId?: number;
+            /**
+             * Format: date
+             * @description "Bom para"; empty = issue date
+             */
+            goodFor?: string;
+            /** @description Bank (GET /financial-institutions) */
+            ispb: string;
+            /** Format: date */
+            issueDate: string;
+            issuerDocument?: string;
+            /** @description Account holder; issued checks: empty = the company */
+            issuerName?: string;
+            notes?: string;
+            /** @description Check number */
+            number: string;
+            /** Format: int64 */
+            partyId?: number;
+            /** Format: int32 */
+            version: number;
+        };
         UpdateUserInputBody: {
             /**
              * Format: uri
@@ -2708,7 +3042,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "all";
                 before?: number;
             };
             header?: never;
@@ -2745,7 +3079,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check";
                 entityId: number;
             };
             cookie?: never;
@@ -2915,6 +3249,207 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-checks": {
+        parameters: {
+            query?: {
+                direction?: "received" | "issued";
+                status?: "in_hand" | "deposited" | "cleared" | "returned" | "passed_on" | "redeemed" | "cancelled" | "issued";
+                goodForFrom?: string;
+                goodForTo?: string;
+                /** @description Check number, issuer or customer/supplier */
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody8"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInputBody1"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "check-company-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody3"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "move-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDetail"];
+                };
             };
             /** @description Error */
             default: {

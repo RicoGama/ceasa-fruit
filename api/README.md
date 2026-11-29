@@ -429,6 +429,35 @@ make help
 - **Sem multi-tenant**: um servidor e um banco por cliente, dentro do box.
   Novo cliente = nova instalação (mesmo código, outro servidor).
 
+## Cheques
+
+`internal/check`: os recebidos de clientes (a carteira) e os emitidos pela
+empresa (migration `00021`). O que importa é ONDE cada cheque está.
+
+- **Situação** (`checks.status`) e **caminho** (`check_movements`): cada passo
+  é uma movimentação, gravada junto com a nova situação na mesma transação.
+  ```
+  Recebido:  em carteira -> depositado -> compensado | devolvido
+             devolvido -> depositado (reapresentação) | resgatado pelo cliente
+             em carteira -> repassado ao fornecedor -> compensado | devolvido
+             em carteira -> resgatado | cancelado (cadastro errado)
+  Emitido:   emitido -> compensado | devolvido | cancelado (sustado)
+  ```
+  As regras ficam em `check/rules.go` (`Next`, `Allowed`); a API devolve em
+  `actions` o que pode acontecer agora, e a tela só mostra esses botões.
+- **Devolução** exige a alínea (11, 12, 13, 21...; "other" com o motivo nas
+  observações) e conta quantas vezes o cheque voltou.
+- **Depósito** exige a conta da empresa (`GET /checks/company-accounts`);
+  **repasse**, um fornecedor. Datas: não no futuro nem antes da emissão.
+- **Dados do cheque** só mudam antes de qualquer movimentação. O mesmo cheque
+  (banco, agência, conta e número) não entra duas vezes.
+- **Emitido** pela empresa: exige a conta de onde sai; o emitente é a empresa.
+- **Totais por situação** na listagem (o topo da tela) e filtro "bom para até hoje".
+- **Permissões:** `checks.view` e `checks.edit` (gerente e financeiro).
+- **Ainda não:** leitura do CMC7 (a linha do leitor de cheques). Cada banco usa
+  algumas posições de um jeito; fica para quando houver o leitor e cheques
+  reais para validar.
+
 ## Locais de estoque
 
 `internal/stocklocation`: o box, as câmaras frias, um depósito (migration `00020`).

@@ -20,6 +20,14 @@ const commercialLinks: NavigationMenuItem[] = [
   { label: 'Diagnóstico operacional', icon: 'i-lucide-clipboard-check', ...soon },
 ]
 
+// Financeiro.
+const financeLinks = computed<NavigationMenuItem[]>(() => auth.can('checks.view')
+  ? [
+      { label: 'Financeiro', type: 'label' },
+      { label: 'Cheques', icon: 'i-lucide-receipt-text', to: '/app/finance/checks' },
+    ]
+  : [])
+
 // Frota: o mapa e os cadastros que só fazem sentido para quem vê a frota.
 const fleetLinks = computed<NavigationMenuItem[]>(() => auth.can('fleet.view')
   ? [
@@ -132,6 +140,7 @@ const menuUi = {
       <template #default="{ collapsed }">
         <UNavigationMenu :collapsed="collapsed" :items="commercialLinks" orientation="vertical" tooltip popover :ui="menuUi" />
         <UNavigationMenu :collapsed="collapsed" :items="registryLinks" orientation="vertical" tooltip popover :ui="menuUi" />
+ <UNavigationMenu v-if="financeLinks.length" :collapsed="collapsed" :items="financeLinks" orientation="vertical" tooltip popover :ui="menuUi" />
         <UNavigationMenu v-if="fleetLinks.length" :collapsed="collapsed" :items="fleetLinks" orientation="vertical" tooltip popover :ui="menuUi" />
         <UNavigationMenu
           v-if="adminLinks.length"
