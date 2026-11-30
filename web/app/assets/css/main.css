@@ -113,6 +113,41 @@
 }
 
 /*
+ * Tema preto: cinzas neutros, sem puxar para azul ou verde. No claro, botões
+ * e destaques em preto; no escuro, fundo em tons de preto e destaques em
+ * branco (o texto dos botões fica escuro).
+ */
+:root[data-theme="black"] {
+  --brand-50: #fafafa;
+  --brand-100: #f4f4f4;
+  --brand-200: #e6e6e6;
+  --brand-300: #d1d1d1;
+  --brand-400: #a6a6a6;
+  --brand-500: #737373;
+  --brand-600: #404040;
+  --brand-700: #171717;
+  --brand-800: #101010;
+  --brand-900: #0a0a0a;
+  --brand-950: #000000;
+
+  --base-50: #fafafa;
+  --base-100: #f4f4f4;
+  --base-200: #e6e6e6;
+  --base-300: #d1d1d1;
+  --base-400: #a3a3a3;
+  --base-500: #737373;
+  --base-600: #525252;
+  --base-700: #3a3a3a;
+  --base-800: #222222;
+  --base-900: #141414;
+  --base-950: #070707;
+
+  --accent-soft: #efefef;
+  --accent-strong: #cfcfcf;
+  --canvas: #f4f4f4;
+}
+
+/*
  * O Nuxt UI usa o tom 500 como cor principal; o layout pede um tom mais
  * fechado (700). :root:root aumenta a prioridade sobre o CSS do Nuxt UI.
  */
@@ -126,6 +161,18 @@
   --canvas: var(--base-950);
   --accent-soft: color-mix(in oklab, var(--brand-400) 18%, transparent);
   --accent-strong: color-mix(in oklab, var(--brand-300) 55%, transparent);
+}
+
+/* Preto no escuro: o destaque é quase branco, e o fundo da página é o preto mais fundo. */
+:root:root.dark[data-theme="black"] {
+  --ui-primary: var(--ui-color-primary-200);
+  --canvas: #000000;
+  --accent-soft: color-mix(in oklab, #ffffff 9%, transparent);
+  --accent-strong: color-mix(in oklab, #ffffff 30%, transparent);
+}
+/* O círculo da inicial do usuário some no fundo preto: um cinza dá contraste. */
+:root.dark[data-theme="black"] .user-avatar {
+  background-color: var(--base-700);
 }
 
 /*

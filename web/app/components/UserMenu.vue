@@ -50,7 +50,7 @@ const items = computed<DropdownMenuItem[][]>(() => [
       :class="collapsed ? 'justify-center p-1' : 'p-2'"
       :aria-label="auth.user?.name ?? 'Usuário'"
     >
-      <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-white dark:bg-brand-700">
+      <span class="user-avatar flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-900 text-xs font-bold text-white dark:bg-brand-700">
         {{ initials }}
       </span>
       <span v-if="!collapsed" class="min-w-0 flex-1">
