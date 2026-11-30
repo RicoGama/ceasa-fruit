@@ -49,6 +49,11 @@ export const permissionGroups = [
           { permission: 'sales.edit', label: 'Vender e movimentar' },
         ],
       },
+      {
+        label: 'Preços',
+        description: 'Publicar o preço do dia e cuidar das tabelas de preço dos clientes. Ver os preços, quem vê as vendas pode.',
+        actions: [{ permission: 'prices.edit', label: 'Publicar e alterar' }],
+      },
     ],
   },
   {
@@ -136,6 +141,7 @@ export const permissionResources: readonly PermissionResource[] = (permissionGro
 export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'checks.edit': 'checks.view',
   'sales.edit': 'sales.view',
+  'prices.edit': 'sales.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
   'products.edit': 'products.view',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PickedProduct } from '~/components/ProductPicker.vue'
-import type { SaleDetail } from '~/types'
+import type { PriceQuote, SaleDetail } from '~/types'
+import type { ProductUnits } from '~/composables/useProductUnits'
 
 // Nova venda / pedido, ou alteração de um pedido ainda confirmado.
 //   <SalesSaleForm :sale="null" />   (nova)
@@ -13,25 +14,21 @@ const toast = useToast()
 
 type Channel = keyof typeof saleChannelLabels
 type Method = keyof typeof paymentMethodLabels
-interface ProductInfo {
-  stockUnit: keyof typeof stockUnitLabels
-  sellsByWeight: boolean
-  nominalWeightKg: string | null
-  packagings: { id: number, name: string, quantity: string | null }[]
-}
 interface Row {
   key: number
   product: PickedProduct | null
-  info: ProductInfo | null
+  info: ProductUnits | null
   unit: string // 'stock' | 'kg' | 'pk:<id>'
   quantity: number | null
   unitPrice: number | null
   discount: number | null
+  quotes: PriceQuote[] // preços sugeridos do produto para o cliente
+  priceTouched: boolean // a pessoa digitou o preço: não troca mais sozinho
 }
 
 const today = () => new Date().toLocaleDateString('sv-SE')
 let nextKey = 1
-const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', quantity: 1, unitPrice: null, discount: null })
+const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', quantity: 1, unitPrice: null, discount: null, quotes: [], priceTouched: false })
 
 const s = props.sale
 const form = reactive({
@@ -49,30 +46,66 @@ const saving = ref(false)
 const error = ref('')
 
 // --- Produtos de cada linha --------------------------------------------------------------
-const infoCache = new Map<number, ProductInfo>()
-async function productInfo(id: number): Promise<ProductInfo | null> {
-  if (infoCache.has(id)) return infoCache.get(id)!
-  const { data } = await api.GET('/products/{id}', { params: { path: { id } } })
-  if (!data) return null
-  const info: ProductInfo = {
-    stockUnit: data.stockUnit, sellsByWeight: data.sellsByWeight, nominalWeightKg: data.nominalWeightKg ?? null,
-    packagings: (data.packagings ?? []).map(p => ({ id: p.id, name: p.name, quantity: p.quantity ?? null })),
-  }
-  infoCache.set(id, info)
-  return info
-}
+const units = useProductUnits()
+const productInfo = units.load
 async function pickProduct(row: Row, p: PickedProduct | null) {
   row.product = p
   row.info = p ? await productInfo(p.id) : null
   row.unit = 'stock'
+  row.priceTouched = false
+  await loadQuotes(row)
 }
-function unitItems(row: Row) {
-  const i = row.info
-  if (!i) return [{ value: 'stock', label: 'Unidade' }]
-  const out: { value: string, label: string }[] = [{ value: 'stock', label: stockUnitLabels[i.stockUnit] }]
-  if (i.sellsByWeight && i.stockUnit !== 'kg') out.push({ value: 'kg', label: 'Quilo (kg)' })
-  for (const p of i.packagings) out.push({ value: `pk:${p.id}`, label: p.name })
-  return out
+const unitItems = (row: Row) => units.options(row.info)
+
+// --- Preço sugerido: preço do dia, com a tabela do cliente ----------------------------
+const priceTable = ref<string | null>(null)
+async function loadQuotes(row: Row) {
+  if (!row.product) return void (row.quotes = [])
+  const { data } = await api.GET('/prices/quote', {
+    params: { query: { productId: row.product.id, customerId: form.customerId ?? undefined, date: props.sale?.soldAt.slice(0, 10) } },
+  })
+  row.quotes = data?.items ?? []
+  priceTable.value = data?.priceTable ?? null
+  applyQuote(row)
+}
+function quoteOf(row: Row) {
+  const { unitKind, packagingId } = splitUnit(row.unit)
+  return row.quotes.find(q => q.unitKind === unitKind && (q.packagingId ?? undefined) === packagingId)
+}
+const listPrice = (row: Row) => {
+  const p = quoteOf(row)?.price
+  return p != null ? Number(p) : null
+}
+// Preço ainda não digitado: usa o sugerido.
+function applyQuote(row: Row) {
+  if (row.priceTouched) return
+  row.unitPrice = listPrice(row)
+}
+function changeUnit(row: Row, unit: string) {
+  row.unit = unit
+  applyQuote(row)
+}
+function typePrice(row: Row, v: number | null) {
+  // O campo também avisa quando o valor muda por fora (preço sugerido): só
+  // conta como digitado se mudou de verdade.
+  if (v === row.unitPrice) return
+  row.unitPrice = v
+  row.priceTouched = true
+}
+// "Tabela R$ 99,00 (preço do dia R$ 110,00 de 29/11)"
+function priceHint(row: Row) {
+  const q = quoteOf(row)
+  if (!q || q.price == null) return row.product ? 'Sem preço publicado' : ''
+  let s = `${priceSourceLabels[q.source]}: ${brl(cents(Number(q.price)))}`
+  if (q.source !== 'daily' && q.dailyPrice != null) s += ` (dia ${brl(cents(Number(q.dailyPrice)))})`
+  if (q.dailyDate && q.dailyDate !== (props.sale?.soldAt.slice(0, 10) ?? today())) {
+    s += ` · último publicado em ${new Date(`${q.dailyDate}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`
+  }
+  return s
+}
+const belowList = (row: Row) => {
+  const l = listPrice(row)
+  return l != null && row.unitPrice != null && cents(row.unitPrice) < cents(l)
 }
 // "1 cx ≈ 20 kg": ajuda a conferir a venda a quilo.
 function unitHint(row: Row) {
@@ -96,11 +129,14 @@ if (s) {
     key: nextKey++,
     product: { id: it.productId, displayName: it.productName },
     info: await productInfo(it.productId),
-    unit: it.unitKind === 'packaging' ? `pk:${it.packagingId}` : it.unitKind,
+    unit: joinUnit(it.unitKind, it.packagingId),
     quantity: Number(it.quantity),
     unitPrice: Number(it.unitPrice),
     discount: Number(it.discount) || null,
+    quotes: [],
+    priceTouched: true, // o preço gravado fica; o sugerido só aparece como dica
   })))
+  for (const r of rows.value) loadQuotes(r)
 }
 
 // --- Totais -----------------------------------------------------------------------------
@@ -111,20 +147,32 @@ const subtotal = computed(() => rows.value.reduce((a, r) => a + rowGross(r), 0))
 const discount = computed(() => rows.value.reduce((a, r) => a + cents(r.discount), 0))
 const total = computed(() => subtotal.value - discount.value)
 const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+// Preço digitado abaixo da tabela: conta como desconto para o limite do papel.
+const belowListTotal = computed(() => rows.value.reduce((a, r) => {
+  const l = listPrice(r)
+  if (l == null || r.unitPrice == null) return a
+  return a + Math.max(0, Math.round((r.quantity ?? 0) * cents(l)) - rowGross(r))
+}, 0))
 const discountPct = computed(() => subtotal.value ? (discount.value / subtotal.value * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0')
 
 // --- Cliente: bloqueado e condição padrão ------------------------------------------------
 const customer = ref<{ status: string, blockedReason: string | null, termId: number | null, termName: string | null } | null>(null)
 watch(() => form.customerId, async (id, old) => {
   customer.value = null
-  if (!id) return
+  if (!id) return void (priceTable.value = null)
   const { data } = await api.GET('/customers/{id}', { params: { path: { id } } })
   if (!data) return
   const t = data.defaultPaymentTerm
   customer.value = { status: data.status, blockedReason: data.blockedReason ?? null, termId: t?.id ?? null, termName: t?.name ?? null }
+  priceTable.value = data.priceTable?.active ? data.priceTable.name : null
   // Cliente novo escolhido: a condição passa a ser a dele (se tiver).
   if (old !== undefined && t) form.paymentTermId = t.id
 }, { immediate: true })
+// Outro cliente, outra tabela: refaz os preços sugeridos (os digitados ficam).
+watch(() => form.customerId, (_, old) => {
+  if (old === undefined) return
+  for (const r of rows.value) loadQuotes(r)
+})
 
 const isCounter = computed(() => form.channel === 'counter')
 watch(() => form.channel, (c) => {
@@ -226,6 +274,9 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
             <UFormField label="Cliente" :help="isCounter ? 'Vazio = consumidor no balcão' : undefined" class="col-span-6 sm:col-span-4">
               <PartySelect v-model="form.customerId" source="customers" :current="sale?.customer" placeholder="Buscar cliente" data-testid="sale-customer" />
             </UFormField>
+            <p v-if="priceTable" class="col-span-6 text-sm text-muted" data-testid="customer-price-table">
+              Tabela de preço do cliente: <span class="font-medium text-highlighted">{{ priceTable }}</span>
+            </p>
             <UAlert
               v-if="customer && customer.status !== 'active'"
               class="col-span-6"
@@ -260,19 +311,28 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
                 <ProductPicker :model-value="row.product" data-testid="sale-product" @update:model-value="pickProduct(row, $event)" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <USelect v-model="row.unit" :items="unitItems(row)" :disabled="!row.info" class="w-full" aria-label="Vendido por" />
+                <USelect :model-value="row.unit" :items="unitItems(row)" :disabled="!row.info" class="w-full" aria-label="Vendido por" @update:model-value="changeUnit(row, String($event))" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <UInputNumber :step-snapping="false" v-model="row.quantity" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" class="w-full" aria-label="Quantidade" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber :step-snapping="false" v-model="row.unitPrice" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Preço" class="w-full" aria-label="Preço unitário" />
+                <UInputNumber :step-snapping="false" :model-value="row.unitPrice" :color="belowList(row) ? 'warning' : undefined" :highlight="belowList(row)" @update:model-value="typePrice(row, $event ?? null)" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Preço" class="w-full" aria-label="Preço unitário" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <UInputNumber :step-snapping="false" v-model="row.discount" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Desconto" class="w-full" aria-label="Desconto" />
               </div>
               <div class="col-span-12 flex items-center justify-between gap-2 text-sm">
-                <span class="text-muted">{{ unitHint(row) }}</span>
+                <div class="min-w-0 text-muted">
+                  <p v-if="unitHint(row)">
+                    {{ unitHint(row) }}
+                  </p>
+                  <p :class="belowList(row) ? 'text-warning' : ''" data-testid="price-hint">
+                    {{ priceHint(row) }}<template v-if="belowList(row)">
+                      · abaixo: conta como desconto
+                    </template>
+                  </p>
+                </div>
                 <div class="flex items-center gap-2">
                   <span class="font-semibold text-highlighted" data-testid="row-total">{{ brl(rowTotal(row)) }}</span>
                   <UButton v-if="rows.length > 1" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" aria-label="Tirar item" @click="rows.splice(i, 1)" />
@@ -283,6 +343,18 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
           <UButton label="Adicionar produto" icon="i-lucide-plus" color="neutral" variant="outline" class="w-fit" data-testid="add-row" @click="rows.push(emptyRow())" />
 
           <dl class="ml-auto w-full max-w-xs space-y-1 text-sm">
+            <template v-if="belowListTotal">
+              <div class="flex justify-between">
+                <dt class="text-muted">
+                  Pela tabela
+                </dt>
+                <dd>{{ brl(subtotal + belowListTotal) }}</dd>
+              </div>
+              <div class="flex justify-between text-warning" data-testid="below-list">
+                <dt>Abaixo da tabela</dt>
+                <dd>− {{ brl(belowListTotal) }}</dd>
+              </div>
+            </template>
             <div class="flex justify-between">
               <dt class="text-muted">
                 Subtotal

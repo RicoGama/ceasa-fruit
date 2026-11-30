@@ -20,6 +20,7 @@ type Querier interface {
 	AuditDriverNames(ctx context.Context, ids []int64) ([]AuditDriverNamesRow, error)
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
 	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
+	AuditPriceTableNames(ctx context.Context, ids []int64) ([]AuditPriceTableNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
 	AuditSaleNames(ctx context.Context, ids []int64) ([]AuditSaleNamesRow, error)
@@ -73,6 +74,8 @@ type Querier interface {
 	CreatePartyContact(ctx context.Context, arg CreatePartyContactParams) error
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) error
 	CreatePaymentTerm(ctx context.Context, arg CreatePaymentTermParams) (PaymentTerm, error)
+	CreatePriceTable(ctx context.Context, arg CreatePriceTableParams) (int64, error)
+	CreatePriceTableItem(ctx context.Context, arg CreatePriceTableItemParams) error
 	// Cadastro de produtos e suas embalagens.
 	CreateProduct(ctx context.Context, arg CreateProductParams) (int64, error)
 	CreateProductPackaging(ctx context.Context, arg CreateProductPackagingParams) error
@@ -99,10 +102,12 @@ type Querier interface {
 	DeactivateSupplier(ctx context.Context, partyID int64) (int64, error)
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
 	DeleteBankAccount(ctx context.Context, id int64) error
+	DeleteDailyPrice(ctx context.Context, arg DeleteDailyPriceParams) error
 	DeleteOldIdempotencyKeys(ctx context.Context, before time.Time) (int64, error)
 	// Limpeza do histórico antigo (FLEET_RETENTION_DAYS).
 	DeleteOldVehiclePositions(ctx context.Context, before time.Time) (int64, error)
 	DeletePartyContact(ctx context.Context, id int64) error
+	DeletePriceTableItems(ctx context.Context, priceTableID int64) error
 	// Apaga as embalagens que saíram da lista (as que ficaram vêm em keep_ids).
 	DeleteProductPackagingsExcept(ctx context.Context, arg DeleteProductPackagingsExceptParams) error
 	// Só apaga papel sem nenhum usuário (nem desativado) e que não seja o admin.
@@ -137,6 +142,7 @@ type Querier interface {
 	// cliente que já é fornecedor (ou o contrário): aproveita o mesmo cadastro.
 	GetPartyByDocument(ctx context.Context, document *string) (GetPartyByDocumentRow, error)
 	GetPaymentTerm(ctx context.Context, id int64) (PaymentTerm, error)
+	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
 	GetRole(ctx context.Context, id int64) (GetRoleRow, error)
 	GetRoleIDByKey(ctx context.Context, key *string) (int64, error)
@@ -178,21 +184,38 @@ type Querier interface {
 	ListCompanyAccountOptions(ctx context.Context) ([]ListCompanyAccountOptionsRow, error)
 	ListCompanyBankAccounts(ctx context.Context) ([]ListCompanyBankAccountsRow, error)
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
+	// Os preços publicados num dia.
+	ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([]ListDailyPricesOnRow, error)
 	// Frota: motoristas, veículos, posições e a sincronização com o Traccar.
 	// ---------------------------------------------------------------------------
 	// Motoristas
 	// ---------------------------------------------------------------------------
 	ListDrivers(ctx context.Context, arg ListDriversParams) ([]ListDriversRow, error)
+	// O preço que vale num dia para cada forma de vender um produto: o do
+	// próprio dia ou, se não houver, o do último dia que teve.
+	ListEffectiveDailyPrices(ctx context.Context, arg ListEffectiveDailyPricesParams) ([]ListEffectiveDailyPricesRow, error)
 	ListFinancialInstitutionsByISPB(ctx context.Context, ispbs []string) ([]ListFinancialInstitutionsByISPBRow, error)
 	// ---------------------------------------------------------------------------
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	// O último preço de cada produto/forma antes do dia (o "de ontem", ou o
+	// último que houve).
+	ListLatestPricesBefore(ctx context.Context, priceDate time.Time) ([]ListLatestPricesBeforeRow, error)
 	// Contas bancárias, com o banco da lista do Banco Central.
 	ListPartyBankAccounts(ctx context.Context, partyID *int64) ([]ListPartyBankAccountsRow, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]PartyContact, error)
 	// Ordem: à vista primeiro, depois pelo prazo da última parcela e pelo número de parcelas.
 	ListPaymentTerms(ctx context.Context, includeInactive bool) ([]PaymentTerm, error)
+	ListPricePackagings(ctx context.Context, productIds []int64) ([]ListPricePackagingsRow, error)
+	// Preço do dia ----------------------------------------------------------------
+	// Produtos ativos para a grade do preço do dia.
+	ListPriceProducts(ctx context.Context, search *string) ([]ListPriceProductsRow, error)
+	ListPriceTableItems(ctx context.Context, priceTableID int64) ([]ListPriceTableItemsRow, error)
+	// Os preços próprios da tabela para um produto.
+	ListPriceTableProductItems(ctx context.Context, arg ListPriceTableProductItemsParams) ([]ListPriceTableProductItemsRow, error)
+	// Tabelas de preço --------------------------------------------------------------
+	ListPriceTables(ctx context.Context, active *bool) ([]ListPriceTablesRow, error)
 	ListProductPackagings(ctx context.Context, productID int64) ([]ProductPackaging, error)
 	// Quem fornece este produto (preferidos primeiro).
 	ListProductSuppliers(ctx context.Context, productID int64) ([]ListProductSuppliersRow, error)
@@ -273,6 +296,7 @@ type Querier interface {
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)
 	UpdatePartyContact(ctx context.Context, arg UpdatePartyContactParams) error
 	UpdatePaymentTerm(ctx context.Context, arg UpdatePaymentTermParams) (PaymentTerm, error)
+	UpdatePriceTable(ctx context.Context, arg UpdatePriceTableParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateProduct(ctx context.Context, arg UpdateProductParams) (int64, error)
 	UpdateProductPackaging(ctx context.Context, arg UpdateProductPackagingParams) (int64, error)
@@ -292,6 +316,7 @@ type Querier interface {
 	// Atualiza a última posição só se a nova for mais recente (posições guardadas
 	// sem sinal chegam depois, mais antigas).
 	UpdateVehicleLastPosition(ctx context.Context, arg UpdateVehicleLastPositionParams) error
+	UpsertDailyPrice(ctx context.Context, arg UpsertDailyPriceParams) error
 	// Só grava (e muda updated_at) se algo mudou de fato.
 	UpsertFinancialInstitution(ctx context.Context, arg UpsertFinancialInstitutionParams) error
 }

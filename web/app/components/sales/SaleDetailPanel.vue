@@ -160,6 +160,9 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                 </p>
                 <p class="text-xs text-muted">
                   {{ qty(it.quantity) }} {{ it.unitLabel }} × {{ money(it.unitPrice) }}
+                  <span v-if="it.listPrice && Number(it.listPrice) !== Number(it.unitPrice)" :class="Number(it.unitPrice) < Number(it.listPrice) ? 'text-warning' : ''">
+                    (tabela {{ money(it.listPrice) }})
+                  </span>
                   <template v-if="Number(it.discount)">
                     · desconto {{ money(it.discount) }}
                   </template>

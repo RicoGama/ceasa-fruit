@@ -132,6 +132,18 @@ type Customer struct {
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 	DefaultPaymentTermID *int64
+	PriceTableID         *int64
+}
+
+type DailyPrice struct {
+	ID          int64
+	PriceDate   time.Time
+	ProductID   int64
+	UnitKind    string
+	PackagingID *int64
+	Price       money.Money
+	UpdatedBy   *int64
+	UpdatedAt   time.Time
 }
 
 type DigitalCertificate struct {
@@ -260,6 +272,26 @@ type PaymentTerm struct {
 	UpdatedAt time.Time
 }
 
+type PriceTable struct {
+	ID                int64
+	Name              string
+	AdjustmentPercent money.Percent
+	Notes             *string
+	Active            bool
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type PriceTableItem struct {
+	ID           int64
+	PriceTableID int64
+	ProductID    int64
+	UnitKind     string
+	PackagingID  *int64
+	Price        money.Money
+}
+
 type Product struct {
 	ID              int64
 	Code            *string
@@ -350,6 +382,7 @@ type SaleItem struct {
 	Gross         money.Money
 	Discount      money.Money
 	Total         money.Money
+	ListPrice     *money.Money
 }
 
 type SaleNumber struct {

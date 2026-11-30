@@ -498,6 +498,36 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
 - **Permissões:** `sales.view` e `sales.edit` (gerente e vendedor vendem;
   financeiro e conferente só veem).
 
+## Preços (vendas, etapa 2)
+
+`internal/price` (migration `00023`): o preço do dia e as tabelas de preço.
+
+- **Preço do dia** (`daily_prices`): um preço por produto, por forma de vender
+  (unidade de estoque, quilo, cada embalagem) e por dia. Quando o dia não tem
+  preço, vale o do **último dia que teve** (`ListEffectiveDailyPrices`). A tela
+  mostra o preço anterior e a variação, e "repetir o último preço" preenche o
+  que está vazio. Publicar = `PUT /prices/daily` só com o que mudou; preço
+  vazio apaga o daquele dia. Cada mudança entra no histórico do produto.
+- **Tabela de preço** (`price_tables`, `price_table_items`): para clientes
+  especiais. Um **ajuste em %** sobre o preço do dia (-5 = 5% abaixo) e/ou
+  **preços próprios** de alguns produtos, que valem no lugar do preço do dia
+  (sem o ajuste). O cliente escolhe a tabela no cadastro
+  (`customers.price_table_id`). Tabela inativa = os clientes dela voltam ao
+  preço do dia.
+- **Preço sugerido** (`GET /prices/quote?productId&customerId`): preço próprio
+  da tabela; senão o preço do dia com o ajuste da tabela; senão o preço do dia.
+  A tela da venda preenche o preço sozinha enquanto a pessoa não digita outro.
+- **Na venda**, a API calcula o mesmo preço (não confia na tela) e guarda em
+  `sale_items.list_price`. **Vender abaixo dele conta como desconto** para o
+  limite do papel: `(soma pela tabela − total) ÷ soma pela tabela`. Preço acima
+  da tabela num item não compensa o desconto de outro.
+- **Permissões:** ver os preços, quem tem `sales.view`; publicar e mudar
+  tabelas, `prices.edit` (gerente). A lista de tabelas é de todos (o cadastro
+  de cliente escolhe uma).
+- **Em aberto (pergunta ao cliente):** quem publica o preço e a que horas; se a
+  tabela especial é sempre "% sobre o dia" ou preço combinado. As duas formas
+  já funcionam.
+
 ## Locais de estoque
 
 `internal/stocklocation`: o box, as câmaras frias, um depósito (migration `00020`).

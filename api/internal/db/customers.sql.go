@@ -36,8 +36,8 @@ func (q *Queries) CountCustomers(ctx context.Context, arg CountCustomersParams) 
 
 const createCustomer = `-- name: CreateCustomer :exec
 
-INSERT INTO customers (party_id, customer_type, ceasa_pavilion, ceasa_box, status, blocked_reason, default_payment_term_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO customers (party_id, customer_type, ceasa_pavilion, ceasa_box, status, blocked_reason, default_payment_term_id, price_table_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateCustomerParams struct {
@@ -48,6 +48,7 @@ type CreateCustomerParams struct {
 	Status               string
 	BlockedReason        *string
 	DefaultPaymentTermID *int64
+	PriceTableID         *int64
 }
 
 // Clientes. A pessoa (parties, party_contacts) usa as consultas de
@@ -61,6 +62,7 @@ func (q *Queries) CreateCustomer(ctx context.Context, arg CreateCustomerParams) 
 		arg.Status,
 		arg.BlockedReason,
 		arg.DefaultPaymentTermID,
+		arg.PriceTableID,
 	)
 	return err
 }
@@ -80,7 +82,7 @@ func (q *Queries) DeactivateCustomer(ctx context.Context, partyID int64) (int64,
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, cu.party_id, cu.customer_type, cu.ceasa_pavilion, cu.ceasa_box, cu.status, cu.blocked_reason, cu.created_at, cu.updated_at, cu.default_payment_term_id,
+SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, cu.party_id, cu.customer_type, cu.ceasa_pavilion, cu.ceasa_box, cu.status, cu.blocked_reason, cu.created_at, cu.updated_at, cu.default_payment_term_id, cu.price_table_id,
        c.name       AS city_name,
        c.state_code AS city_state,
        EXISTS (SELECT 1 FROM suppliers su WHERE su.party_id = cu.party_id) AS is_supplier
@@ -133,6 +135,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id int64) (GetCustomerRow, er
 		&i.Customer.CreatedAt,
 		&i.Customer.UpdatedAt,
 		&i.Customer.DefaultPaymentTermID,
+		&i.Customer.PriceTableID,
 		&i.CityName,
 		&i.CityState,
 		&i.IsSupplier,
@@ -228,8 +231,8 @@ const updateCustomer = `-- name: UpdateCustomer :execrows
 UPDATE customers
 SET customer_type = $1, ceasa_pavilion = $2, ceasa_box = $3,
     status = $4, blocked_reason = $5,
-    default_payment_term_id = $6, updated_at = now()
-WHERE party_id = $7
+    default_payment_term_id = $6, price_table_id = $7, updated_at = now()
+WHERE party_id = $8
 `
 
 type UpdateCustomerParams struct {
@@ -239,6 +242,7 @@ type UpdateCustomerParams struct {
 	Status               string
 	BlockedReason        *string
 	DefaultPaymentTermID *int64
+	PriceTableID         *int64
 	PartyID              int64
 }
 
@@ -250,6 +254,7 @@ func (q *Queries) UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) 
 		arg.Status,
 		arg.BlockedReason,
 		arg.DefaultPaymentTermID,
+		arg.PriceTableID,
 		arg.PartyID,
 	)
 	if err != nil {

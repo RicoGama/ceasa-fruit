@@ -78,9 +78,9 @@ DELETE FROM sale_items WHERE sale_id = @sale_id;
 
 -- name: CreateSaleItem :exec
 INSERT INTO sale_items (sale_id, position, product_id, unit_kind, packaging_id, unit_label, quantity,
-                        stock_quantity, unit_price, gross, discount, total)
+                        stock_quantity, unit_price, gross, discount, total, list_price)
 VALUES (@sale_id, @position, @product_id, @unit_kind, sqlc.narg('packaging_id'), @unit_label, @quantity,
-        sqlc.narg('stock_quantity'), @unit_price, @gross, @discount, @total);
+        sqlc.narg('stock_quantity'), @unit_price, @gross, @discount, @total, sqlc.narg('list_price'));
 
 -- name: ListSaleInstallments :many
 SELECT * FROM sale_installments WHERE sale_id = @sale_id ORDER BY number;
@@ -101,7 +101,7 @@ FROM products WHERE id = @id;
 SELECT id, product_id, name, quantity FROM product_packagings WHERE id = @id;
 
 -- name: GetSaleCustomer :one
-SELECT cu.party_id, cu.status, cu.default_payment_term_id FROM customers cu WHERE cu.party_id = @id;
+SELECT cu.party_id, cu.status, cu.default_payment_term_id, cu.price_table_id FROM customers cu WHERE cu.party_id = @id;
 
 -- name: GetRoleMaxDiscount :one
 SELECT key, max_discount_percent FROM roles WHERE id = @id;

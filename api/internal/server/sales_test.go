@@ -64,6 +64,10 @@ func TestIntegrationSales(t *testing.T) {
 	var cust, other idResp
 	admin.expect(http.StatusCreated, "POST", "/customers", map[string]any{"personType": "individual", "legalName": "Restaurante do Zé"}, &cust)
 	admin.expect(http.StatusCreated, "POST", "/customers", map[string]any{"personType": "individual", "legalName": "Mercado Bloqueado"}, &other)
+	// A condição do teste pode ter ficado de uma rodada anterior.
+	if _, err := env.pool.Exec(ctx, "DELETE FROM payment_terms WHERE days = '{13,26,39}'"); err != nil {
+		t.Fatal(err)
+	}
 	var term struct {
 		ID int64 `json:"id"`
 	}

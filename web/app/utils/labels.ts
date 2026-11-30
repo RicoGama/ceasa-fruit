@@ -273,3 +273,18 @@ export const paymentMethodLabels = {
   check: 'Cheque',
   credit: 'A prazo (fiado)',
 } as const
+
+// Forma de vender (item da venda, preço do dia).
+export const unitKindLabels = {
+  stock: 'Unidade de estoque',
+  kg: 'Quilo',
+  packaging: 'Embalagem',
+} as const
+
+// De onde veio o preço sugerido na venda.
+export const priceSourceLabels = {
+  daily: 'Preço do dia',
+  table: 'Preço da tabela',
+  table_daily: 'Preço do dia com a tabela',
+  none: 'Sem preço publicado',
+} as const

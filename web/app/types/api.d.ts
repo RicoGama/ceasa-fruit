@@ -531,6 +531,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/price-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price tables */
+        get: operations["list-price-tables"];
+        put?: never;
+        /** Create a price table */
+        post: operations["create-price-table"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/price-tables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A price table with its own prices */
+        get: operations["get-price-table"];
+        /**
+         * Update a price table
+         * @description The own prices are replaced by the list sent.
+         */
+        put: operations["update-price-table"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily price grid: every active product and way of selling it
+         * @description With the price of the day (if published) and the last price before it.
+         */
+        get: operations["list-daily-prices"];
+        /**
+         * Publish the prices of a day
+         * @description Only the prices sent change; a price left empty is removed from that day.
+         */
+        put: operations["save-daily-prices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested prices of a product for a customer
+         * @description The customer's price table (own price, or the daily price with its adjustment); otherwise the daily price.
+         */
+        get: operations["quote-product-prices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -986,7 +1069,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -1474,7 +1557,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -1506,6 +1589,7 @@ export interface components {
             /** @enum {string} */
             personType: "individual" | "company";
             phone: string | null;
+            priceTable: components["schemas"]["CustomerPriceTable"];
             stateRegistration: string | null;
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
@@ -1565,6 +1649,11 @@ export interface components {
              */
             personType: "individual" | "company";
             phone?: string;
+            /**
+             * Format: int64
+             * @description Special price table (GET /price-tables); empty = daily price
+             */
+            priceTableId?: number;
             stateRegistration?: string;
             /**
              * @default active
@@ -1579,6 +1668,12 @@ export interface components {
             /** @description Trade name or nickname */
             tradeName?: string;
             whatsapp?: string;
+        };
+        CustomerPriceTable: {
+            active: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         CustomerSummary: {
             alsoSupplier: boolean;
@@ -1636,6 +1731,11 @@ export interface components {
              */
             personType: "individual" | "company";
             phone?: string;
+            /**
+             * Format: int64
+             * @description Special price table (GET /price-tables); empty = daily price
+             */
+            priceTableId?: number;
             stateRegistration?: string;
             /**
              * @default active
@@ -1655,6 +1755,58 @@ export interface components {
              */
             version: number;
             whatsapp?: string;
+        };
+        DailyOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DailyOutputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            date: string;
+            rows: components["schemas"]["DailyPriceRow"][];
+        };
+        DailyPriceInput: {
+            /** Format: int64 */
+            packagingId?: number;
+            /**
+             * @description Empty = remove the price of this day
+             * @example 1234.56
+             */
+            price?: string;
+            /** Format: int64 */
+            productId: number;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+        };
+        DailyPriceRow: {
+            category: string;
+            /** Format: date */
+            lastDate: string | null;
+            /**
+             * @description Last price before the date
+             * @example 1234.56
+             */
+            lastPrice: string;
+            /** Format: int64 */
+            packagingId: number | null;
+            /**
+             * @description Price on the date (empty = not published yet)
+             * @example 1234.56
+             */
+            price: string;
+            /** Format: int64 */
+            productId: number;
+            /** @example Tomate Italiano (Extra AA) */
+            productName: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            /** @example caixa */
+            unitLabel: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
         };
         Driver: {
             /**
@@ -2234,6 +2386,107 @@ export interface components {
             id: number;
             name: string;
         };
+        PriceQuote: {
+            /**
+             * Format: date
+             * @description Day of the daily price (may be an earlier day)
+             */
+            dailyDate: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            dailyPrice: string;
+            /** Format: int64 */
+            packagingId: number | null;
+            /**
+             * @description Price for this customer (empty = nobody published a price)
+             * @example 1234.56
+             */
+            price: string;
+            /** @enum {string} */
+            source: "daily" | "table" | "table_daily" | "none";
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            unitLabel: string;
+        };
+        PriceTable: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PriceTable.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /**
+             * @description % over the daily price: -5 = 5% below
+             * @example 12.5
+             */
+            adjustmentPercent: string;
+            /**
+             * Format: int32
+             * @description Customers using this table
+             */
+            customers: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemCount: number;
+            /** @description Own prices, used instead of the daily price */
+            items: components["schemas"]["PriceTableItem"][];
+            name: string;
+            notes: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
+        PriceTableFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PriceTableFields.json
+             */
+            readonly $schema?: string;
+            /** @description Empty = active */
+            active?: boolean;
+            /**
+             * @description -100 to 100; empty = 0
+             * @example 12.5
+             */
+            adjustmentPercent?: string;
+            items?: components["schemas"]["PriceTableItemInput"][];
+            name: string;
+            notes?: string;
+        };
+        PriceTableItem: {
+            /** Format: int64 */
+            packagingId: number | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            price: string;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            unitLabel: string;
+        };
+        PriceTableItemInput: {
+            /** Format: int64 */
+            packagingId?: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            price: string;
+            /** Format: int64 */
+            productId: number;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+        };
         Product: {
             /**
              * Format: uri
@@ -2408,6 +2661,17 @@ export interface components {
              */
             version: number;
         };
+        QuoteOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/QuoteOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PriceQuote"][];
+            /** @description Customer's price table, if any */
+            priceTable: string | null;
+        };
         ResetPasswordInputBody: {
             /**
              * Format: uri
@@ -2441,7 +2705,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -2461,7 +2725,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -2484,7 +2748,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -2620,6 +2884,11 @@ export interface components {
              * @example 1234.56
              */
             gross: string;
+            /**
+             * @description Price list at the time of the sale (daily price with the customer's table)
+             * @example 1234.56
+             */
+            listPrice: string;
             /** Format: int64 */
             packagingId: number | null;
             /** Format: int64 */
@@ -2684,6 +2953,17 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        SaveDailyInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SaveDailyInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            date: string;
+            prices: components["schemas"]["DailyPriceInput"][];
         };
         ScheduleOutputBody: {
             /**
@@ -3014,6 +3294,15 @@ export interface components {
             /** Format: date-time */
             lastSuccessAt: string | null;
         };
+        TablesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/TablesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PriceTable"][];
+        };
         TermFields: {
             /**
              * Format: uri
@@ -3241,6 +3530,26 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        UpdateTableInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateTableInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Empty = active */
+            active?: boolean;
+            /**
+             * @description -100 to 100; empty = 0
+             * @example 12.5
+             */
+            adjustmentPercent?: string;
+            items?: components["schemas"]["PriceTableItemInput"][];
+            name: string;
+            notes?: string;
+            /** Format: int32 */
+            version: number;
+        };
         UpdateUserInputBody: {
             /**
              * Format: uri
@@ -3429,7 +3738,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "all";
                 before?: number;
             };
             header?: never;
@@ -3466,7 +3775,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table";
                 entityId: number;
             };
             cookie?: never;
@@ -4767,6 +5076,236 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-price-tables": {
+        parameters: {
+            query?: {
+                active?: "true" | "false" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TablesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-price-table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceTableFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceTable"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-price-table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceTable"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-price-table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTableInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceTable"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-daily-prices": {
+        parameters: {
+            query?: {
+                /** @description Day (YYYY-MM-DD); empty = today */
+                date?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "save-daily-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDailyInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "quote-product-prices": {
+        parameters: {
+            query: {
+                productId: number;
+                customerId?: number;
+                /** @description Empty = today */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteOutputBody"];
+                };
             };
             /** @description Error */
             default: {

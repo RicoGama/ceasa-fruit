@@ -42,15 +42,18 @@ const (
 	ChecksEdit         Permission = "checks.edit" // cadastrar, depositar, repassar, dar baixa
 	SalesView          Permission = "sales.view"  // ver as vendas e pedidos
 	SalesEdit          Permission = "sales.edit"  // vender, alterar, separar, entregar, cancelar
-	QueuesView         Permission = "queues.view" // painel da fila de tarefas
-	AuditView          Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
+	// PricesEdit: publicar o preço do dia e cuidar das tabelas de preço.
+	// Ver os preços, quem vê as vendas pode.
+	PricesEdit Permission = "prices.edit"
+	QueuesView Permission = "queues.view" // painel da fila de tarefas
+	AuditView  Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
 
 // All é o catálogo completo, na ordem em que aparece na tela.
 var All = []Permission{
 	SuppliersView, SuppliersEdit,
 	CustomersView, CustomersEdit,
-	SalesView, SalesEdit,
+	SalesView, SalesEdit, PricesEdit,
 	ProductsView, ProductsEdit,
 	FleetView, FleetEdit,
 	PaymentTermsEdit,
@@ -68,6 +71,7 @@ var Implies = map[Permission]Permission{
 	FleetEdit:     FleetView,
 	ChecksEdit:    ChecksView,
 	SalesEdit:     SalesView,
+	PricesEdit:    SalesView,
 }
 
 // Valid diz se a permissão existe no catálogo.

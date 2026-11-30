@@ -29,6 +29,7 @@ function emptyState() {
     status: 'active' as NonNullable<CustomerFields['status']>,
     blockedReason: '',
     defaultPaymentTermId: null as number | null,
+    priceTableId: null as number | null,
   }
 }
 type State = ReturnType<typeof emptyState>
@@ -42,6 +43,7 @@ function fromCustomer(c: Customer): State {
     status: c.status,
     blockedReason: c.blockedReason ?? '',
     defaultPaymentTermId: c.defaultPaymentTerm?.id ?? null,
+    priceTableId: c.priceTable?.id ?? null,
   }
 }
 
@@ -66,6 +68,7 @@ const schema = partySchema.extend({
   status: z.string(),
   blockedReason: textField(500),
   defaultPaymentTermId: z.number().nullable(),
+  priceTableId: z.number().nullable(),
 }).superRefine((v, ctx) => {
   checkPartyRules(v, ctx)
   if (v.status === 'blocked' && !v.blockedReason.trim()) {
@@ -84,6 +87,7 @@ function toBody(v: State): CustomerFields {
     status: v.status,
     blockedReason: v.status === 'blocked' ? t(v.blockedReason) : undefined,
     defaultPaymentTermId: v.defaultPaymentTermId ?? undefined,
+    priceTableId: v.priceTableId ?? undefined,
   }
 }
 
@@ -205,6 +209,9 @@ const statusOptions = toOptions(supplierStatusLabels)
           </UFormField>
           <UFormField label="Condição de pagamento padrão" name="defaultPaymentTermId" help="Cada venda pode usar outra">
             <PaymentTermSelect v-model="state.defaultPaymentTermId" :current="customer?.defaultPaymentTerm" />
+          </UFormField>
+          <UFormField label="Tabela de preço" name="priceTableId" help="Para cliente com preço especial">
+            <PriceTableSelect v-model="state.priceTableId" :current="customer?.priceTable" />
           </UFormField>
           <div class="grid grid-cols-2 gap-4 sm:col-span-2 sm:w-1/2 sm:pr-2">
             <UFormField label="Pavilhão na CEASA" name="ceasaPavilion" help="Se ele tem box">

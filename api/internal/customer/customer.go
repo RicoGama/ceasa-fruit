@@ -38,6 +38,7 @@ type Store interface {
 	DeactivateCustomer(ctx context.Context, partyID int64) (int64, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]db.PartyContact, error)
 	GetPaymentTerm(ctx context.Context, id int64) (db.PaymentTerm, error)
+	GetPriceTable(ctx context.Context, id int64) (db.PriceTable, error)
 }
 
 // TxFunc abre uma transação e entrega um Store para usar dentro dela.
@@ -58,6 +59,8 @@ type CustomerFields struct {
 	BlockedReason *string `json:"blockedReason,omitempty" maxLength:"500"`
 	// Condição de pagamento padrão (cada venda pode usar outra).
 	DefaultPaymentTermID *int64 `json:"defaultPaymentTermId,omitempty" minimum:"1" doc:"Default payment term (GET /payment-terms); each sale can use another"`
+	// Tabela de preço especial (vazio = preço do dia).
+	PriceTableID *int64 `json:"priceTableId,omitempty" minimum:"1" doc:"Special price table (GET /price-tables); empty = daily price"`
 }
 
 func (f *CustomerFields) normalize() []error {
@@ -90,6 +93,7 @@ type Customer struct {
 	Status             string                      `json:"status" enum:"active,inactive,blocked"`
 	BlockedReason      *string                     `json:"blockedReason"`
 	DefaultPaymentTerm *paymentterm.PaymentTermRef `json:"defaultPaymentTerm"`
+	PriceTable         *CustomerPriceTable         `json:"priceTable"`
 	// O mesmo cadastro também é fornecedor.
 	AlsoSupplier bool `json:"alsoSupplier"`
 	party.Timestamps
@@ -285,11 +289,14 @@ func (h *handler) create(ctx context.Context, in *createCustomerInput) (*custome
 		if err := paymentterm.Check(ctx, s, f.DefaultPaymentTermID, nil, "body.defaultPaymentTermId"); err != nil {
 			return err
 		}
+		if err := checkPriceTable(ctx, s, f.PriceTableID, nil); err != nil {
+			return err
+		}
 		err = s.CreateCustomer(ctx, db.CreateCustomerParams{
 			PartyID: partyID, CustomerType: f.CustomerType,
 			CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
-			DefaultPaymentTermID: f.DefaultPaymentTermID,
+			DefaultPaymentTermID: f.DefaultPaymentTermID, PriceTableID: f.PriceTableID,
 		})
 		if err != nil {
 			return err
@@ -325,12 +332,15 @@ func (h *handler) update(ctx context.Context, in *updateCustomerInput) (*custome
 		if err := paymentterm.Check(ctx, s, f.DefaultPaymentTermID, current.Customer.DefaultPaymentTermID, "body.defaultPaymentTermId"); err != nil {
 			return err
 		}
+		if err := checkPriceTable(ctx, s, f.PriceTableID, current.Customer.PriceTableID); err != nil {
+			return err
+		}
 		// 2. Se a pessoa existe mas não é cliente, 404.
 		n, err = s.UpdateCustomer(ctx, db.UpdateCustomerParams{
 			PartyID: in.ID, CustomerType: f.CustomerType,
 			CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
-			DefaultPaymentTermID: f.DefaultPaymentTermID,
+			DefaultPaymentTermID: f.DefaultPaymentTermID, PriceTableID: f.PriceTableID,
 		})
 		if err != nil {
 			return err
@@ -398,6 +408,14 @@ func load(ctx context.Context, s Store, id int64) (Customer, error) {
 	if err != nil {
 		return Customer{}, err
 	}
+	var table *CustomerPriceTable
+	if c.PriceTableID != nil {
+		t, err := s.GetPriceTable(ctx, *c.PriceTableID)
+		if err != nil {
+			return Customer{}, err
+		}
+		table = &CustomerPriceTable{ID: t.ID, Name: t.Name, Active: t.Active}
+	}
 	return Customer{
 		ID:                 c.PartyID,
 		Party:              party.FromDB(row.Party, row.CityName, row.CityState, contacts, accounts),
@@ -407,6 +425,7 @@ func load(ctx context.Context, s Store, id int64) (Customer, error) {
 		Status:             c.Status,
 		BlockedReason:      c.BlockedReason,
 		DefaultPaymentTerm: term,
+		PriceTable:         table,
 		AlsoSupplier:       row.IsSupplier,
 		Timestamps:         party.Timestamps{CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt},
 	}, nil
@@ -448,4 +467,29 @@ func trimmed(s *string) *string {
 		return nil
 	}
 	return &v
+}
+
+// CustomerPriceTable: a tabela de preço do cliente.
+type CustomerPriceTable struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+}
+
+// checkPriceTable: a tabela escolhida existe e, se mudou, está ativa.
+func checkPriceTable(ctx context.Context, s Store, chosen, current *int64) error {
+	if chosen == nil {
+		return nil
+	}
+	t, err := s.GetPriceTable(ctx, *chosen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{Location: "body.priceTableId", Message: "price table not found", Value: *chosen})
+	}
+	if err != nil {
+		return err
+	}
+	if !t.Active && (current == nil || *current != *chosen) {
+		return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{Location: "body.priceTableId", Message: "price table is inactive", Value: *chosen})
+	}
+	return nil
 }

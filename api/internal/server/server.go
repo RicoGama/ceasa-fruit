@@ -35,6 +35,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
 	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
+	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/product"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
 	"github.com/RicoGama/ceasa-fruit/api/internal/role"
@@ -230,6 +231,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	stocklocation.Register(authed, database)
 	check.Register(authed, database)
 	sale.Register(authed, database)
+	price.Register(authed, database)
 	providers := d.CNPJProviders
 	if len(providers) == 0 {
 		providers = []cnpj.Provider{cnpj.BrasilAPI{}, cnpj.CNPJa{}}

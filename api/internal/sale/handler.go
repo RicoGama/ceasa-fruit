@@ -15,6 +15,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
+	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
 )
@@ -55,6 +56,7 @@ type SaleItem struct {
 	Quantity      quantity.Quantity  `json:"quantity"`
 	StockQuantity *quantity.Quantity `json:"stockQuantity" doc:"Quantity in stock units (empty = packaging that varies)"`
 	UnitPrice     money.Money        `json:"unitPrice"`
+	ListPrice     *money.Money       `json:"listPrice" doc:"Price list at the time of the sale (daily price with the customer's table)"`
 	Gross         money.Money        `json:"gross" doc:"Quantity × unit price"`
 	Discount      money.Money        `json:"discount"`
 	Total         money.Money        `json:"total"`
@@ -491,6 +493,7 @@ type prepared struct {
 	items                     []db.CreateSaleItemParams
 	installments              []db.CreateSaleInstallmentParams
 	subtotal, discount, total money.Money
+	listBase                  money.Money // soma pelo preço de tabela (ou pelo preço vendido, sem tabela)
 	salesperson, term         *int64
 }
 
@@ -516,7 +519,7 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 	p := &prepared{}
 
 	// Cliente: bloqueado ou inativo não compra.
-	var custTerm *int64
+	var custTerm, custTable *int64
 	if f.CustomerID != nil {
 		c, err := tx.GetSaleCustomer(ctx, *f.CustomerID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -531,7 +534,7 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 		case "inactive":
 			return nil, fieldError("body.customerId", "this customer is inactive", *f.CustomerID)
 		}
-		custTerm = c.DefaultPaymentTermID
+		custTerm, custTable = c.DefaultPaymentTermID, c.PriceTableID
 	}
 
 	// Vendedor: quem está logado, se não disserem outro.
@@ -539,6 +542,17 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 	if p.salesperson == nil {
 		p.salesperson = actor(ctx)
 	}
+
+	// Preço de tabela: o do dia da venda, com a tabela do cliente.
+	sold := today()
+	if cur != nil {
+		sold = dateOf(cur.SoldAt)
+	}
+	table, err := price.LoadTable(ctx, tx, custTable)
+	if err != nil {
+		return nil, err
+	}
+	quotes := map[int64]map[string]price.Quote{}
 
 	// Itens.
 	for i, in := range f.Items {
@@ -554,7 +568,7 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 			return nil, fieldError(loc+"productId", "this product is inactive", in.ProductID)
 		}
 		var packQty *quantity.Quantity
-		label := UnitName(prod.StockUnit)
+		label := price.UnitName(prod.StockUnit)
 		switch in.UnitKind {
 		case "kg":
 			if !prod.SellsByWeight && prod.StockUnit != "kg" {
@@ -579,28 +593,43 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 		if err != nil {
 			return nil, fieldError(loc+"discount", err.Error(), in.Discount)
 		}
+		if _, ok := quotes[prod.ID]; !ok {
+			if quotes[prod.ID], err = price.ProductQuotes(ctx, tx, prod.ID, table, sold); err != nil {
+				return nil, err
+			}
+		}
+		listPrice := quotes[prod.ID][price.Key(in.UnitKind, in.PackagingID)].Price
+		listGross := gross
+		if listPrice != nil {
+			if listGross, err = listPrice.Times(in.Quantity); err != nil {
+				return nil, err
+			}
+		}
+		p.listBase = p.listBase.Add(max(listGross, gross))
 		p.items = append(p.items, db.CreateSaleItemParams{
 			Position: int16(i + 1), ProductID: prod.ID, UnitKind: in.UnitKind, PackagingID: in.PackagingID,
 			UnitLabel: label, Quantity: in.Quantity, StockQuantity: stockQty, UnitPrice: in.UnitPrice,
-			Gross: gross, Discount: in.Discount, Total: total,
+			Gross: gross, Discount: in.Discount, Total: total, ListPrice: listPrice,
 		})
 		p.subtotal = p.subtotal.Add(gross)
 		p.discount = p.discount.Add(in.Discount)
 		p.total = p.total.Add(total)
 	}
 
-	// Desconto: no máximo o do papel de quem está vendendo.
-	if !p.discount.IsZero() {
+	// Desconto: no máximo o do papel de quem está vendendo. Conta o desconto
+	// dado e o preço digitado abaixo da tabela (por item; preço acima da
+	// tabela não compensa o desconto de outro item).
+	if reduction := p.listBase.Sub(p.total); reduction.IsPositive() {
 		limit, err := maxDiscount(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
-		ok, err := DiscountAllowed(p.subtotal, p.discount, limit)
+		ok, err := DiscountAllowed(p.listBase, reduction, limit)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
-			return nil, fieldError("body.items", fmt.Sprintf("discount above your limit of %s", limit.Format()), p.discount)
+			return nil, fieldError("body.items", fmt.Sprintf("discount above your limit of %s", limit.Format()), reduction)
 		}
 	}
 
@@ -651,10 +680,6 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 			return nil, fieldError("body.installments", fmt.Sprintf("installments add up to %s but the sale total is %s", sum, p.total), sum)
 		}
 		return p, nil
-	}
-	sold := today()
-	if cur != nil {
-		sold = dateOf(cur.SoldAt)
 	}
 	sched, err := paymentterm.Schedule(p.total, sold, days)
 	if err != nil {
@@ -723,7 +748,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 		out.Items = append(out.Items, SaleItem{
 			ProductID: it.ProductID, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
 			UnitKind: it.UnitKind, PackagingID: it.PackagingID, UnitLabel: it.UnitLabel, Quantity: it.Quantity,
-			StockQuantity: it.StockQuantity, UnitPrice: it.UnitPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
+			StockQuantity: it.StockQuantity, UnitPrice: it.UnitPrice, ListPrice: it.ListPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
 		})
 	}
 	inst, err := tx.ListSaleInstallments(ctx, id)

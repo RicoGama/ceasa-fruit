@@ -276,7 +276,8 @@
               "payment_term",
               "stock_location",
               "check",
-              "sale"
+              "sale",
+              "price_table"
             ],
             "type": "string"
           },
@@ -1741,6 +1742,7 @@
                 "customers.edit",
                 "sales.view",
                 "sales.edit",
+                "prices.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -1881,6 +1883,9 @@
               "null"
             ]
           },
+          "priceTable": {
+            "$ref": "#/components/schemas/CustomerPriceTable"
+          },
           "stateRegistration": {
             "type": [
               "string",
@@ -1932,6 +1937,7 @@
           "status",
           "blockedReason",
           "defaultPaymentTerm",
+          "priceTable",
           "alsoSupplier",
           "personType",
           "document",
@@ -2061,6 +2067,12 @@
             "maxLength": 20,
             "type": "string"
           },
+          "priceTableId": {
+            "description": "Special price table (GET /price-tables); empty = daily price",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "stateRegistration": {
             "maxLength": 20,
             "type": "string"
@@ -2096,6 +2108,27 @@
         "required": [
           "personType",
           "legalName"
+        ],
+        "type": "object"
+      },
+      "CustomerPriceTable": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "active"
         ],
         "type": "object"
       },
@@ -2293,6 +2326,12 @@
             "maxLength": 20,
             "type": "string"
           },
+          "priceTableId": {
+            "description": "Special price table (GET /price-tables); empty = daily price",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "stateRegistration": {
             "maxLength": 20,
             "type": "string"
@@ -2335,6 +2374,160 @@
           "version",
           "personType",
           "legalName"
+        ],
+        "type": "object"
+      },
+      "DailyOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DailyOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPriceRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "DailyPriceInput": {
+        "additionalProperties": false,
+        "properties": {
+          "packagingId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "price": {
+            "description": "Empty = remove the price of this day",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "unitKind"
+        ],
+        "type": "object"
+      },
+      "DailyPriceRow": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "lastDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastPrice": {
+            "description": "Last price before the date",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "Price on the date (empty = not published yet)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "examples": [
+              "Tomate Italiano (Extra AA)"
+            ],
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "examples": [
+              "caixa"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "category",
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "price",
+          "updatedAt",
+          "updatedBy",
+          "lastPrice",
+          "lastDate"
         ],
         "type": "object"
       },
@@ -3909,6 +4102,277 @@
         ],
         "type": "object"
       },
+      "PriceQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "dailyDate": {
+            "description": "Day of the daily price (may be an earlier day)",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dailyPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "Price for this customer (empty = nobody published a price)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "daily",
+              "table",
+              "table_daily",
+              "none"
+            ],
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "price",
+          "dailyPrice",
+          "dailyDate",
+          "source"
+        ],
+        "type": "object"
+      },
+      "PriceTable": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PriceTable.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "adjustmentPercent": {
+            "description": "% over the daily price: -5 = 5% below",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "customers": {
+            "description": "Customers using this table",
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "itemCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "description": "Own prices, used instead of the daily price",
+            "items": {
+              "$ref": "#/components/schemas/PriceTableItem"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "adjustmentPercent",
+          "notes",
+          "active",
+          "items",
+          "itemCount",
+          "customers",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PriceTableFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PriceTableFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Empty = active",
+            "type": "boolean"
+          },
+          "adjustmentPercent": {
+            "description": "-100 to 100; empty = 0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriceTableItemInput"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "PriceTableItem": {
+        "additionalProperties": false,
+        "properties": {
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "price"
+        ],
+        "type": "object"
+      },
+      "PriceTableItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "packagingId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "price": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "unitKind",
+          "price"
+        ],
+        "type": "object"
+      },
       "Product": {
         "additionalProperties": false,
         "properties": {
@@ -4435,6 +4899,38 @@
         ],
         "type": "object"
       },
+      "QuoteOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/QuoteOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriceQuote"
+            },
+            "type": "array"
+          },
+          "priceTable": {
+            "description": "Customer's price table, if any",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priceTable",
+          "items"
+        ],
+        "type": "object"
+      },
       "ResetPasswordInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4519,6 +5015,7 @@
                 "customers.edit",
                 "sales.view",
                 "sales.edit",
+                "prices.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -4598,6 +5095,7 @@
                 "customers.edit",
                 "sales.view",
                 "sales.edit",
+                "prices.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -4684,6 +5182,7 @@
                 "customers.edit",
                 "sales.view",
                 "sales.edit",
+                "prices.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -5115,6 +5614,14 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "listPrice": {
+            "description": "Price list at the time of the sale (daily price with the customer's table)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
           "packagingId": {
             "format": "int64",
             "type": [
@@ -5188,6 +5695,7 @@
           "quantity",
           "stockQuantity",
           "unitPrice",
+          "listPrice",
           "gross",
           "discount",
           "total"
@@ -5264,6 +5772,36 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "SaveDailyInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SaveDailyInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPriceInput"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "prices"
         ],
         "type": "object"
       },
@@ -6208,6 +6746,30 @@
         ],
         "type": "object"
       },
+      "TablesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TablesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriceTable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "TermFields": {
         "additionalProperties": false,
         "properties": {
@@ -6768,6 +7330,58 @@
         ],
         "type": "object"
       },
+      "UpdateTableInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateTableInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Empty = active",
+            "type": "boolean"
+          },
+          "adjustmentPercent": {
+            "description": "-100 to 100; empty = 0",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriceTableItemInput"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name"
+        ],
+        "type": "object"
+      },
       "UpdateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -7301,6 +7915,7 @@
                 "stock_location",
                 "check",
                 "sale",
+                "price_table",
                 "all"
               ],
               "type": "string"
@@ -7375,7 +7990,8 @@
                 "payment_term",
                 "stock_location",
                 "check",
-                "sale"
+                "sale",
+                "price_table"
               ],
               "type": "string"
             }
@@ -9550,6 +10166,395 @@
         ],
         "x-permissions": [
           "payment_terms.edit"
+        ]
+      }
+    },
+    "/price-tables": {
+      "get": {
+        "operationId": "list-price-tables",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "active",
+            "schema": {
+              "default": "true",
+              "enum": [
+                "true",
+                "false",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TablesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Price tables",
+        "tags": [
+          "Prices"
+        ]
+      },
+      "post": {
+        "operationId": "create-price-table",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceTableFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceTable"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Create a price table",
+        "tags": [
+          "Prices"
+        ],
+        "x-permissions": [
+          "prices.edit"
+        ]
+      }
+    },
+    "/price-tables/{id}": {
+      "get": {
+        "operationId": "get-price-table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceTable"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A price table with its own prices",
+        "tags": [
+          "Prices"
+        ]
+      },
+      "put": {
+        "description": "The own prices are replaced by the list sent.",
+        "operationId": "update-price-table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTableInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceTable"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Update a price table",
+        "tags": [
+          "Prices"
+        ],
+        "x-permissions": [
+          "prices.edit"
+        ]
+      }
+    },
+    "/prices/daily": {
+      "get": {
+        "description": "With the price of the day (if published) and the last price before it.",
+        "operationId": "list-daily-prices",
+        "parameters": [
+          {
+            "description": "Day (YYYY-MM-DD); empty = today",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "Day (YYYY-MM-DD); empty = today",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Daily price grid: every active product and way of selling it",
+        "tags": [
+          "Prices"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "put": {
+        "description": "Only the prices sent change; a price left empty is removed from that day.",
+        "operationId": "save-daily-prices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDailyInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Publish the prices of a day",
+        "tags": [
+          "Prices"
+        ],
+        "x-permissions": [
+          "prices.edit"
+        ]
+      }
+    },
+    "/prices/quote": {
+      "get": {
+        "description": "The customer's price table (own price, or the daily price with its adjustment); otherwise the daily price.",
+        "operationId": "quote-product-prices",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "productId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "customerId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Empty = today",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "Empty = today",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Suggested prices of a product for a customer",
+        "tags": [
+          "Prices"
+        ],
+        "x-permissions": [
+          "sales.view"
         ]
       }
     },

@@ -147,3 +147,12 @@ export function termDescription(days: number[]): string {
   if (days[0] === 0) return `entrada + ${list(days.slice(1))} dias`
   return `${days.length} parcelas: ${list(days)} dias`
 }
+
+// "5% abaixo do preço do dia · 3 preços próprios"
+export function priceTableDescription(adjustment: string, ownPrices: number) {
+  const n = Number(adjustment)
+  const parts: string[] = []
+  if (n) parts.push(`${Math.abs(n).toLocaleString('pt-BR')}% ${n < 0 ? 'abaixo' : 'acima'} do preço do dia`)
+  if (ownPrices) parts.push(`${ownPrices} ${ownPrices === 1 ? 'preço próprio' : 'preços próprios'}`)
+  return parts.join(' · ') || 'Igual ao preço do dia'
+}

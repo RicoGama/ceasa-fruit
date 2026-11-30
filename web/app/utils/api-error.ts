@@ -137,6 +137,13 @@ const translations: Record<string, string> = {
   'a delivered sale cannot be cancelled; register a return instead': 'Venda entregue não se cancela: registre uma devolução',
   'tell why the sale is being cancelled': 'Diga por que a venda está sendo cancelada',
   'must be between 0 and 100': 'Entre 0 e 100',
+  // Preços
+  'price table not found': 'Tabela de preço não encontrada',
+  'price table is inactive': 'Esta tabela de preço está inativa',
+  'a price table with this name already exists': 'Já existe uma tabela de preço com este nome',
+  'this product and unit are already in the table': 'Este produto e unidade já estão na tabela',
+  'must be between -100 and 100': 'Entre -100 e 100',
+  'not found': 'Não encontrado',
   // Locais de estoque
   'stock location not found': 'Local de estoque não encontrado',
   'a location with this name already exists': 'Já existe um local com este nome',

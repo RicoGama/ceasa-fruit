@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -22,6 +22,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   stock_location: 'Local de estoque',
   check: 'Cheque',
   sale: 'Venda',
+  price_table: 'Tabela de preço',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -38,6 +39,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'stock_location': return '/app/settings/stock-locations'
     case 'check': return `/app/finance/checks?cheque=${id}`
     case 'sale': return `/app/sales?venda=${id}`
+    case 'price_table': return `/app/sales/price-tables?tabela=${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -66,6 +68,9 @@ export const auditTableLabels: Record<string, string> = {
   sales: 'Venda',
   sale_items: 'Item da venda',
   sale_installments: 'Parcela',
+  daily_prices: 'Preço do dia',
+  price_tables: 'Tabela de preço',
+  price_table_items: 'Preço próprio da tabela',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -205,10 +210,16 @@ const fieldLabels: Record<string, string> = {
   delivered_at: 'Entregue em',
   cancelled_at: 'Cancelada em',
   sold_at: 'Vendida em',
+  list_price: 'Preço de tabela',
+  // preços
+  price_date: 'Dia',
+  price: 'Preço',
+  adjustment_percent: 'Ajuste sobre o preço do dia (%)',
+  price_table_id: 'Tabela de preço',
 }
 
 // Campos da própria ligação que não interessam na tela.
-const hiddenFields = new Set(['sale_id', 'supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
+const hiddenFields = new Set(['sale_id', 'price_table_id@price_table_items', 'product_id@daily_prices', 'updated_by@daily_prices', 'supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
 
 export function auditFieldVisible(table: string, field: string) {
   return !hiddenFields.has(field) && !hiddenFields.has(`${field}@${table}`)
@@ -239,6 +250,7 @@ const refKinds: Record<string, string> = {
   payment_term_id: 'payment_term',
   customer_id: 'party',
   salesperson_id: 'user',
+  price_table_id: 'price_table',
 }
 
 const enumLabels: Record<string, Record<string, string>> = {
@@ -255,6 +267,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   channel: saleChannelLabels,
   delivery_mode: deliveryModeLabels,
   method: paymentMethodLabels,
+  unit_kind: unitKindLabels,
   return_reason: checkReturnReasonLabels,
   category: productCategoryLabels,
   stock_unit: stockUnitLabels,

@@ -124,9 +124,9 @@ func (q *Queries) CreateSaleInstallment(ctx context.Context, arg CreateSaleInsta
 
 const createSaleItem = `-- name: CreateSaleItem :exec
 INSERT INTO sale_items (sale_id, position, product_id, unit_kind, packaging_id, unit_label, quantity,
-                        stock_quantity, unit_price, gross, discount, total)
+                        stock_quantity, unit_price, gross, discount, total, list_price)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12)
+        $8, $9, $10, $11, $12, $13)
 `
 
 type CreateSaleItemParams struct {
@@ -142,6 +142,7 @@ type CreateSaleItemParams struct {
 	Gross         money.Money
 	Discount      money.Money
 	Total         money.Money
+	ListPrice     *money.Money
 }
 
 func (q *Queries) CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) error {
@@ -158,6 +159,7 @@ func (q *Queries) CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) 
 		arg.Gross,
 		arg.Discount,
 		arg.Total,
+		arg.ListPrice,
 	)
 	return err
 }
@@ -273,19 +275,25 @@ func (q *Queries) GetSale(ctx context.Context, id int64) (GetSaleRow, error) {
 }
 
 const getSaleCustomer = `-- name: GetSaleCustomer :one
-SELECT cu.party_id, cu.status, cu.default_payment_term_id FROM customers cu WHERE cu.party_id = $1
+SELECT cu.party_id, cu.status, cu.default_payment_term_id, cu.price_table_id FROM customers cu WHERE cu.party_id = $1
 `
 
 type GetSaleCustomerRow struct {
 	PartyID              int64
 	Status               string
 	DefaultPaymentTermID *int64
+	PriceTableID         *int64
 }
 
 func (q *Queries) GetSaleCustomer(ctx context.Context, id int64) (GetSaleCustomerRow, error) {
 	row := q.db.QueryRow(ctx, getSaleCustomer, id)
 	var i GetSaleCustomerRow
-	err := row.Scan(&i.PartyID, &i.Status, &i.DefaultPaymentTermID)
+	err := row.Scan(
+		&i.PartyID,
+		&i.Status,
+		&i.DefaultPaymentTermID,
+		&i.PriceTableID,
+	)
 	return i, err
 }
 
@@ -377,7 +385,7 @@ func (q *Queries) ListSaleInstallments(ctx context.Context, saleID int64) ([]Sal
 }
 
 const listSaleItems = `-- name: ListSaleItems :many
-SELECT i.id, i.sale_id, i.position, i.product_id, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.stock_quantity, i.unit_price, i.gross, i.discount, i.total, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
+SELECT i.id, i.sale_id, i.position, i.product_id, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.stock_quantity, i.unit_price, i.gross, i.discount, i.total, i.list_price, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
 FROM sale_items i JOIN products pr ON pr.id = i.product_id
 WHERE i.sale_id = $1
 ORDER BY i.position
@@ -397,6 +405,7 @@ type ListSaleItemsRow struct {
 	Gross          money.Money
 	Discount       money.Money
 	Total          money.Money
+	ListPrice      *money.Money
 	ProductName    string
 	ProductVariety *string
 	ProductGrade   *string
@@ -425,6 +434,7 @@ func (q *Queries) ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleIt
 			&i.Gross,
 			&i.Discount,
 			&i.Total,
+			&i.ListPrice,
 			&i.ProductName,
 			&i.ProductVariety,
 			&i.ProductGrade,

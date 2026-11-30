@@ -14,7 +14,13 @@ const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as c
 const commercialLinks = computed<NavigationMenuItem[]>(() => [
   { label: 'Gestão comercial', type: 'label' },
   { label: 'Visão geral', icon: 'i-lucide-layout-grid', to: '/app', exact: true },
-  ...(auth.can('sales.view') ? [{ label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales' }] : []),
+  ...(auth.can('sales.view')
+    ? [
+        { label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales', exact: true },
+        { label: 'Preço do dia', icon: 'i-lucide-tags', to: '/app/sales/prices' },
+        { label: 'Tabelas de preço', icon: 'i-lucide-book-open', to: '/app/sales/price-tables' },
+      ]
+    : []),
   { label: 'Estoque por lote', icon: 'i-lucide-package', ...soon },
   { label: 'Compras e vendas', icon: 'i-lucide-chart-column', ...soon },
   { label: 'Diagnóstico operacional', icon: 'i-lucide-clipboard-check', ...soon },

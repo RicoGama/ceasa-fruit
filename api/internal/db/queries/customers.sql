@@ -2,14 +2,14 @@
 -- suppliers.sql: CreateParty, UpdateParty, ClaimPartyVersion...
 
 -- name: CreateCustomer :exec
-INSERT INTO customers (party_id, customer_type, ceasa_pavilion, ceasa_box, status, blocked_reason, default_payment_term_id)
-VALUES (@party_id, @customer_type, @ceasa_pavilion, @ceasa_box, @status, @blocked_reason, sqlc.narg('default_payment_term_id'));
+INSERT INTO customers (party_id, customer_type, ceasa_pavilion, ceasa_box, status, blocked_reason, default_payment_term_id, price_table_id)
+VALUES (@party_id, @customer_type, @ceasa_pavilion, @ceasa_box, @status, @blocked_reason, sqlc.narg('default_payment_term_id'), sqlc.narg('price_table_id'));
 
 -- name: UpdateCustomer :execrows
 UPDATE customers
 SET customer_type = @customer_type, ceasa_pavilion = @ceasa_pavilion, ceasa_box = @ceasa_box,
     status = @status, blocked_reason = @blocked_reason,
-    default_payment_term_id = sqlc.narg('default_payment_term_id'), updated_at = now()
+    default_payment_term_id = sqlc.narg('default_payment_term_id'), price_table_id = sqlc.narg('price_table_id'), updated_at = now()
 WHERE party_id = @party_id;
 
 -- name: GetCustomer :one

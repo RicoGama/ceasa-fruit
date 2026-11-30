@@ -49,20 +49,6 @@ func Allowed(status string) []string {
 	return out
 }
 
-// unitNames: o nome da unidade de estoque como aparece na venda.
-var unitNames = map[string]string{
-	"box": "caixa", "kg": "kg", "unit": "unidade", "dozen": "dúzia",
-	"bag": "saco", "bunch": "maço", "tray": "bandeja", "pack": "pacote",
-}
-
-// UnitName devolve o nome em português da unidade de estoque.
-func UnitName(stockUnit string) string {
-	if n, ok := unitNames[stockUnit]; ok {
-		return n
-	}
-	return stockUnit
-}
-
 // Erros de cálculo dos itens.
 var (
 	ErrNoWeight        = errors.New("this product has no average weight: it cannot be sold by kg")

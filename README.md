@@ -25,7 +25,7 @@ confiável): um servidor e um banco por cliente, sem multi-tenant.
 2g. Salvar duas vezes por causa do Wi-Fi não duplica nada: se a resposta se perdeu e a pessoa tenta de novo, o sistema reconhece o mesmo pedido e não grava outra vez ✅
 3. Cadastro de clientes ✅ · Consulta de CNPJ na Receita (preenche razão social, nome fantasia, endereço e avisa se o CNPJ não está ativo) ✅ · (API + tela; mesmo CNPJ de um fornecedor aproveita o cadastro. Crédito, prazo, tabela de preço e entrega esperam as respostas da reunião)
 4. Controle de estoque com aviso de perda
-5. Venda — etapa 1 ✅ (pedido e venda de balcão, itens por unidade de estoque, a quilo ou por embalagem, desconto limitado pelo papel, parcelas pela condição de pagamento, confirmada → separada → entregue ou cancelada). Próximas etapas: baixa no estoque, nota fiscal, contas a receber, tabela de preços do dia
+5. Venda — etapa 1 ✅ (pedido e venda de balcão, itens por unidade de estoque, a quilo ou por embalagem, desconto limitado pelo papel, parcelas pela condição de pagamento, confirmada → separada → entregue ou cancelada) · etapa 2 ✅ (preço do dia por produto e forma de vender, tabelas de preço dos clientes com ajuste em % e preços próprios, preço sugerido na venda, preço abaixo da tabela conta no limite de desconto). Próximas etapas: contas a receber e caixa, estoque por lote, nota fiscal
 6. Rota de venda
 7. Frota ✅ (veículos, motoristas com validade da CNH, mapa ao vivo com os caminhões pelo rastreador Teltonika + Traccar na nuvem, trajeto do dia; rotas de entrega esperam a reunião)
 

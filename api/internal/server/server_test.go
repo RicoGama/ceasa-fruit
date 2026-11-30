@@ -131,6 +131,9 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		// locais de estoque: entrada e saída de mercadoria escolhem um
 		"list-stock-locations": true,
 		"get-stock-location":   true,
+		// tabelas de preço: o cadastro de cliente escolhe uma
+		"list-price-tables": true,
+		"get-price-table":   true,
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
