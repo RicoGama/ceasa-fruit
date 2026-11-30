@@ -22,27 +22,30 @@ import (
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 )
 
 // Role é o papel como a API devolve.
 type Role struct {
-	ID          int64             `json:"id"`
-	Name        string            `json:"name"`
-	Description *string           `json:"description"`
-	IsAdmin     bool              `json:"isAdmin" doc:"System role: every permission, cannot be changed or deleted"`
-	Permissions []auth.Permission `json:"permissions" doc:"For the admin role, the whole catalog"`
-	ActiveUsers int64             `json:"activeUsers"`
-	Version     int32             `json:"version"`
-	CreatedAt   time.Time         `json:"createdAt"`
-	UpdatedAt   time.Time         `json:"updatedAt"`
+	ID                 int64             `json:"id"`
+	Name               string            `json:"name"`
+	Description        *string           `json:"description"`
+	IsAdmin            bool              `json:"isAdmin" doc:"System role: every permission, cannot be changed or deleted"`
+	Permissions        []auth.Permission `json:"permissions" doc:"For the admin role, the whole catalog"`
+	MaxDiscountPercent *money.Percent    `json:"maxDiscountPercent" doc:"Largest discount a sale can have, in % of the items (empty = no limit)"`
+	ActiveUsers        int64             `json:"activeUsers"`
+	Version            int32             `json:"version"`
+	CreatedAt          time.Time         `json:"createdAt"`
+	UpdatedAt          time.Time         `json:"updatedAt"`
 }
 
 // RoleFields são os campos editáveis.
 type RoleFields struct {
-	Name        string            `json:"name" minLength:"2" maxLength:"60"`
-	Description *string           `json:"description,omitempty" maxLength:"200"`
-	Permissions []auth.Permission `json:"permissions" maxItems:"100"`
+	Name               string            `json:"name" minLength:"2" maxLength:"60"`
+	Description        *string           `json:"description,omitempty" maxLength:"200"`
+	Permissions        []auth.Permission `json:"permissions" maxItems:"100"`
+	MaxDiscountPercent *money.Percent    `json:"maxDiscountPercent,omitempty" doc:"Largest discount on a sale, 0 to 100 (empty = no limit)"`
 }
 
 // normalize limpa os campos e completa as permissões implícitas (quem edita
@@ -86,14 +89,28 @@ type idInput struct {
 
 type createInput struct{ Body RoleFields }
 
-func (in *createInput) Resolve(huma.Context) []error { in.Body.normalize(); return nil }
+func (in *createInput) Resolve(huma.Context) []error {
+	in.Body.normalize()
+	return in.Body.check()
+}
 
 type updateInput struct {
 	ID   int64 `path:"id" minimum:"1"`
 	Body RoleUpdate
 }
 
-func (in *updateInput) Resolve(huma.Context) []error { in.Body.normalize(); return nil }
+func (in *updateInput) Resolve(huma.Context) []error {
+	in.Body.normalize()
+	return in.Body.RoleFields.check()
+}
+
+// check: o desconto máximo fica entre 0 e 100%.
+func (f *RoleFields) check() []error {
+	if p := f.MaxDiscountPercent; p != nil && !p.Between(0, money.PercentFromInt(100)) {
+		return []error{&huma.ErrorDetail{Location: "body.maxDiscountPercent", Message: "must be between 0 and 100", Value: *p}}
+	}
+	return nil
+}
 
 type roleOutput struct{ Body Role }
 
@@ -168,7 +185,7 @@ func (h *handler) get(ctx context.Context, in *idInput) (*roleOutput, error) {
 func (h *handler) create(ctx context.Context, in *createInput) (*roleOutput, error) {
 	var out Role
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
-		id, err := tx.CreateRole(ctx, db.CreateRoleParams{Name: in.Body.Name, Description: in.Body.Description})
+		id, err := tx.CreateRole(ctx, db.CreateRoleParams{Name: in.Body.Name, Description: in.Body.Description, MaxDiscountPercent: in.Body.MaxDiscountPercent})
 		if err != nil {
 			return err
 		}
@@ -189,7 +206,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*roleOutput, err
 	var out Role
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
 		n, err := tx.UpdateRole(ctx, db.UpdateRoleParams{
-			ID: in.ID, Version: f.Version, Name: f.Name, Description: f.Description,
+			ID: in.ID, Version: f.Version, Name: f.Name, Description: f.Description, MaxDiscountPercent: f.MaxDiscountPercent,
 		})
 		if err != nil {
 			return err
@@ -261,7 +278,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (Role, error) {
 
 func toAPI(r db.GetRoleRow) Role {
 	out := Role{
-		ID: r.ID, Name: r.Name, Description: r.Description, IsAdmin: isAdmin(r.Key),
+		ID: r.ID, Name: r.Name, Description: r.Description, IsAdmin: isAdmin(r.Key), MaxDiscountPercent: r.MaxDiscountPercent,
 		ActiveUsers: r.ActiveUsers, Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 	if out.IsAdmin {

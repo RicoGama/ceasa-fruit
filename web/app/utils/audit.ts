@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -21,6 +21,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   payment_term: 'Condição de pagamento',
   stock_location: 'Local de estoque',
   check: 'Cheque',
+  sale: 'Venda',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -36,6 +37,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'payment_term': return '/app/settings/payment-terms'
     case 'stock_location': return '/app/settings/stock-locations'
     case 'check': return `/app/finance/checks?cheque=${id}`
+    case 'sale': return `/app/sales?venda=${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -61,6 +63,9 @@ export const auditTableLabels: Record<string, string> = {
   stock_locations: 'Local de estoque',
   checks: 'Cheque',
   check_movements: 'Movimentação do cheque',
+  sales: 'Venda',
+  sale_items: 'Item da venda',
+  sale_installments: 'Parcela',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -178,10 +183,32 @@ const fieldLabels: Record<string, string> = {
   return_reason: 'Alínea',
   company_account_id: 'Conta da empresa',
   check_id: 'Cheque',
+  // venda
+  customer_id: 'Cliente',
+  channel: 'Canal',
+  salesperson_id: 'Vendedor',
+  delivery_mode: 'Entrega',
+  delivery_date: 'Data de entrega',
+  payment_term_id: 'Condição de pagamento',
+  subtotal: 'Subtotal',
+  discount: 'Desconto',
+  total: 'Total',
+  cancel_reason: 'Motivo do cancelamento',
+  unit_kind: 'Vendido por',
+  packaging_id: 'Embalagem',
+  unit_label: 'Unidade',
+  stock_quantity: 'Quantidade em estoque',
+  unit_price: 'Preço unitário',
+  gross: 'Valor bruto',
+  due_date: 'Vencimento',
+  method: 'Forma de pagamento',
+  delivered_at: 'Entregue em',
+  cancelled_at: 'Cancelada em',
+  sold_at: 'Vendida em',
 }
 
 // Campos da própria ligação que não interessam na tela.
-const hiddenFields = new Set(['supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
+const hiddenFields = new Set(['sale_id', 'supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
 
 export function auditFieldVisible(table: string, field: string) {
   return !hiddenFields.has(field) && !hiddenFields.has(`${field}@${table}`)
@@ -193,6 +220,10 @@ export function auditFieldLabel(table: string, field: string) {
   if (table === 'bank_accounts' && field === 'number') return 'Conta'
   if (table === 'stock_locations' && field === 'is_default') return 'Local padrão'
   if (table === 'checks' && field === 'number') return 'Número do cheque'
+  if (table === 'sales' && field === 'number') return 'Número da venda'
+  if (table === 'sales' && field === 'discount') return 'Desconto'
+  if (table === 'sale_installments' && field === 'number') return 'Parcela'
+  if (table === 'sale_installments' && field === 'amount') return 'Valor'
   if (table === 'checks' && field === 'account') return 'Conta'
   if (table === 'checks' && field === 'party_id') return 'Cliente / fornecedor'
   if (table === 'check_movements' && field === 'kind') return 'Movimentação'
@@ -205,6 +236,9 @@ export function auditFieldLabel(table: string, field: string) {
 const refKinds: Record<string, string> = {
   product_id: 'product', role_id: 'role', driver_id: 'driver', city_id: 'city', uploaded_by: 'user',
   default_payment_term_id: 'payment_term',
+  payment_term_id: 'payment_term',
+  customer_id: 'party',
+  salesperson_id: 'user',
 }
 
 const enumLabels: Record<string, Record<string, string>> = {
@@ -217,7 +251,10 @@ const enumLabels: Record<string, Record<string, string>> = {
   default_purchase_mode: purchaseModeLabels,
   purchase_mode: purchaseModeLabels,
   // situação do fornecedor/cliente e do cheque (valores diferentes)
-  status: { ...supplierStatusLabels, ...checkStatusLabels },
+  status: { ...supplierStatusLabels, ...checkStatusLabels, ...saleStatusLabels },
+  channel: saleChannelLabels,
+  delivery_mode: deliveryModeLabels,
+  method: paymentMethodLabels,
   return_reason: checkReturnReasonLabels,
   category: productCategoryLabels,
   stock_unit: stockUnitLabels,

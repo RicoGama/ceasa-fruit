@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 )
 
 const addRolePermissions = `-- name: AddRolePermissions :exec
@@ -27,18 +29,19 @@ func (q *Queries) AddRolePermissions(ctx context.Context, arg AddRolePermissions
 }
 
 const createRole = `-- name: CreateRole :one
-INSERT INTO roles (name, description)
-VALUES ($1, $2)
+INSERT INTO roles (name, description, max_discount_percent)
+VALUES ($1, $2, $3)
 RETURNING id
 `
 
 type CreateRoleParams struct {
-	Name        string
-	Description *string
+	Name               string
+	Description        *string
+	MaxDiscountPercent *money.Percent
 }
 
 func (q *Queries) CreateRole(ctx context.Context, arg CreateRoleParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createRole, arg.Name, arg.Description)
+	row := q.db.QueryRow(ctx, createRole, arg.Name, arg.Description, arg.MaxDiscountPercent)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -60,7 +63,7 @@ func (q *Queries) DeleteRole(ctx context.Context, id int64) (int64, error) {
 }
 
 const getRole = `-- name: GetRole :one
-SELECT r.id, r.key, r.name, r.description, r.version, r.created_at, r.updated_at,
+SELECT r.id, r.key, r.name, r.description, r.version, r.created_at, r.updated_at, r.max_discount_percent,
        ARRAY(SELECT rp.permission FROM role_permissions rp
              WHERE rp.role_id = r.id ORDER BY rp.permission)::text[] AS permissions,
        (SELECT count(*) FROM users u WHERE u.role_id = r.id AND u.active) AS active_users
@@ -69,15 +72,16 @@ WHERE r.id = $1
 `
 
 type GetRoleRow struct {
-	ID          int64
-	Key         *string
-	Name        string
-	Description *string
-	Version     int32
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Permissions []string
-	ActiveUsers int64
+	ID                 int64
+	Key                *string
+	Name               string
+	Description        *string
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	MaxDiscountPercent *money.Percent
+	Permissions        []string
+	ActiveUsers        int64
 }
 
 func (q *Queries) GetRole(ctx context.Context, id int64) (GetRoleRow, error) {
@@ -91,6 +95,7 @@ func (q *Queries) GetRole(ctx context.Context, id int64) (GetRoleRow, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MaxDiscountPercent,
 		&i.Permissions,
 		&i.ActiveUsers,
 	)
@@ -110,7 +115,7 @@ func (q *Queries) GetRoleIDByKey(ctx context.Context, key *string) (int64, error
 
 const listRoles = `-- name: ListRoles :many
 
-SELECT r.id, r.key, r.name, r.description, r.version, r.created_at, r.updated_at,
+SELECT r.id, r.key, r.name, r.description, r.version, r.created_at, r.updated_at, r.max_discount_percent,
        ARRAY(SELECT rp.permission FROM role_permissions rp
              WHERE rp.role_id = r.id ORDER BY rp.permission)::text[] AS permissions,
        (SELECT count(*) FROM users u WHERE u.role_id = r.id AND u.active) AS active_users
@@ -119,15 +124,16 @@ ORDER BY r.key = 'admin' DESC, lower(r.name)
 `
 
 type ListRolesRow struct {
-	ID          int64
-	Key         *string
-	Name        string
-	Description *string
-	Version     int32
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Permissions []string
-	ActiveUsers int64
+	ID                 int64
+	Key                *string
+	Name               string
+	Description        *string
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	MaxDiscountPercent *money.Percent
+	Permissions        []string
+	ActiveUsers        int64
 }
 
 // Papéis de acesso e suas permissões (ver migration 00006).
@@ -148,6 +154,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.MaxDiscountPercent,
 			&i.Permissions,
 			&i.ActiveUsers,
 		); err != nil {
@@ -180,16 +187,17 @@ func (q *Queries) RemoveRolePermissionsNotIn(ctx context.Context, arg RemoveRole
 
 const updateRole = `-- name: UpdateRole :execrows
 UPDATE roles
-SET name = $1, description = $2,
+SET name = $1, description = $2, max_discount_percent = $3,
     version = version + 1, updated_at = now()
-WHERE id = $3 AND version = $4 AND key IS DISTINCT FROM 'admin'
+WHERE id = $4 AND version = $5 AND key IS DISTINCT FROM 'admin'
 `
 
 type UpdateRoleParams struct {
-	Name        string
-	Description *string
-	ID          int64
-	Version     int32
+	Name               string
+	Description        *string
+	MaxDiscountPercent *money.Percent
+	ID                 int64
+	Version            int32
 }
 
 // Papel do sistema (key = 'admin') nunca é alterado por aqui.
@@ -197,6 +205,7 @@ func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (int64, 
 	result, err := q.db.Exec(ctx, updateRole,
 		arg.Name,
 		arg.Description,
+		arg.MaxDiscountPercent,
 		arg.ID,
 		arg.Version,
 	)

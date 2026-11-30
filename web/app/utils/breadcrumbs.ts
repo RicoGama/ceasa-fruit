@@ -18,6 +18,7 @@ const suppliers: Crumb = { label: 'Fornecedores', to: '/app/suppliers' }
 const products: Crumb = { label: 'Produtos', to: '/app/products' }
 const customers: Crumb = { label: 'Clientes', to: '/app/customers' }
 const fleet: Crumb = { label: 'Frota', to: '/app/fleet' }
+const sales: Crumb = { label: 'Vendas e pedidos', to: '/app/sales' }
 const roles: Crumb = { label: 'Papéis e permissões', to: '/app/settings/roles' }
 
 const rules: [RegExp, Crumb[]][] = [
@@ -40,6 +41,9 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/settings\/banks$/, [home, admin, { label: 'Bancos' }]],
   [/^\/app\/settings\/payment-terms$/, [home, admin, { label: 'Condições de pagamento' }]],
   [/^\/app\/settings\/stock-locations$/, [home, admin, { label: 'Locais de estoque' }]],
+  [/^\/app\/sales\/?$/, [home, { label: 'Comercial' }, { label: 'Vendas e pedidos' }]],
+  [/^\/app\/sales\/new$/, [home, sales, { label: 'Nova venda' }]],
+  [/^\/app\/sales\/[^/]+$/, [home, sales, { label: 'Alterar venda' }]],
   [/^\/app\/finance\/checks$/, [home, { label: 'Financeiro' }, { label: 'Cheques' }]],
   [/^\/app\/settings\/changes$/, [home, admin, { label: 'Histórico de alterações' }]],
   [/^\/app\/settings\/access$/, [home, admin, { label: 'Registro de acessos' }]],

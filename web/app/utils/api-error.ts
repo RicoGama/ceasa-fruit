@@ -114,6 +114,29 @@ const translations: Record<string, string> = {
   'choose the return reason (alínea)': 'Escolha a alínea da devolução',
   'unknown return reason': 'Alínea desconhecida',
   'describe the return reason': 'Descreva o motivo da devolução nas observações',
+  // Vendas
+  'sale not found': 'Venda não encontrada',
+  'choose the customer (only counter sales can be without one)': 'Escolha o cliente (só a venda de balcão pode ser sem cliente)',
+  'a delivery needs a registered customer': 'Para entregar, o cliente precisa estar cadastrado',
+  'this customer is blocked': 'Este cliente está bloqueado: não pode comprar',
+  'this customer is inactive': 'Este cliente está inativo',
+  'this product is inactive': 'Este produto está inativo',
+  'this product is not sold by kg': 'Este produto não é vendido a quilo',
+  'this product has no average weight: it cannot be sold by kg': 'O produto não tem peso médio cadastrado: não dá para vender a quilo',
+  'packaging not found for this product': 'Embalagem não encontrada para este produto',
+  'packaging is required only when selling by packaging': 'Escolha a embalagem (só quando vende por embalagem)',
+  'item discount is higher than the item value': 'O desconto é maior que o valor do item',
+  'quantity must be positive': 'A quantidade precisa ser maior que zero',
+  'price cannot be negative': 'O preço não pode ser negativo',
+  'discount cannot be negative': 'O desconto não pode ser negativo',
+  'installments must be in date order': 'As parcelas precisam estar em ordem de vencimento',
+  'a sale with zero total has no installments': 'Venda com total zero não tem parcelas',
+  'only a counter sale picked up now can be created as delivered': 'Só a venda de balcão retirada na hora já sai como entregue',
+  'the sale was already separated, delivered or cancelled; it can no longer be changed': 'A venda já foi separada, entregue ou cancelada: não dá mais para alterar',
+  'this action is not possible in the sale\'s current status': 'Isso não é possível na situação atual da venda',
+  'a delivered sale cannot be cancelled; register a return instead': 'Venda entregue não se cancela: registre uma devolução',
+  'tell why the sale is being cancelled': 'Diga por que a venda está sendo cancelada',
+  'must be between 0 and 100': 'Entre 0 e 100',
   // Locais de estoque
   'stock location not found': 'Local de estoque não encontrado',
   'a location with this name already exists': 'Já existe um local com este nome',
@@ -161,6 +184,8 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/email/i, () => 'E-mail inválido'],
   [/^expected (string|number|integer|boolean|object|array)/, () => 'Valor inválido'],
   [/^unexpected property/, () => 'Campo não reconhecido'],
+  [/^discount above your limit of (\S+)$/, n => `Desconto acima do seu limite de ${n}`],
+  [/^installments add up to (\S+) but the sale total is (\S+)$/, (a, b) => `As parcelas somam ${brl(a)}, mas o total da venda é ${brl(b)}`],
 ]
 
 // Nada da API chega em inglês na tela: o que não estiver traduzido vira um
@@ -204,4 +229,8 @@ export function apiFieldErrors(error: unknown): FormError[] {
         .replace(/^(bankAccounts\.\d+)\.ispb$/, '$1.bank'),
       message: translateApiMessage(err.message),
     }))
+}
+
+function brl(s: string) {
+  return Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }

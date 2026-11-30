@@ -22,6 +22,7 @@ type Querier interface {
 	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
+	AuditSaleNames(ctx context.Context, ids []int64) ([]AuditSaleNamesRow, error)
 	AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error)
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
 	AuditUserNames(ctx context.Context, ids []int64) ([]AuditUserNamesRow, error)
@@ -56,6 +57,7 @@ type Querier interface {
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
+	CountSales(ctx context.Context, arg CountSalesParams) (CountSalesRow, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
 	CreateCheck(ctx context.Context, arg CreateCheckParams) (int64, error)
@@ -75,6 +77,9 @@ type Querier interface {
 	CreateProduct(ctx context.Context, arg CreateProductParams) (int64, error)
 	CreateProductPackaging(ctx context.Context, arg CreateProductPackagingParams) error
 	CreateRole(ctx context.Context, arg CreateRoleParams) (int64, error)
+	CreateSale(ctx context.Context, arg CreateSaleParams) (int64, error)
+	CreateSaleInstallment(ctx context.Context, arg CreateSaleInstallmentParams) error
+	CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	// Registro de acessos (ver migration 00009).
 	CreateSessionLog(ctx context.Context, arg CreateSessionLogParams) (int64, error)
@@ -102,6 +107,8 @@ type Querier interface {
 	DeleteProductPackagingsExcept(ctx context.Context, arg DeleteProductPackagingsExceptParams) error
 	// Só apaga papel sem nenhum usuário (nem desativado) e que não seja o admin.
 	DeleteRole(ctx context.Context, id int64) (int64, error)
+	DeleteSaleInstallments(ctx context.Context, saleID int64) error
+	DeleteSaleItems(ctx context.Context, saleID int64) error
 	DeleteSupplierProduct(ctx context.Context, arg DeleteSupplierProductParams) (int64, error)
 	// Encerra uma sessão: apaga da tabela sessions e fecha a linha no histórico
 	// com o motivo, numa operação só.
@@ -133,6 +140,12 @@ type Querier interface {
 	GetProduct(ctx context.Context, id int64) (Product, error)
 	GetRole(ctx context.Context, id int64) (GetRoleRow, error)
 	GetRoleIDByKey(ctx context.Context, key *string) (int64, error)
+	GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxDiscountRow, error)
+	GetSale(ctx context.Context, id int64) (GetSaleRow, error)
+	GetSaleCustomer(ctx context.Context, id int64) (GetSaleCustomerRow, error)
+	GetSalePackaging(ctx context.Context, id int64) (GetSalePackagingRow, error)
+	// O que a venda precisa saber do produto.
+	GetSaleProduct(ctx context.Context, id int64) (GetSaleProductRow, error)
 	// Carrega o que uma requisição autenticada precisa numa consulta só,
 	// inclusive as permissões do papel: mudar um papel vale na próxima requisição.
 	GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error)
@@ -186,6 +199,9 @@ type Querier interface {
 	ListProducts(ctx context.Context, arg ListProductsParams) ([]Product, error)
 	// Papéis de acesso e suas permissões (ver migration 00006).
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	ListSaleInstallments(ctx context.Context, saleID int64) ([]SaleInstallment, error)
+	ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleItemsRow, error)
+	ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error)
 	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
 	ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error)
 	// Fornecedor × produto (ver migration 00008).
@@ -218,6 +234,8 @@ type Querier interface {
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
+	// Trava o contador até o fim da transação: números em ordem e sem buracos.
+	NextSaleNumber(ctx context.Context) (int64, error)
 	// Falhas "de verdade" recentes deste e-mail desde o último login certo, da
 	// mais nova para a mais velha (as recusadas por bloqueio não contam).
 	RecentEmailFailures(ctx context.Context, arg RecentEmailFailuresParams) ([]time.Time, error)
@@ -238,6 +256,7 @@ type Querier interface {
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
+	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
@@ -259,6 +278,7 @@ type Querier interface {
 	UpdateProductPackaging(ctx context.Context, arg UpdateProductPackagingParams) (int64, error)
 	// Papel do sistema (key = 'admin') nunca é alterado por aqui.
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (int64, error)
+	UpdateSale(ctx context.Context, arg UpdateSaleParams) (int64, error)
 	UpdateStockLocation(ctx context.Context, arg UpdateStockLocationParams) (StockLocation, error)
 	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).

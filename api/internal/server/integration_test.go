@@ -203,7 +203,7 @@ type idResp struct {
 func resetDatabase(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(),
-		"TRUNCATE users, parties, company, river_job RESTART IDENTITY CASCADE")
+		"TRUNCATE users, parties, company, products, sales, river_job RESTART IDENTITY CASCADE; UPDATE sale_numbers SET last = 0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestIntegrationUsersAndRoles(t *testing.T) {
 	sellerClient.expect(http.StatusOK, "POST", "/auth/login",
 		map[string]any{"email": "vendedor@test.com", "password": "senha-do-vendedor"}, &sellerMe)
 	if sellerMe.User.Role.Name != "Vendedor" || sellerMe.User.Role.IsAdmin ||
-		!slices.Equal(sellerMe.User.Permissions, []string{"customers.edit", "customers.view", "products.view", "suppliers.view"}) {
+		!slices.Equal(sellerMe.User.Permissions, []string{"customers.edit", "customers.view", "products.view", "sales.edit", "sales.view", "suppliers.view"}) {
 		t.Fatalf("seller me: %+v", sellerMe.User)
 	}
 

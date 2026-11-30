@@ -62,3 +62,6 @@ SELECT id, name FROM stock_locations WHERE id = ANY (@ids::bigint[]);
 
 -- name: AuditCheckNames :many
 SELECT id, ('Cheque nº ' || number || ' de ' || issuer_name)::text AS name FROM checks WHERE id = ANY (@ids::bigint[]);
+
+-- name: AuditSaleNames :many
+SELECT id, ('Venda nº ' || number)::text AS name FROM sales WHERE id = ANY (@ids::bigint[]);

@@ -628,6 +628,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales and orders, newest first */
+        get: operations["list-sales"];
+        put?: never;
+        /**
+         * Register a sale or order
+         * @description Installments are generated from the payment term when not given. The discount is limited by the seller's role.
+         */
+        post: operations["create-sale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A sale with its items and installments */
+        get: operations["get-sale"];
+        /**
+         * Change a sale
+         * @description Only while confirmed (before separating). Items and installments are replaced.
+         */
+        put: operations["update-sale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Separate, deliver or cancel a sale
+         * @description Only the actions in `actions` are accepted. A delivered sale is not cancelled: it is undone by a return.
+         */
+        post: operations["set-sale-status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock-locations": {
         parameters: {
             query?: never;
@@ -924,7 +986,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -1350,6 +1412,49 @@ export interface components {
             /** Format: int64 */
             partyId?: number;
         };
+        CreateInputBody2: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateInputBody2.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            /**
+             * Format: int64
+             * @description Empty = walk-in customer (counter only)
+             */
+            customerId?: number;
+            /** @description Counter sale: the customer takes the goods now (created as delivered) */
+            deliverNow?: boolean;
+            /**
+             * Format: date
+             * @description Empty = today
+             */
+            deliveryDate?: string;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** @description Empty = generated from the payment term */
+            installments?: components["schemas"]["SaleInstallmentInput"][];
+            items: components["schemas"]["SaleItemInput"][];
+            notes?: string;
+            /**
+             * @description Method of the generated installments; empty = cash for à vista, credit otherwise
+             * @enum {string}
+             */
+            paymentMethod?: "cash" | "pix" | "card" | "boleto" | "check" | "credit";
+            /**
+             * Format: int64
+             * @description Empty = the customer's default, or cash
+             */
+            paymentTermId?: number;
+            /**
+             * Format: int64
+             * @description Empty = the logged user
+             */
+            salespersonId?: number;
+        };
         CreateUserInputBody: {
             /**
              * Format: uri
@@ -1369,7 +1474,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -1868,6 +1973,22 @@ export interface components {
             /** @description Count and amount per status (whole direction, ignoring filters) */
             totals: components["schemas"]["StatusTotal"][];
         };
+        ListOutputBody9: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody9.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Sale"][];
+            /**
+             * @description Sum of the filtered sales, cancelled ones excluded
+             * @example 1234.56
+             */
+            sum: string;
+            /** Format: int64 */
+            total: number;
+        };
         ListSuppliersOutputBody: {
             /**
              * Format: uri
@@ -2313,9 +2434,14 @@ export interface components {
             id: number;
             /** @description System role: every permission, cannot be changed or deleted */
             isAdmin: boolean;
+            /**
+             * @description Largest discount a sale can have, in % of the items (empty = no limit)
+             * @example 12.5
+             */
+            maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -2329,8 +2455,13 @@ export interface components {
              */
             readonly $schema?: string;
             description?: string;
+            /**
+             * @description Largest discount on a sale, 0 to 100 (empty = no limit)
+             * @example 12.5
+             */
+            maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -2347,13 +2478,212 @@ export interface components {
              */
             readonly $schema?: string;
             description?: string;
+            /**
+             * @description Largest discount on a sale, 0 to 100 (empty = no limit)
+             * @example 12.5
+             */
+            maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
              */
             version: number;
+        };
+        Sale: {
+            /** @enum {string} */
+            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            /** @description Empty = walk-in customer at the counter */
+            customer: components["schemas"]["SaleCustomer"];
+            /** Format: date */
+            deliveryDate: string | null;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: int32
+             * @description Number of items
+             */
+            items: number;
+            /** Format: int64 */
+            number: number;
+            salesperson: string | null;
+            /** Format: date-time */
+            soldAt: string;
+            /** @enum {string} */
+            status: "confirmed" | "separated" | "delivered" | "cancelled";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        SaleCustomer: {
+            document: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        SaleDetail: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SaleDetail.json
+             */
+            readonly $schema?: string;
+            /** @description Status changes allowed now */
+            actions: string[];
+            cancelReason: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            /** @enum {string} */
+            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            createdBy: string | null;
+            customer: components["schemas"]["SaleCustomer"];
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date */
+            deliveryDate: string | null;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            discount: string;
+            /** @description Items and data can still change (only while confirmed) */
+            editable: boolean;
+            /** Format: int64 */
+            id: number;
+            installments: components["schemas"]["SaleInstallment"][];
+            items: components["schemas"]["SaleItem"][];
+            notes: string | null;
+            /** Format: int64 */
+            number: number;
+            paymentTerm: components["schemas"]["SalePaymentTerm"];
+            salesperson: string | null;
+            /** Format: int64 */
+            salespersonId: number | null;
+            /** Format: date-time */
+            soldAt: string;
+            /** @enum {string} */
+            status: "confirmed" | "separated" | "delivered" | "cancelled";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            subtotal: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
+        SaleInstallment: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            method: "cash" | "pix" | "card" | "boleto" | "check" | "credit";
+            /** Format: int32 */
+            number: number;
+        };
+        SaleInstallmentInput: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            method: "cash" | "pix" | "card" | "boleto" | "check" | "credit";
+        };
+        SaleItem: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            discount: string;
+            /**
+             * @description Quantity × unit price
+             * @example 1234.56
+             */
+            gross: string;
+            /** Format: int64 */
+            packagingId: number | null;
+            /** Format: int64 */
+            productId: number;
+            /** @example Banana prata (2ª) */
+            productName: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Quantity in stock units (empty = packaging that varies)
+             * @example 12.5
+             */
+            stockQuantity: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            /** @example caixa */
+            unitLabel: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        SaleItemInput: {
+            /**
+             * @description Discount on this item (R$)
+             * @example 1234.56
+             */
+            discount?: string;
+            /**
+             * Format: int64
+             * @description Required when unitKind = packaging
+             */
+            packagingId?: number;
+            /** Format: int64 */
+            productId: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description stock = the product's stock unit; kg = by weight (average weight); packaging = one of the product's packagings
+             * @enum {string}
+             */
+            unitKind: "stock" | "kg" | "packaging";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        SalePaymentTerm: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         ScheduleOutputBody: {
             /**
@@ -2368,6 +2698,20 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+        };
+        StatusInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StatusInputBody.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            action: "separate" | "deliver" | "cancel";
+            /** @description Cancel: why */
+            reason?: string;
+            /** Format: int32 */
+            version: number;
         };
         StatusTotal: {
             /** Format: int32 */
@@ -2854,6 +3198,49 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        UpdateInputBody4: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody4.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            /**
+             * Format: int64
+             * @description Empty = walk-in customer (counter only)
+             */
+            customerId?: number;
+            /**
+             * Format: date
+             * @description Empty = today
+             */
+            deliveryDate?: string;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** @description Empty = generated from the payment term */
+            installments?: components["schemas"]["SaleInstallmentInput"][];
+            items: components["schemas"]["SaleItemInput"][];
+            notes?: string;
+            /**
+             * @description Method of the generated installments; empty = cash for à vista, credit otherwise
+             * @enum {string}
+             */
+            paymentMethod?: "cash" | "pix" | "card" | "boleto" | "check" | "credit";
+            /**
+             * Format: int64
+             * @description Empty = the customer's default, or cash
+             */
+            paymentTermId?: number;
+            /**
+             * Format: int64
+             * @description Empty = the logged user
+             */
+            salespersonId?: number;
+            /** Format: int32 */
+            version: number;
+        };
         UpdateUserInputBody: {
             /**
              * Format: uri
@@ -3042,7 +3429,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "all";
                 before?: number;
             };
             header?: never;
@@ -3079,7 +3466,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale";
                 entityId: number;
             };
             cookie?: never;
@@ -4732,6 +5119,178 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-sales": {
+        parameters: {
+            query?: {
+                status?: "confirmed" | "separated" | "delivered" | "cancelled";
+                customerId?: number;
+                soldFrom?: string;
+                soldTo?: string;
+                /** @description Sale number or customer name */
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody9"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInputBody2"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody4"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-sale-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaleDetail"];
+                };
             };
             /** @description Error */
             default: {

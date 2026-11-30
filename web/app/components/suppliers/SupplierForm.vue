@@ -265,6 +265,7 @@ const statusOptions = toOptions(supplierStatusLabels)
                   help="Percentual que fica com você ao vender"
                 >
                   <UInputNumber
+                    :step-snapping="false"
                     v-model="state.consignmentCommission"
                     :min="0"
                     :max="100"

@@ -458,6 +458,46 @@ empresa (migration `00021`). O que importa é ONDE cada cheque está.
   algumas posições de um jeito; fica para quando houver o leitor e cheques
   reais para validar.
 
+## Vendas (etapa 1)
+
+`internal/sale`: o pedido e a venda (migration `00022`). Etapa 1: registrar,
+alterar, separar, entregar e cancelar. Baixa no estoque, nota fiscal, contas a
+receber e a tabela de preços do dia vêm nas próximas etapas.
+
+- **Número** sem buracos: sai do contador `sale_numbers` dentro da transação
+  (se a venda não grava, o número volta).
+- **Canal:** balcão, telefone, WhatsApp, vendedor externo, site. Só o balcão
+  pode ser sem cliente (consumidor). Cliente **bloqueado ou inativo** é recusado.
+- **Itens** (`sale_items`), cada um vendido:
+  - na **unidade de estoque** (caixa, unidade...);
+  - **a quilo** (`kg`), se o produto vende por peso: sem balança, a quantidade
+    em estoque é `kg ÷ peso médio` (37 kg de tomate de 18,5 kg = 2 cx);
+  - numa **embalagem** do produto (bandeja de 30): `quantidade × unidades da
+    embalagem`, ou vazio quando a embalagem varia.
+  Cada item guarda a unidade em texto (`unit_label`) e a quantidade em estoque
+  (`stock_quantity`), já prontas para a baixa no estoque da próxima etapa.
+- **Valores:** `bruto = quantidade × preço` (no centavo), `total = bruto −
+  desconto`. A venda soma os itens (`subtotal − discount = total`, conferido
+  também pelo banco).
+- **Desconto máximo** fica no papel (`roles.max_discount_percent`, Vendedor =
+  5%; vazio = sem limite; o Administrador não tem limite). A conta é sobre o
+  desconto total da venda em relação ao subtotal.
+- **Parcelas** (`sale_installments`): se a tela não manda, saem da condição
+  escolhida, senão da condição padrão do cliente, senão à vista
+  (`paymentterm.Schedule`, contadas do dia da venda). Forma: a escolhida, ou
+  dinheiro à vista / "a prazo" nas demais. Se a tela manda, a soma tem que
+  bater com o total.
+- **Situação:**
+  ```
+  confirmada -> separada -> entregue
+  confirmada | separada -> cancelada (com motivo)
+  ```
+  Venda de balcão com `deliverNow` já nasce entregue. **Entregue não se
+  cancela**: vai ser desfeita por devolução (próximas etapas). Itens e dados só
+  mudam enquanto confirmada (`PUT /sales/{id}` troca os itens e as parcelas).
+- **Permissões:** `sales.view` e `sales.edit` (gerente e vendedor vendem;
+  financeiro e conferente só veem).
+
 ## Locais de estoque
 
 `internal/stocklocation`: o box, as câmaras frias, um depósito (migration `00020`).

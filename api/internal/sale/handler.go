@@ -1,0 +1,807 @@
+package sale
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
+	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
+	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
+	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
+)
+
+// ---------------------------------------------------------------------------
+// Tipos da API
+// ---------------------------------------------------------------------------
+
+// SaleCustomer: o cliente da venda.
+type SaleCustomer struct {
+	ID       int64   `json:"id"`
+	Name     string  `json:"name"`
+	Document *string `json:"document"`
+}
+
+// Sale como aparece na lista.
+type Sale struct {
+	ID           int64         `json:"id"`
+	Number       int64         `json:"number"`
+	Customer     *SaleCustomer `json:"customer" doc:"Empty = walk-in customer at the counter"`
+	Channel      string        `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
+	Status       string        `json:"status" enum:"confirmed,separated,delivered,cancelled"`
+	DeliveryMode string        `json:"deliveryMode" enum:"pickup,delivery"`
+	DeliveryDate *string       `json:"deliveryDate" format:"date"`
+	Salesperson  *string       `json:"salesperson"`
+	Total        money.Money   `json:"total"`
+	Items        int32         `json:"items" doc:"Number of items"`
+	SoldAt       time.Time     `json:"soldAt"`
+}
+
+// SaleItem: uma linha da venda.
+type SaleItem struct {
+	ProductID     int64              `json:"productId"`
+	ProductName   string             `json:"productName" example:"Banana prata (2ª)"`
+	UnitKind      string             `json:"unitKind" enum:"stock,kg,packaging"`
+	PackagingID   *int64             `json:"packagingId"`
+	UnitLabel     string             `json:"unitLabel" example:"caixa"`
+	Quantity      quantity.Quantity  `json:"quantity"`
+	StockQuantity *quantity.Quantity `json:"stockQuantity" doc:"Quantity in stock units (empty = packaging that varies)"`
+	UnitPrice     money.Money        `json:"unitPrice"`
+	Gross         money.Money        `json:"gross" doc:"Quantity × unit price"`
+	Discount      money.Money        `json:"discount"`
+	Total         money.Money        `json:"total"`
+}
+
+// SaleInstallment: uma parcela do pagamento.
+type SaleInstallment struct {
+	Number  int16       `json:"number"`
+	DueDate string      `json:"dueDate" format:"date"`
+	Amount  money.Money `json:"amount"`
+	Method  string      `json:"method" enum:"cash,pix,card,boleto,check,credit"`
+}
+
+// SalePaymentTerm: a condição de pagamento escolhida.
+type SalePaymentTerm struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// SaleDetail: a venda inteira e o que dá para fazer com ela agora.
+type SaleDetail struct {
+	ID            int64             `json:"id"`
+	Number        int64             `json:"number"`
+	Customer      *SaleCustomer     `json:"customer"`
+	Channel       string            `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
+	SalespersonID *int64            `json:"salespersonId"`
+	Salesperson   *string           `json:"salesperson"`
+	Status        string            `json:"status" enum:"confirmed,separated,delivered,cancelled"`
+	DeliveryMode  string            `json:"deliveryMode" enum:"pickup,delivery"`
+	DeliveryDate  *string           `json:"deliveryDate" format:"date"`
+	PaymentTerm   *SalePaymentTerm  `json:"paymentTerm"`
+	Subtotal      money.Money       `json:"subtotal"`
+	Discount      money.Money       `json:"discount"`
+	Total         money.Money       `json:"total"`
+	Notes         *string           `json:"notes"`
+	CancelReason  *string           `json:"cancelReason"`
+	CreatedBy     *string           `json:"createdBy"`
+	SoldAt        time.Time         `json:"soldAt"`
+	DeliveredAt   *time.Time        `json:"deliveredAt"`
+	CancelledAt   *time.Time        `json:"cancelledAt"`
+	Items         []SaleItem        `json:"items"`
+	Installments  []SaleInstallment `json:"installments"`
+	Actions       []string          `json:"actions" doc:"Status changes allowed now"`
+	Editable      bool              `json:"editable" doc:"Items and data can still change (only while confirmed)"`
+	Version       int32             `json:"version"`
+	UpdatedAt     time.Time         `json:"updatedAt"`
+}
+
+// ---------------------------------------------------------------------------
+// Entradas
+// ---------------------------------------------------------------------------
+
+// SaleItemInput: um item como a tela manda.
+type SaleItemInput struct {
+	ProductID   int64             `json:"productId" minimum:"1"`
+	UnitKind    string            `json:"unitKind" enum:"stock,kg,packaging" doc:"stock = the product's stock unit; kg = by weight (average weight); packaging = one of the product's packagings"`
+	PackagingID *int64            `json:"packagingId,omitempty" minimum:"1" doc:"Required when unitKind = packaging"`
+	Quantity    quantity.Quantity `json:"quantity"`
+	UnitPrice   money.Money       `json:"unitPrice"`
+	Discount    money.Money       `json:"discount,omitempty" doc:"Discount on this item (R$)"`
+}
+
+// SaleInstallmentInput: uma parcela informada à mão.
+type SaleInstallmentInput struct {
+	DueDate string      `json:"dueDate" format:"date"`
+	Amount  money.Money `json:"amount"`
+	Method  string      `json:"method" enum:"cash,pix,card,boleto,check,credit"`
+}
+
+// SaleFields: os dados da venda (criar e alterar).
+type SaleFields struct {
+	CustomerID    *int64                 `json:"customerId,omitempty" minimum:"1" doc:"Empty = walk-in customer (counter only)"`
+	Channel       string                 `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
+	SalespersonID *int64                 `json:"salespersonId,omitempty" minimum:"1" doc:"Empty = the logged user"`
+	DeliveryMode  string                 `json:"deliveryMode" enum:"pickup,delivery"`
+	DeliveryDate  string                 `json:"deliveryDate,omitempty" format:"date" doc:"Empty = today"`
+	PaymentTermID *int64                 `json:"paymentTermId,omitempty" minimum:"1" doc:"Empty = the customer's default, or cash"`
+	PaymentMethod string                 `json:"paymentMethod,omitempty" enum:"cash,pix,card,boleto,check,credit" doc:"Method of the generated installments; empty = cash for à vista, credit otherwise"`
+	Installments  []SaleInstallmentInput `json:"installments,omitempty" maxItems:"24" doc:"Empty = generated from the payment term"`
+	Items         []SaleItemInput        `json:"items" minItems:"1" maxItems:"200"`
+	Notes         *string                `json:"notes,omitempty" maxLength:"500"`
+
+	deliveryDate time.Time
+}
+
+// Resolve confere o que as tags não expressam.
+func (f *SaleFields) Resolve(huma.Context) []error {
+	var errs []error
+	fail := func(field, msg string, v any) {
+		errs = append(errs, &huma.ErrorDetail{Location: "body." + field, Message: msg, Value: v})
+	}
+	f.deliveryDate = today()
+	if f.DeliveryDate != "" {
+		d, err := time.Parse(time.DateOnly, f.DeliveryDate)
+		if err != nil {
+			fail("deliveryDate", "invalid date", f.DeliveryDate)
+		} else {
+			f.deliveryDate = d
+		}
+	}
+	if f.CustomerID == nil && f.Channel != "counter" {
+		fail("customerId", "choose the customer (only counter sales can be without one)", nil)
+	}
+	if f.CustomerID == nil && f.DeliveryMode == "delivery" {
+		fail("customerId", "a delivery needs a registered customer", nil)
+	}
+	for i, it := range f.Items {
+		loc := fmt.Sprintf("items[%d].", i)
+		if !it.Quantity.IsPositive() {
+			fail(loc+"quantity", "quantity must be positive", it.Quantity)
+		}
+		if it.UnitPrice.IsNegative() {
+			fail(loc+"unitPrice", "price cannot be negative", it.UnitPrice)
+		}
+		if it.Discount.IsNegative() {
+			fail(loc+"discount", "discount cannot be negative", it.Discount)
+		}
+		if (it.UnitKind == "packaging") != (it.PackagingID != nil) {
+			fail(loc+"packagingId", "packaging is required only when selling by packaging", it.PackagingID)
+		}
+	}
+	for i, p := range f.Installments {
+		if _, err := time.Parse(time.DateOnly, p.DueDate); err != nil {
+			fail(fmt.Sprintf("installments[%d].dueDate", i), "invalid date", p.DueDate)
+		}
+		if !p.Amount.IsPositive() {
+			fail(fmt.Sprintf("installments[%d].amount", i), "amount must be positive", p.Amount)
+		}
+	}
+	if f.Notes != nil {
+		if n := strings.TrimSpace(*f.Notes); n == "" {
+			f.Notes = nil
+		} else {
+			f.Notes = &n
+		}
+	}
+	return errs
+}
+
+type createInput struct {
+	Body struct {
+		SaleFields
+		DeliverNow bool `json:"deliverNow,omitempty" doc:"Counter sale: the customer takes the goods now (created as delivered)"`
+	}
+}
+
+type updateInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		SaleFields
+		Version int32 `json:"version" minimum:"1"`
+	}
+}
+
+type idInput struct {
+	ID int64 `path:"id"`
+}
+
+type statusInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		Action  string  `json:"action" enum:"separate,deliver,cancel"`
+		Reason  *string `json:"reason,omitempty" maxLength:"300" doc:"Cancel: why"`
+		Version int32   `json:"version" minimum:"1"`
+	}
+}
+
+type listInput struct {
+	Status     string `query:"status" enum:"confirmed,separated,delivered,cancelled"`
+	CustomerID int64  `query:"customerId" minimum:"0"`
+	SoldFrom   string `query:"soldFrom" format:"date"`
+	SoldTo     string `query:"soldTo" format:"date"`
+	Search     string `query:"search" maxLength:"60" doc:"Sale number or customer name"`
+	Page       int32  `query:"page" minimum:"1" default:"1"`
+	PageSize   int32  `query:"pageSize" minimum:"1" maximum:"100" default:"50"`
+}
+
+type listOutput struct {
+	Body struct {
+		Items []Sale      `json:"items"`
+		Total int64       `json:"total"`
+		Sum   money.Money `json:"sum" doc:"Sum of the filtered sales, cancelled ones excluded"`
+	}
+}
+
+type detailOutput struct{ Body SaleDetail }
+
+// ---------------------------------------------------------------------------
+// Rotas
+// ---------------------------------------------------------------------------
+
+type handler struct{ db postgres.DB }
+
+// Register adiciona as rotas: ver exige sales.view; vender e mudar a situação, sales.edit.
+func Register(api huma.API, database postgres.DB) {
+	h := &handler{db: database}
+	tags := []string{"Sales"}
+
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "list-sales", Method: http.MethodGet, Path: "/sales",
+		Summary: "Sales and orders, newest first", Tags: tags,
+	}, auth.SalesView), h.list)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "get-sale", Method: http.MethodGet, Path: "/sales/{id}",
+		Summary: "A sale with its items and installments", Tags: tags,
+	}, auth.SalesView), h.get)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "create-sale", Method: http.MethodPost, Path: "/sales",
+		Summary:     "Register a sale or order",
+		Description: "Installments are generated from the payment term when not given. The discount is limited by the seller's role.",
+		Tags:        tags, DefaultStatus: http.StatusCreated,
+	}, auth.SalesEdit), h.create)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "update-sale", Method: http.MethodPut, Path: "/sales/{id}",
+		Summary:     "Change a sale",
+		Description: "Only while confirmed (before separating). Items and installments are replaced.",
+		Tags:        tags,
+	}, auth.SalesEdit), h.update)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "set-sale-status", Method: http.MethodPost, Path: "/sales/{id}/status",
+		Summary:     "Separate, deliver or cancel a sale",
+		Description: "Only the actions in `actions` are accepted. A delivered sale is not cancelled: it is undone by a return.",
+		Tags:        tags,
+	}, auth.SalesEdit), h.setStatus)
+}
+
+func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) {
+	var from, to *time.Time
+	for _, p := range []struct {
+		s   string
+		dst **time.Time
+		loc string
+	}{{in.SoldFrom, &from, "query.soldFrom"}, {in.SoldTo, &to, "query.soldTo"}} {
+		if p.s == "" {
+			continue
+		}
+		d, err := time.Parse(time.DateOnly, p.s)
+		if err != nil {
+			return nil, fieldError(p.loc, "invalid date", p.s)
+		}
+		*p.dst = &d
+	}
+	var status, search *string
+	var customer *int64
+	if in.Status != "" {
+		status = &in.Status
+	}
+	if s := strings.TrimSpace(in.Search); s != "" {
+		search = &s
+	}
+	if in.CustomerID > 0 {
+		customer = &in.CustomerID
+	}
+	out := &listOutput{}
+	out.Body.Items = []Sale{}
+	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
+		rows, err := tx.ListSales(ctx, db.ListSalesParams{
+			Status: status, CustomerID: customer, SoldFrom: from, SoldTo: to, Search: search,
+			MaxRows: in.PageSize, Skip: (in.Page - 1) * in.PageSize,
+		})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out.Body.Items = append(out.Body.Items, Sale{
+				ID: r.ID, Number: r.Number, Customer: customerRef(r.CustomerID, r.CustomerTradeName, r.CustomerLegalName, nil),
+				Channel: r.Channel, Status: r.Status, DeliveryMode: r.DeliveryMode, DeliveryDate: dateStr(r.DeliveryDate),
+				Salesperson: r.SalespersonName, Total: r.Total, Items: r.Items, SoldAt: r.SoldAt,
+			})
+		}
+		c, err := tx.CountSales(ctx, db.CountSalesParams{Status: status, CustomerID: customer, SoldFrom: from, SoldTo: to, Search: search})
+		out.Body.Total, out.Body.Sum = c.Count, c.Total
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (h *handler) get(ctx context.Context, in *idInput) (*detailOutput, error) {
+	var out SaleDetail
+	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
+		var err error
+		out, err = load(ctx, tx, in.ID)
+		return err
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &detailOutput{Body: out}, nil
+}
+
+func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, error) {
+	f := in.Body.SaleFields
+	status := StatusConfirmed
+	if in.Body.DeliverNow {
+		if f.Channel != "counter" || f.DeliveryMode != "pickup" {
+			return nil, fieldError("body.deliverNow", "only a counter sale picked up now can be created as delivered", true)
+		}
+		status = StatusDelivered
+	}
+	var out SaleDetail
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		p, err := prepare(ctx, tx, &f, nil)
+		if err != nil {
+			return err
+		}
+		// O número sai do contador dentro da transação: se ela desfizer, o
+		// número volta e não fica buraco na sequência.
+		number, err := tx.NextSaleNumber(ctx)
+		if err != nil {
+			return err
+		}
+		id, err := tx.CreateSale(ctx, db.CreateSaleParams{
+			Number: number, CustomerID: f.CustomerID, Channel: f.Channel, SalespersonID: p.salesperson,
+			Status: status, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate, PaymentTermID: p.term,
+			Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes, CreatedBy: actor(ctx),
+		})
+		if err != nil {
+			return err
+		}
+		if err := p.save(ctx, tx, id); err != nil {
+			return err
+		}
+		out, err = load(ctx, tx, id)
+		return err
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &detailOutput{Body: out}, nil
+}
+
+func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, error) {
+	f := in.Body.SaleFields
+	var out SaleDetail
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		cur, err := tx.GetSale(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if cur.Version != in.Body.Version {
+			return postgres.StaleError()
+		}
+		if cur.Status != StatusConfirmed {
+			return huma.Error409Conflict("the sale was already separated, delivered or cancelled; it can no longer be changed")
+		}
+		p, err := prepare(ctx, tx, &f, &cur)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.UpdateSale(ctx, db.UpdateSaleParams{
+			ID: in.ID, Version: in.Body.Version, CustomerID: f.CustomerID, Channel: f.Channel,
+			SalespersonID: p.salesperson, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate,
+			PaymentTermID: p.term, Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes,
+		})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return postgres.StaleError()
+		}
+		if err := tx.DeleteSaleItems(ctx, in.ID); err != nil {
+			return err
+		}
+		if err := tx.DeleteSaleInstallments(ctx, in.ID); err != nil {
+			return err
+		}
+		if err := p.save(ctx, tx, in.ID); err != nil {
+			return err
+		}
+		out, err = load(ctx, tx, in.ID)
+		return err
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &detailOutput{Body: out}, nil
+}
+
+func (h *handler) setStatus(ctx context.Context, in *statusInput) (*detailOutput, error) {
+	b := in.Body
+	var reason *string
+	if b.Reason != nil {
+		if r := strings.TrimSpace(*b.Reason); r != "" {
+			reason = &r
+		}
+	}
+	if b.Action == ActionCancel && reason == nil {
+		return nil, fieldError("body.reason", "tell why the sale is being cancelled", nil)
+	}
+	if b.Action != ActionCancel {
+		reason = nil
+	}
+	var out SaleDetail
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		cur, err := tx.GetSale(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if cur.Version != b.Version {
+			return postgres.StaleError()
+		}
+		next, ok := Next(cur.Status, b.Action)
+		if !ok {
+			if cur.Status == StatusDelivered && b.Action == ActionCancel {
+				return huma.Error409Conflict("a delivered sale cannot be cancelled; register a return instead")
+			}
+			return huma.Error409Conflict("this action is not possible in the sale's current status")
+		}
+		rows, err := tx.SetSaleStatus(ctx, db.SetSaleStatusParams{ID: in.ID, Version: b.Version, Status: next, CancelReason: reason})
+		if err != nil {
+			return err
+		}
+		if rows == 0 {
+			return postgres.StaleError()
+		}
+		out, err = load(ctx, tx, in.ID)
+		return err
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return &detailOutput{Body: out}, nil
+}
+
+// ---------------------------------------------------------------------------
+// Regras: itens, desconto, parcelas
+// ---------------------------------------------------------------------------
+
+// prepared: a venda conferida e calculada, pronta para gravar.
+type prepared struct {
+	items                     []db.CreateSaleItemParams
+	installments              []db.CreateSaleInstallmentParams
+	subtotal, discount, total money.Money
+	salesperson, term         *int64
+}
+
+func (p *prepared) save(ctx context.Context, tx postgres.Tx, id int64) error {
+	for _, it := range p.items {
+		it.SaleID = id
+		if err := tx.CreateSaleItem(ctx, it); err != nil {
+			return err
+		}
+	}
+	for _, in := range p.installments {
+		in.SaleID = id
+		if err := tx.CreateSaleInstallment(ctx, in); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// prepare confere cliente, produtos, desconto e parcelas e calcula os
+// totais. cur é a venda atual na alteração (nil ao criar).
+func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSaleRow) (*prepared, error) {
+	p := &prepared{}
+
+	// Cliente: bloqueado ou inativo não compra.
+	var custTerm *int64
+	if f.CustomerID != nil {
+		c, err := tx.GetSaleCustomer(ctx, *f.CustomerID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fieldError("body.customerId", "customer not found", *f.CustomerID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch c.Status {
+		case "blocked":
+			return nil, fieldError("body.customerId", "this customer is blocked", *f.CustomerID)
+		case "inactive":
+			return nil, fieldError("body.customerId", "this customer is inactive", *f.CustomerID)
+		}
+		custTerm = c.DefaultPaymentTermID
+	}
+
+	// Vendedor: quem está logado, se não disserem outro.
+	p.salesperson = f.SalespersonID
+	if p.salesperson == nil {
+		p.salesperson = actor(ctx)
+	}
+
+	// Itens.
+	for i, in := range f.Items {
+		loc := fmt.Sprintf("body.items[%d].", i)
+		prod, err := tx.GetSaleProduct(ctx, in.ProductID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fieldError(loc+"productId", "product not found", in.ProductID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !prod.Active {
+			return nil, fieldError(loc+"productId", "this product is inactive", in.ProductID)
+		}
+		var packQty *quantity.Quantity
+		label := UnitName(prod.StockUnit)
+		switch in.UnitKind {
+		case "kg":
+			if !prod.SellsByWeight && prod.StockUnit != "kg" {
+				return nil, fieldError(loc+"unitKind", ErrNotByWeight.Error(), in.UnitKind)
+			}
+			label = "kg"
+		case "packaging":
+			pk, err := tx.GetSalePackaging(ctx, *in.PackagingID)
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil && pk.ProductID != prod.ID) {
+				return nil, fieldError(loc+"packagingId", "packaging not found for this product", *in.PackagingID)
+			}
+			if err != nil {
+				return nil, err
+			}
+			packQty, label = pk.Quantity, pk.Name
+		}
+		stockQty, err := StockQuantity(in.UnitKind, in.Quantity, prod.StockUnit, prod.NominalWeightKg, packQty)
+		if err != nil {
+			return nil, fieldError(loc+"unitKind", err.Error(), in.UnitKind)
+		}
+		gross, total, err := ItemTotals(in.Quantity, in.UnitPrice, in.Discount)
+		if err != nil {
+			return nil, fieldError(loc+"discount", err.Error(), in.Discount)
+		}
+		p.items = append(p.items, db.CreateSaleItemParams{
+			Position: int16(i + 1), ProductID: prod.ID, UnitKind: in.UnitKind, PackagingID: in.PackagingID,
+			UnitLabel: label, Quantity: in.Quantity, StockQuantity: stockQty, UnitPrice: in.UnitPrice,
+			Gross: gross, Discount: in.Discount, Total: total,
+		})
+		p.subtotal = p.subtotal.Add(gross)
+		p.discount = p.discount.Add(in.Discount)
+		p.total = p.total.Add(total)
+	}
+
+	// Desconto: no máximo o do papel de quem está vendendo.
+	if !p.discount.IsZero() {
+		limit, err := maxDiscount(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		ok, err := DiscountAllowed(p.subtotal, p.discount, limit)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, fieldError("body.items", fmt.Sprintf("discount above your limit of %s", limit.Format()), p.discount)
+		}
+	}
+
+	// Condição de pagamento: a escolhida, senão a do cliente, senão à vista.
+	p.term = f.PaymentTermID
+	var current *int64
+	if cur != nil {
+		current = cur.PaymentTermID
+	}
+	if err := paymentterm.Check(ctx, tx, p.term, current, "body.paymentTermId"); err != nil {
+		return nil, err
+	}
+	if p.term == nil {
+		p.term = custTerm
+	}
+	days := []int{0}
+	if p.term != nil {
+		t, err := tx.GetPaymentTerm(ctx, *p.term)
+		if err != nil {
+			return nil, err
+		}
+		days = make([]int, len(t.Days))
+		for i, d := range t.Days {
+			days[i] = int(d)
+		}
+	}
+
+	// Parcelas: as informadas (somando o total) ou as da condição.
+	if p.total.IsZero() {
+		if len(f.Installments) > 0 {
+			return nil, fieldError("body.installments", "a sale with zero total has no installments", nil)
+		}
+		return p, nil
+	}
+	if len(f.Installments) > 0 {
+		var sum money.Money
+		for i, in := range f.Installments {
+			due, _ := time.Parse(time.DateOnly, in.DueDate)
+			if i > 0 && due.Before(p.installmentsDue(i-1)) {
+				return nil, fieldError(fmt.Sprintf("body.installments[%d].dueDate", i), "installments must be in date order", in.DueDate)
+			}
+			sum = sum.Add(in.Amount)
+			p.installments = append(p.installments, db.CreateSaleInstallmentParams{
+				Number: int16(i + 1), DueDate: due, Amount: in.Amount, Method: in.Method,
+			})
+		}
+		if sum != p.total {
+			return nil, fieldError("body.installments", fmt.Sprintf("installments add up to %s but the sale total is %s", sum, p.total), sum)
+		}
+		return p, nil
+	}
+	sold := today()
+	if cur != nil {
+		sold = dateOf(cur.SoldAt)
+	}
+	sched, err := paymentterm.Schedule(p.total, sold, days)
+	if err != nil {
+		return nil, err
+	}
+	method := f.PaymentMethod
+	if method == "" {
+		method = "credit"
+		if len(days) == 1 && days[0] == 0 {
+			method = "cash"
+		}
+	}
+	for _, s := range sched {
+		due, _ := time.Parse(time.DateOnly, s.DueDate)
+		p.installments = append(p.installments, db.CreateSaleInstallmentParams{
+			Number: int16(s.Number), DueDate: due, Amount: s.Amount, Method: method,
+		})
+	}
+	return p, nil
+}
+
+func (p *prepared) installmentsDue(i int) time.Time { return p.installments[i].DueDate }
+
+// maxDiscount: o desconto máximo do papel de quem está logado (nil = sem limite).
+func maxDiscount(ctx context.Context, tx postgres.Tx) (*money.Percent, error) {
+	s, ok := auth.FromContext(ctx)
+	if !ok {
+		return nil, nil
+	}
+	r, err := tx.GetRoleMaxDiscount(ctx, s.RoleID)
+	if err != nil {
+		return nil, err
+	}
+	if r.Key != nil && *r.Key == "admin" {
+		return nil, nil
+	}
+	return r.MaxDiscountPercent, nil
+}
+
+// ---------------------------------------------------------------------------
+// Auxiliares
+// ---------------------------------------------------------------------------
+
+func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
+	r, err := tx.GetSale(ctx, id)
+	if err != nil {
+		return SaleDetail{}, err
+	}
+	out := SaleDetail{
+		ID: r.ID, Number: r.Number, Customer: customerRef(r.CustomerID, r.CustomerTradeName, r.CustomerLegalName, r.CustomerDocument),
+		Channel: r.Channel, SalespersonID: r.SalespersonID, Salesperson: r.SalespersonName, Status: r.Status,
+		DeliveryMode: r.DeliveryMode, DeliveryDate: dateStr(r.DeliveryDate), Subtotal: r.Subtotal, Discount: r.Discount,
+		Total: r.Total, Notes: r.Notes, CancelReason: r.CancelReason, CreatedBy: r.CreatedByName, SoldAt: r.SoldAt,
+		DeliveredAt: r.DeliveredAt, CancelledAt: r.CancelledAt, Actions: Allowed(r.Status),
+		Editable: r.Status == StatusConfirmed, Version: r.Version, UpdatedAt: r.UpdatedAt,
+		Items: []SaleItem{}, Installments: []SaleInstallment{},
+	}
+	if r.PaymentTermID != nil && r.PaymentTermName != nil {
+		out.PaymentTerm = &SalePaymentTerm{ID: *r.PaymentTermID, Name: *r.PaymentTermName}
+	}
+	items, err := tx.ListSaleItems(ctx, id)
+	if err != nil {
+		return SaleDetail{}, err
+	}
+	for _, it := range items {
+		out.Items = append(out.Items, SaleItem{
+			ProductID: it.ProductID, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
+			UnitKind: it.UnitKind, PackagingID: it.PackagingID, UnitLabel: it.UnitLabel, Quantity: it.Quantity,
+			StockQuantity: it.StockQuantity, UnitPrice: it.UnitPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
+		})
+	}
+	inst, err := tx.ListSaleInstallments(ctx, id)
+	if err != nil {
+		return SaleDetail{}, err
+	}
+	for _, in := range inst {
+		out.Installments = append(out.Installments, SaleInstallment{
+			Number: in.Number, DueDate: in.DueDate.Format(time.DateOnly), Amount: in.Amount, Method: in.Method,
+		})
+	}
+	return out, nil
+}
+
+// productName: "Banana prata (2ª)".
+func productName(name string, variety, grade *string) string {
+	if variety != nil && *variety != "" {
+		name += " " + *variety
+	}
+	if grade != nil && *grade != "" {
+		name += " (" + *grade + ")"
+	}
+	return name
+}
+
+func customerRef(id *int64, trade, legal, document *string) *SaleCustomer {
+	if id == nil {
+		return nil
+	}
+	name := ""
+	if legal != nil {
+		name = *legal
+	}
+	if trade != nil && *trade != "" {
+		name = *trade
+	}
+	return &SaleCustomer{ID: *id, Name: name, Document: document}
+}
+
+func dateStr(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := t.Format(time.DateOnly)
+	return &s
+}
+
+func actor(ctx context.Context) *int64 {
+	if s, ok := auth.FromContext(ctx); ok {
+		return &s.UserID
+	}
+	return nil
+}
+
+func fieldError(location, msg string, v any) error {
+	return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{Location: location, Message: msg, Value: v})
+}
+
+var rio = func() *time.Location {
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		return time.FixedZone("BRT", -3*3600)
+	}
+	return loc
+}()
+
+// dateOf: o dia (no Rio) de um instante.
+func dateOf(t time.Time) time.Time {
+	n := t.In(rio)
+	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// today: o dia de hoje no Rio.
+func today() time.Time { return dateOf(time.Now()) }
+
+func mapError(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return huma.Error404NotFound("sale not found")
+	}
+	return err
+}

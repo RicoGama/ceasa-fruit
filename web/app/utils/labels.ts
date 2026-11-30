@@ -229,3 +229,47 @@ export const vehicleStatusHex = {
 } as const
 
 export const licenseCategories = ['B', 'C', 'D', 'E', 'AB', 'AC', 'AD', 'AE'] as const
+
+// --- Vendas ---------------------------------------------------------------------
+
+export const saleStatusLabels = {
+  confirmed: 'Confirmada',
+  separated: 'Separada',
+  delivered: 'Entregue',
+  cancelled: 'Cancelada',
+} as const
+
+export const saleStatusColors = {
+  confirmed: 'primary',
+  separated: 'warning',
+  delivered: 'success',
+  cancelled: 'neutral',
+} as const
+
+export const saleChannelLabels = {
+  counter: 'Balcão',
+  phone: 'Telefone',
+  whatsapp: 'WhatsApp',
+  salesperson: 'Vendedor externo',
+  website: 'Site',
+} as const
+
+export const saleActionLabels = {
+  separate: 'Separar',
+  deliver: 'Entregar',
+  cancel: 'Cancelar venda',
+} as const
+
+export const deliveryModeLabels = {
+  pickup: 'Retira no box',
+  delivery: 'Entrega',
+} as const
+
+export const paymentMethodLabels = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  card: 'Cartão',
+  boleto: 'Boleto',
+  check: 'Cheque',
+  credit: 'A prazo (fiado)',
+} as const

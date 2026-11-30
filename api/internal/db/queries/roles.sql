@@ -20,14 +20,14 @@ WHERE r.id = @id;
 SELECT id FROM roles WHERE key = @key;
 
 -- name: CreateRole :one
-INSERT INTO roles (name, description)
-VALUES (@name, @description)
+INSERT INTO roles (name, description, max_discount_percent)
+VALUES (@name, @description, sqlc.narg('max_discount_percent'))
 RETURNING id;
 
 -- Papel do sistema (key = 'admin') nunca é alterado por aqui.
 -- name: UpdateRole :execrows
 UPDATE roles
-SET name = @name, description = @description,
+SET name = @name, description = @description, max_discount_percent = sqlc.narg('max_discount_percent'),
     version = version + 1, updated_at = now()
 WHERE id = @id AND version = @version AND key IS DISTINCT FROM 'admin';
 

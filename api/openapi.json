@@ -275,7 +275,8 @@
               "certificate",
               "payment_term",
               "stock_location",
-              "check"
+              "check",
+              "sale"
             ],
             "type": "string"
           },
@@ -1582,6 +1583,102 @@
         ],
         "type": "object"
       },
+      "CreateInputBody2": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateInputBody2.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "counter",
+              "phone",
+              "whatsapp",
+              "salesperson",
+              "website"
+            ],
+            "type": "string"
+          },
+          "customerId": {
+            "description": "Empty = walk-in customer (counter only)",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "deliverNow": {
+            "description": "Counter sale: the customer takes the goods now (created as delivered)",
+            "type": "boolean"
+          },
+          "deliveryDate": {
+            "description": "Empty = today",
+            "format": "date",
+            "type": "string"
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "installments": {
+            "description": "Empty = generated from the payment term",
+            "items": {
+              "$ref": "#/components/schemas/SaleInstallmentInput"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SaleItemInput"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "paymentMethod": {
+            "description": "Method of the generated installments; empty = cash for à vista, credit otherwise",
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "boleto",
+              "check",
+              "credit"
+            ],
+            "type": "string"
+          },
+          "paymentTermId": {
+            "description": "Empty = the customer's default, or cash",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "salespersonId": {
+            "description": "Empty = the logged user",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel",
+          "deliveryMode",
+          "items"
+        ],
+        "type": "object"
+      },
       "CreateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1642,6 +1739,8 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "sales.view",
+                "sales.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -3036,6 +3135,44 @@
         ],
         "type": "object"
       },
+      "ListOutputBody9": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody9.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Sale"
+            },
+            "type": "array"
+          },
+          "sum": {
+            "description": "Sum of the filtered sales, cancelled ones excluded",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "sum"
+        ],
+        "type": "object"
+      },
       "ListSuppliersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4361,6 +4498,14 @@
             "description": "System role: every permission, cannot be changed or deleted",
             "type": "boolean"
           },
+          "maxDiscountPercent": {
+            "description": "Largest discount a sale can have, in % of the items (empty = no limit)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -4372,6 +4517,8 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "sales.view",
+                "sales.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -4405,6 +4552,7 @@
           "description",
           "isAdmin",
           "permissions",
+          "maxDiscountPercent",
           "activeUsers",
           "version",
           "createdAt",
@@ -4428,6 +4576,14 @@
             "maxLength": 200,
             "type": "string"
           },
+          "maxDiscountPercent": {
+            "description": "Largest discount on a sale, 0 to 100 (empty = no limit)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
           "name": {
             "maxLength": 60,
             "minLength": 2,
@@ -4440,6 +4596,8 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "sales.view",
+                "sales.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -4504,6 +4662,14 @@
             "maxLength": 200,
             "type": "string"
           },
+          "maxDiscountPercent": {
+            "description": "Largest discount on a sale, 0 to 100 (empty = no limit)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
           "name": {
             "maxLength": 60,
             "minLength": 2,
@@ -4516,6 +4682,8 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "sales.view",
+                "sales.edit",
                 "products.view",
                 "products.edit",
                 "fleet.view",
@@ -4549,6 +4717,556 @@
         ],
         "type": "object"
       },
+      "Sale": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "counter",
+              "phone",
+              "whatsapp",
+              "salesperson",
+              "website"
+            ],
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/SaleCustomer",
+            "description": "Empty = walk-in customer at the counter"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "description": "Number of items",
+            "format": "int32",
+            "type": "integer"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "salesperson": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "soldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "separated",
+              "delivered",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "customer",
+          "channel",
+          "status",
+          "deliveryMode",
+          "deliveryDate",
+          "salesperson",
+          "total",
+          "items",
+          "soldAt"
+        ],
+        "type": "object"
+      },
+      "SaleCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "document"
+        ],
+        "type": "object"
+      },
+      "SaleDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SaleDetail.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "actions": {
+            "description": "Status changes allowed now",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "channel": {
+            "enum": [
+              "counter",
+              "phone",
+              "whatsapp",
+              "salesperson",
+              "website"
+            ],
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/SaleCustomer"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "discount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "editable": {
+            "description": "Items and data can still change (only while confirmed)",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/SaleInstallment"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SaleItem"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "paymentTerm": {
+            "$ref": "#/components/schemas/SalePaymentTerm"
+          },
+          "salesperson": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salespersonId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "soldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "separated",
+              "delivered",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "customer",
+          "channel",
+          "salespersonId",
+          "salesperson",
+          "status",
+          "deliveryMode",
+          "deliveryDate",
+          "paymentTerm",
+          "subtotal",
+          "discount",
+          "total",
+          "notes",
+          "cancelReason",
+          "createdBy",
+          "soldAt",
+          "deliveredAt",
+          "cancelledAt",
+          "items",
+          "installments",
+          "actions",
+          "editable",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "SaleInstallment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "boleto",
+              "check",
+              "credit"
+            ],
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "dueDate",
+          "amount",
+          "method"
+        ],
+        "type": "object"
+      },
+      "SaleInstallmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "boleto",
+              "check",
+              "credit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "dueDate",
+          "amount",
+          "method"
+        ],
+        "type": "object"
+      },
+      "SaleItem": {
+        "additionalProperties": false,
+        "properties": {
+          "discount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "gross": {
+            "description": "Quantity × unit price",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "examples": [
+              "Banana prata (2ª)"
+            ],
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockQuantity": {
+            "description": "Quantity in stock units (empty = packaging that varies)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "examples": [
+              "caixa"
+            ],
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "quantity",
+          "stockQuantity",
+          "unitPrice",
+          "gross",
+          "discount",
+          "total"
+        ],
+        "type": "object"
+      },
+      "SaleItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "discount": {
+            "description": "Discount on this item (R$)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "packagingId": {
+            "description": "Required when unitKind = packaging",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "description": "stock = the product's stock unit; kg = by weight (average weight); packaging = one of the product's packagings",
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "unitKind",
+          "quantity",
+          "unitPrice"
+        ],
+        "type": "object"
+      },
+      "SalePaymentTerm": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "ScheduleOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4579,6 +5297,43 @@
         "required": [
           "total",
           "installments"
+        ],
+        "type": "object"
+      },
+      "StatusInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StatusInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "action": {
+            "enum": [
+              "separate",
+              "deliver",
+              "cancel"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "Cancel: why",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "version"
         ],
         "type": "object"
       },
@@ -5915,6 +6670,104 @@
         ],
         "type": "object"
       },
+      "UpdateInputBody4": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody4.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channel": {
+            "enum": [
+              "counter",
+              "phone",
+              "whatsapp",
+              "salesperson",
+              "website"
+            ],
+            "type": "string"
+          },
+          "customerId": {
+            "description": "Empty = walk-in customer (counter only)",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "deliveryDate": {
+            "description": "Empty = today",
+            "format": "date",
+            "type": "string"
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "installments": {
+            "description": "Empty = generated from the payment term",
+            "items": {
+              "$ref": "#/components/schemas/SaleInstallmentInput"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SaleItemInput"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "paymentMethod": {
+            "description": "Method of the generated installments; empty = cash for à vista, credit otherwise",
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "boleto",
+              "check",
+              "credit"
+            ],
+            "type": "string"
+          },
+          "paymentTermId": {
+            "description": "Empty = the customer's default, or cash",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "salespersonId": {
+            "description": "Empty = the logged user",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "channel",
+          "deliveryMode",
+          "items"
+        ],
+        "type": "object"
+      },
       "UpdateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -6447,6 +7300,7 @@
                 "payment_term",
                 "stock_location",
                 "check",
+                "sale",
                 "all"
               ],
               "type": "string"
@@ -6520,7 +7374,8 @@
                 "certificate",
                 "payment_term",
                 "stock_location",
-                "check"
+                "check",
+                "sale"
               ],
               "type": "string"
             }
@@ -6588,6 +7443,7 @@
           "fleet.view",
           "payment_terms.edit",
           "products.view",
+          "sales.view",
           "stock_locations.edit",
           "suppliers.view",
           "users.manage"
@@ -9289,6 +10145,341 @@
         ],
         "x-permissions": [
           "users.manage"
+        ]
+      }
+    },
+    "/sales": {
+      "get": {
+        "operationId": "list-sales",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "confirmed",
+                "separated",
+                "delivered",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "customerId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "soldFrom",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "soldTo",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sale number or customer name",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Sale number or customer name",
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Sales and orders, newest first",
+        "tags": [
+          "Sales"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "post": {
+        "description": "Installments are generated from the payment term when not given. The discount is limited by the seller's role.",
+        "operationId": "create-sale",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody2"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Register a sale or order",
+        "tags": [
+          "Sales"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/sales/{id}": {
+      "get": {
+        "operationId": "get-sale",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A sale with its items and installments",
+        "tags": [
+          "Sales"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "put": {
+        "description": "Only while confirmed (before separating). Items and installments are replaced.",
+        "operationId": "update-sale",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody4"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change a sale",
+        "tags": [
+          "Sales"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/sales/{id}/status": {
+      "post": {
+        "description": "Only the actions in `actions` are accepted. A delivered sale is not cancelled: it is undone by a return.",
+        "operationId": "set-sale-status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Separate, deliver or cancel a sale",
+        "tags": [
+          "Sales"
+        ],
+        "x-permissions": [
+          "sales.edit"
         ]
       }
     },

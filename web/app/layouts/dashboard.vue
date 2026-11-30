@@ -11,14 +11,14 @@ const open = ref(false)
 // construídos aparecem desabilitados com "em breve".
 const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as const, variant: 'outline' as const, size: 'sm' as const } }
 
-const commercialLinks: NavigationMenuItem[] = [
+const commercialLinks = computed<NavigationMenuItem[]>(() => [
   { label: 'Gestão comercial', type: 'label' },
   { label: 'Visão geral', icon: 'i-lucide-layout-grid', to: '/app', exact: true },
-  { label: 'Cotações e pedidos', icon: 'i-lucide-clipboard-list', ...soon },
+  ...(auth.can('sales.view') ? [{ label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales' }] : []),
   { label: 'Estoque por lote', icon: 'i-lucide-package', ...soon },
   { label: 'Compras e vendas', icon: 'i-lucide-chart-column', ...soon },
   { label: 'Diagnóstico operacional', icon: 'i-lucide-clipboard-check', ...soon },
-]
+])
 
 // Financeiro.
 const financeLinks = computed<NavigationMenuItem[]>(() => auth.can('checks.view')

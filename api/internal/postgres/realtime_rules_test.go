@@ -28,6 +28,10 @@ var notRealtime = map[string]string{
 	// pela sincronização semanal; avisar linha a linha inundaria as telas.
 	"financial_institutions":      "lista do Banco Central, atualizada em lote pela sincronização",
 	"financial_institutions_sync": "situação da sincronização da lista de bancos",
+	// itens e parcelas mudam junto com a venda, que avisa (sales_notify)
+	"sale_items":        "gravados na mesma transação da venda, que já avisa",
+	"sale_installments": "gravadas na mesma transação da venda, que já avisa",
+	"sale_numbers":      "contador da numeração",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.
@@ -139,6 +143,7 @@ var notAudited = map[string]string{
 	"idempotency_keys":            "controle de pedidos repetidos",
 	"financial_institutions":      "lista do Banco Central, não é editada pela tela",
 	"financial_institutions_sync": "situação da sincronização, muda a cada rodada",
+	"sale_numbers":                "contador da numeração",
 }
 
 func TestEveryTableIsAudited(t *testing.T) {

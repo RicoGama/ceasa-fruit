@@ -288,18 +288,73 @@ type ProductPackaging struct {
 }
 
 type Role struct {
-	ID          int64
-	Key         *string
-	Name        string
-	Description *string
-	Version     int32
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID                 int64
+	Key                *string
+	Name               string
+	Description        *string
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	MaxDiscountPercent *money.Percent
 }
 
 type RolePermission struct {
 	RoleID     int64
 	Permission string
+}
+
+type Sale struct {
+	ID            int64
+	Number        int64
+	CustomerID    *int64
+	Channel       string
+	SalespersonID *int64
+	Status        string
+	DeliveryMode  string
+	DeliveryDate  *time.Time
+	PaymentTermID *int64
+	Subtotal      money.Money
+	Discount      money.Money
+	Total         money.Money
+	Notes         *string
+	CancelReason  *string
+	CreatedBy     *int64
+	SoldAt        time.Time
+	DeliveredAt   *time.Time
+	CancelledAt   *time.Time
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type SaleInstallment struct {
+	ID      int64
+	SaleID  int64
+	Number  int16
+	DueDate time.Time
+	Amount  money.Money
+	Method  string
+}
+
+type SaleItem struct {
+	ID            int64
+	SaleID        int64
+	Position      int16
+	ProductID     int64
+	UnitKind      string
+	PackagingID   *int64
+	UnitLabel     string
+	Quantity      quantity.Quantity
+	StockQuantity *quantity.Quantity
+	UnitPrice     money.Money
+	Gross         money.Money
+	Discount      money.Money
+	Total         money.Money
+}
+
+type SaleNumber struct {
+	ID   int16
+	Last int64
 }
 
 type Session struct {

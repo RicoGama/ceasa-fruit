@@ -18,6 +18,8 @@ const state = reactive({
   name: props.role?.name ?? '',
   description: props.role?.description ?? '',
   permissions: [...(props.role?.permissions ?? [])] as Permission[],
+  // desconto máximo nas vendas, em %; vazio = sem limite
+  maxDiscountPercent: props.role?.maxDiscountPercent != null ? Number(props.role.maxDiscountPercent) : null as number | null,
 })
 const version = ref(props.role?.version ?? 0)
 const savedSnapshot = ref(JSON.stringify(state))
@@ -26,6 +28,7 @@ const dirty = computed(() => JSON.stringify(state) !== savedSnapshot.value)
 const schema = z.object({
   name: z.string().trim().min(2, 'Informe o nome do papel').max(60),
   description: z.string().max(200),
+  maxDiscountPercent: z.number().min(0, 'Entre 0 e 100').max(100, 'Entre 0 e 100').nullable(),
 })
 
 // --- Matriz de permissões ---------------------------------------------------------
@@ -63,6 +66,7 @@ async function onSubmit() {
     name: state.name.trim(),
     description: state.description.trim() || undefined,
     permissions: state.permissions,
+    maxDiscountPercent: state.maxDiscountPercent == null ? undefined : String(state.maxDiscountPercent),
   }
   const result = props.role
     ? await api.PUT('/roles/{id}', { params: { path: { id: props.role.id } }, body: { ...body, version: version.value } })
@@ -87,7 +91,7 @@ async function onSubmit() {
 
   const saved = result.data
   version.value = saved.version
-  Object.assign(state, { name: saved.name, description: saved.description ?? '', permissions: [...saved.permissions] })
+  Object.assign(state, { name: saved.name, description: saved.description ?? '', permissions: [...saved.permissions], maxDiscountPercent: saved.maxDiscountPercent != null ? Number(saved.maxDiscountPercent) : null })
   savedSnapshot.value = JSON.stringify(state)
   toast.add({ title: props.role ? 'Papel atualizado' : 'Papel criado', description: 'Vale na hora para os usuários deste papel.', color: 'success' })
   if (ownRole) await auth.fetchMe() // o menu muda conforme as novas permissões
@@ -178,6 +182,9 @@ useUnsavedChangesGuard(() => dirty.value && !saving.value)
             </UFormField>
             <UFormField label="Descrição" name="description" help="Para quem vai escolher o papel do usuário">
               <UInput v-model="state.description" placeholder="Ex.: Visita clientes fora do box" class="w-full" />
+            </UFormField>
+            <UFormField label="Desconto máximo nas vendas (%)" name="maxDiscountPercent" help="Em % do valor dos itens. Vazio = sem limite">
+              <UInputNumber :step-snapping="false" v-model="state.maxDiscountPercent" :min="0" :max="100" :step="1" :format-options="{ maximumFractionDigits: 2 }" placeholder="Sem limite" class="w-full" data-testid="max-discount" />
             </UFormField>
           </div>
           <p v-if="props.role" class="text-sm text-muted">

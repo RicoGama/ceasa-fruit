@@ -193,6 +193,7 @@ async function deactivate(l: StockLocation) {
               <template v-if="form.kind === 'cold_room'">
                 <UFormField label="Temperatura mínima (°C)">
                   <UInputNumber
+                    :step-snapping="false"
                     v-model="form.minTemp"
                     :step="0.5"
                     :min="-50"
@@ -204,6 +205,7 @@ async function deactivate(l: StockLocation) {
                 </UFormField>
                 <UFormField label="Temperatura máxima (°C)">
                   <UInputNumber
+                    :step-snapping="false"
                     v-model="form.maxTemp"
                     :step="0.5"
                     :min="-50"

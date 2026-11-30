@@ -39,6 +39,19 @@ export const permissionGroups = [
     ],
   },
   {
+    label: 'Comercial',
+    resources: [
+      {
+        label: 'Vendas e pedidos',
+        description: 'Vender no balcão, anotar pedidos, separar, entregar e cancelar. O desconto máximo fica no próprio papel.',
+        actions: [
+          { permission: 'sales.view', label: 'Ver' },
+          { permission: 'sales.edit', label: 'Vender e movimentar' },
+        ],
+      },
+    ],
+  },
+  {
     label: 'Frota',
     resources: [
       {
@@ -122,6 +135,7 @@ export const permissionResources: readonly PermissionResource[] = (permissionGro
 // Igual à API (auth.Implies): quem edita também precisa ver.
 export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'checks.edit': 'checks.view',
+  'sales.edit': 'sales.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
   'products.edit': 'products.view',

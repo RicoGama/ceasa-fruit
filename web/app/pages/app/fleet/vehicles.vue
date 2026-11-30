@@ -245,7 +245,7 @@ const driverOptions = computed(() => [
           <UInput v-model="form.description" placeholder="Ex.: Volvo VM 270 baú refrigerado" class="w-full" />
         </UFormField>
         <UFormField label="Capacidade (kg)" name="capacityKg">
-          <UInputNumber v-model="form.capacityKg" :min="1" :max="100000" :step="100" class="w-full" />
+          <UInputNumber :step-snapping="false" v-model="form.capacityKg" :min="1" :max="100000" :step="100" class="w-full" />
         </UFormField>
         <UFormField label="Motorista habitual" name="driverId">
           <USelect v-model="form.driverId" :items="driverOptions" class="w-full" />
