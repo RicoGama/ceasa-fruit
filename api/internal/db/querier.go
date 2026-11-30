@@ -7,12 +7,16 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 )
 
 type Querier interface {
+	AddInstallmentPaid(ctx context.Context, arg AddInstallmentPaidParams) error
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
+	AuditCashSessionNames(ctx context.Context, ids []int64) ([]AuditCashSessionNamesRow, error)
 	AuditCertificateNames(ctx context.Context, ids []int64) ([]AuditCertificateNamesRow, error)
 	AuditCheckNames(ctx context.Context, ids []int64) ([]AuditCheckNamesRow, error)
 	AuditCityNames(ctx context.Context, ids []int64) ([]AuditCityNamesRow, error)
@@ -31,6 +35,9 @@ type Querier interface {
 	// Soma 1 na versão sem conferir (ações que não vêm de um formulário, como
 	// inativar): quem estiver com a tela aberta recebe 409 ao salvar.
 	BumpPartyVersion(ctx context.Context, id int64) error
+	CashSessionMovementTotals(ctx context.Context, sessionID int64) (CashSessionMovementTotalsRow, error)
+	// Recebido no turno por forma de pagamento (sem os estornados).
+	CashSessionReceiptTotals(ctx context.Context, sessionID *int64) ([]CashSessionReceiptTotalsRow, error)
 	// Quantos e quanto em cada situação (o resumo do topo da tela).
 	CheckTotals(ctx context.Context, direction string) ([]CheckTotalsRow, error)
 	// Grava a chave na transação da gravação de verdade. ON CONFLICT: se outro
@@ -45,6 +52,7 @@ type Querier interface {
 	ClearBankAccountDefault(ctx context.Context, id int64) error
 	// Antes de marcar outro como padrão (só pode haver um).
 	ClearDefaultStockLocation(ctx context.Context, keepID int64) error
+	CloseCashSession(ctx context.Context, arg CloseCashSessionParams) (int64, error)
 	CompleteIdempotencyKey(ctx context.Context, arg CompleteIdempotencyKeyParams) error
 	// Marca o token como usado e devolve o usuário, numa operação só: dois
 	// pedidos simultâneos com o mesmo link não conseguem usá-lo duas vezes.
@@ -58,9 +66,13 @@ type Querier interface {
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
+	CountReceivables(ctx context.Context, arg CountReceivablesParams) (int64, error)
+	CountSaleActiveReceipts(ctx context.Context, saleID int64) (int64, error)
 	CountSales(ctx context.Context, arg CountSalesParams) (CountSalesRow, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
+	CreateCashMovement(ctx context.Context, arg CreateCashMovementParams) error
+	CreateCashSession(ctx context.Context, arg CreateCashSessionParams) (int64, error)
 	CreateCheck(ctx context.Context, arg CreateCheckParams) (int64, error)
 	CreateCheckMovement(ctx context.Context, arg CreateCheckMovementParams) error
 	// Clientes. A pessoa (parties, party_contacts) usa as consultas de
@@ -79,6 +91,7 @@ type Querier interface {
 	// Cadastro de produtos e suas embalagens.
 	CreateProduct(ctx context.Context, arg CreateProductParams) (int64, error)
 	CreateProductPackaging(ctx context.Context, arg CreateProductPackagingParams) error
+	CreateReceipt(ctx context.Context, arg CreateReceiptParams) (int64, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (int64, error)
 	CreateSale(ctx context.Context, arg CreateSaleParams) (int64, error)
 	CreateSaleInstallment(ctx context.Context, arg CreateSaleInstallmentParams) error
@@ -92,6 +105,10 @@ type Querier interface {
 	// Queries de autenticação e senha.
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateVehicle(ctx context.Context, arg CreateVehicleParams) (int64, error)
+	// Crédito ----------------------------------------------------------------------
+	// Limite, quanto o cliente deve (parcelas em aberto das vendas não
+	// canceladas, menos a venda que está sendo alterada) e quanto está vencido.
+	CustomerCredit(ctx context.Context, arg CustomerCreditParams) (CustomerCreditRow, error)
 	DeactivateCustomer(ctx context.Context, partyID int64) (int64, error)
 	DeactivateDriver(ctx context.Context, id int64) (int64, error)
 	DeactivatePaymentTerm(ctx context.Context, id int64) (int64, error)
@@ -127,6 +144,7 @@ type Querier interface {
 	GetActiveCertificate(ctx context.Context) (GetActiveCertificateRow, error)
 	// O arquivo e a senha (criptografados): só para quem vai assinar.
 	GetActiveCertificateSecret(ctx context.Context) (GetActiveCertificateSecretRow, error)
+	GetCashSession(ctx context.Context, id int64) (GetCashSessionRow, error)
 	GetCheck(ctx context.Context, id int64) (GetCheckRow, error)
 	GetCity(ctx context.Context, id int32) (City, error)
 	// Empresa desta instalação (um registro só, id = 1).
@@ -138,12 +156,18 @@ type Querier interface {
 	GetFleetSync(ctx context.Context) (FleetSync, error)
 	// Idempotência (migration 00014).
 	GetIdempotencyKey(ctx context.Context, key string) (IdempotencyKey, error)
+	// Trava a parcela: dois recebimentos ao mesmo tempo não passam do valor.
+	GetInstallmentForUpdate(ctx context.Context, id int64) (GetInstallmentForUpdateRow, error)
+	// Caixa do turno -----------------------------------------------------------------
+	GetOpenCashSession(ctx context.Context, userID int64) (CashSession, error)
 	// Pessoa pelo CPF/CNPJ, com os papéis que ela já tem. Usado ao cadastrar um
 	// cliente que já é fornecedor (ou o contrário): aproveita o mesmo cadastro.
 	GetPartyByDocument(ctx context.Context, document *string) (GetPartyByDocumentRow, error)
 	GetPaymentTerm(ctx context.Context, id int64) (PaymentTerm, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
+	GetReceiptForUpdate(ctx context.Context, id int64) (GetReceiptForUpdateRow, error)
+	GetReceivedCheckForReceipt(ctx context.Context, id int64) (GetReceivedCheckForReceiptRow, error)
 	GetRole(ctx context.Context, id int64) (GetRoleRow, error)
 	GetRoleIDByKey(ctx context.Context, key *string) (int64, error)
 	GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxDiscountRow, error)
@@ -177,6 +201,8 @@ type Querier interface {
 	// Histórico de um cadastro, do mais novo para o mais antigo.
 	// before_id: paginação ("carregar mais" a partir do último que a tela tem).
 	ListAuditForEntity(ctx context.Context, arg ListAuditForEntityParams) ([]AuditLog, error)
+	ListCashMovements(ctx context.Context, sessionID int64) ([]ListCashMovementsRow, error)
+	ListCashSessions(ctx context.Context, arg ListCashSessionsParams) ([]ListCashSessionsRow, error)
 	ListCertificates(ctx context.Context) ([]ListCertificatesRow, error)
 	ListCheckMovements(ctx context.Context, checkID int64) ([]ListCheckMovementsRow, error)
 	ListChecks(ctx context.Context, arg ListChecksParams) ([]ListChecksRow, error)
@@ -220,11 +246,17 @@ type Querier interface {
 	// Quem fornece este produto (preferidos primeiro).
 	ListProductSuppliers(ctx context.Context, productID int64) ([]ListProductSuppliersRow, error)
 	ListProducts(ctx context.Context, arg ListProductsParams) ([]Product, error)
+	// Contas a receber ---------------------------------------------------------------
+	// Parcelas das vendas não canceladas. due_state: open (em aberto), overdue
+	// (vencidas), paid (quitadas), vazio = todas.
+	ListReceivables(ctx context.Context, arg ListReceivablesParams) ([]ListReceivablesRow, error)
 	// Papéis de acesso e suas permissões (ver migration 00006).
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
 	ListSaleInstallments(ctx context.Context, saleID int64) ([]SaleInstallment, error)
 	ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleItemsRow, error)
+	ListSaleReceipts(ctx context.Context, saleID int64) ([]ListSaleReceiptsRow, error)
 	ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error)
+	ListSessionReceipts(ctx context.Context, sessionID *int64) ([]ListSessionReceiptsRow, error)
 	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
 	ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error)
 	// Fornecedor × produto (ver migration 00008).
@@ -259,6 +291,8 @@ type Querier interface {
 	LockStockLocations(ctx context.Context) error
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
+	// O que falta receber: vencido, vence hoje, nos próximos 7 dias e o total.
+	ReceivableTotals(ctx context.Context, arg ReceivableTotalsParams) (ReceivableTotalsRow, error)
 	// Falhas "de verdade" recentes deste e-mail desde o último login certo, da
 	// mais nova para a mais velha (as recusadas por bloqueio não contam).
 	RecentEmailFailures(ctx context.Context, arg RecentEmailFailuresParams) ([]time.Time, error)
@@ -271,6 +305,9 @@ type Querier interface {
 	// (o histórico mostra "ganhou X, perdeu Y", e não "apagou tudo e criou tudo").
 	RemoveRolePermissionsNotIn(ctx context.Context, arg RemoveRolePermissionsNotInParams) error
 	RetireActiveCertificate(ctx context.Context) (int64, error)
+	// Cheque devolvido: desfaz os recebimentos feitos com ele (a parcela reabre).
+	ReverseCheckReceipts(ctx context.Context, arg ReverseCheckReceiptsParams) ([]ReverseCheckReceiptsRow, error)
+	ReverseReceipt(ctx context.Context, arg ReverseReceiptParams) (int64, error)
 	SaveFleetSync(ctx context.Context, arg SaveFleetSyncParams) error
 	// Municípios do IBGE (tabela de referência, sem organização).
 	// Busca sem acento; quem começa com o texto aparece primeiro.
@@ -279,9 +316,12 @@ type Querier interface {
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
+	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
+	// Quanto do cheque já foi usado em recebimentos (um cheque pode pagar várias parcelas).
+	SumCheckActiveReceipts(ctx context.Context, checkID *int64) (money.Money, error)
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
 	TouchSessionLog(ctx context.Context, id int64) error
 	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).

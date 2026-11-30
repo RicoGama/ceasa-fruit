@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PickedProduct } from '~/components/ProductPicker.vue'
-import type { PriceQuote, SaleDetail } from '~/types'
+import type { CustomerCredit, PriceQuote, SaleDetail } from '~/types'
 import type { ProductUnits } from '~/composables/useProductUnits'
 
 // Nova venda / pedido, ou alteração de um pedido ainda confirmado.
@@ -59,6 +59,7 @@ const unitItems = (row: Row) => units.options(row.info)
 
 // --- Preço sugerido: preço do dia, com a tabela do cliente ----------------------------
 const priceTable = ref<string | null>(null)
+const credit = ref<CustomerCredit | null>(null) // limite e o que o cliente deve
 async function loadQuotes(row: Row) {
   if (!row.product) return void (row.quotes = [])
   const { data } = await api.GET('/prices/quote', {
@@ -159,7 +160,9 @@ const discountPct = computed(() => subtotal.value ? (discount.value / subtotal.v
 const customer = ref<{ status: string, blockedReason: string | null, termId: number | null, termName: string | null } | null>(null)
 watch(() => form.customerId, async (id, old) => {
   customer.value = null
+  credit.value = null
   if (!id) return void (priceTable.value = null)
+  api.GET('/customers/{id}/credit', { params: { path: { id } } }).then(({ data }) => { credit.value = (data ?? null) as CustomerCredit | null })
   const { data } = await api.GET('/customers/{id}', { params: { path: { id } } })
   if (!data) return
   const t = data.defaultPaymentTerm
@@ -172,6 +175,21 @@ watch(() => form.customerId, async (id, old) => {
 watch(() => form.customerId, (_, old) => {
   if (old === undefined) return
   for (const r of rows.value) loadQuotes(r)
+})
+
+// --- Crédito do cliente ------------------------------------------------------------------
+const auth = useAuthStore()
+// A parte a prazo desta venda (à vista em dinheiro, pix ou cartão não conta).
+const onCredit = computed(() => {
+  const prazo = !cash.value || ['credit', 'boleto', 'check'].includes(form.paymentMethod)
+  return prazo ? total.value : 0
+})
+// Ao alterar, o que esta venda já devia está no saldo do cliente.
+const ownOpen = computed(() => props.sale ? cents(Number(props.sale.total)) : 0)
+const overLimit = computed(() => {
+  const c = credit.value
+  if (!c || c.available == null || !onCredit.value) return false
+  return onCredit.value > cents(Number(c.available)) + ownOpen.value
 })
 
 const isCounter = computed(() => form.channel === 'counter')
@@ -274,6 +292,25 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
             <UFormField label="Cliente" :help="isCounter ? 'Vazio = consumidor no balcão' : undefined" class="col-span-6 sm:col-span-4">
               <PartySelect v-model="form.customerId" source="customers" :current="sale?.customer" placeholder="Buscar cliente" data-testid="sale-customer" />
             </UFormField>
+            <div v-if="credit && (credit.creditLimit != null || Number(credit.openBalance))" class="col-span-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="sale-customer-credit">
+              <span class="text-muted">Deve:</span>
+              <span class="font-medium text-highlighted">{{ brl(cents(Number(credit.openBalance))) }}</span>
+              <template v-if="credit.creditLimit != null">
+                <span class="text-muted">· limite {{ brl(cents(Number(credit.creditLimit))) }} · disponível</span>
+                <span class="font-medium" :class="Number(credit.available) < 0 ? 'text-error' : 'text-highlighted'">{{ brl(cents(Number(credit.available))) }}</span>
+              </template>
+              <UBadge v-if="Number(credit.overdue)" :label="`${brl(cents(Number(credit.overdue)))} vencido`" color="error" variant="subtle" />
+            </div>
+            <UAlert
+              v-if="overLimit"
+              class="col-span-6"
+              :color="auth.can('credit.override') ? 'warning' : 'error'"
+              variant="subtle"
+              icon="i-lucide-shield-alert"
+              title="Esta venda a prazo passa do limite de crédito do cliente"
+              :description="auth.can('credit.override') ? 'Você pode liberar: a venda fica registrada como liberada por você.' : 'Só o gerente pode liberar. Venda à vista ou reduza o valor.'"
+              data-testid="credit-alert"
+            />
             <p v-if="priceTable" class="col-span-6 text-sm text-muted" data-testid="customer-price-table">
               Tabela de preço do cliente: <span class="font-medium text-highlighted">{{ priceTable }}</span>
             </p>

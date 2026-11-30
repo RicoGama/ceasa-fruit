@@ -91,6 +91,24 @@ export const permissionGroups = [
         ],
       },
       {
+        label: 'Contas a receber',
+        description: 'As parcelas das vendas: ver o que está em aberto e vencido, receber e estornar qualquer recebimento',
+        actions: [
+          { permission: 'receivables.view', label: 'Ver' },
+          { permission: 'receivables.edit', label: 'Receber e estornar' },
+        ],
+      },
+      {
+        label: 'Caixa',
+        description: 'Abrir e fechar o próprio caixa e receber nele, no balcão (só no dia, só no próprio caixa)',
+        actions: [{ permission: 'cash.operate', label: 'Operar' }],
+      },
+      {
+        label: 'Limite de crédito',
+        description: 'Vender acima do limite de crédito do cliente e mudar o limite',
+        actions: [{ permission: 'credit.override', label: 'Liberar' }],
+      },
+      {
         label: 'Condições de pagamento',
         description: 'Prazos de pagamento (à vista, 30 dias, 7/14/21...) usados nas vendas e compras. Ver e escolher, todos podem.',
         actions: [{ permission: 'payment_terms.edit', label: 'Cadastrar e editar' }],
@@ -142,6 +160,7 @@ export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'checks.edit': 'checks.view',
   'sales.edit': 'sales.view',
   'prices.edit': 'sales.view',
+  'receivables.edit': 'receivables.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
   'products.edit': 'products.view',

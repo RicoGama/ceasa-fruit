@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -23,6 +23,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   check: 'Cheque',
   sale: 'Venda',
   price_table: 'Tabela de preço',
+  cash_session: 'Caixa',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -40,6 +41,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'check': return `/app/finance/checks?cheque=${id}`
     case 'sale': return `/app/sales?venda=${id}`
     case 'price_table': return `/app/sales/price-tables?tabela=${id}`
+    case 'cash_session': return `/app/finance/cash?caixa=${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -71,6 +73,9 @@ export const auditTableLabels: Record<string, string> = {
   daily_prices: 'Preço do dia',
   price_tables: 'Tabela de preço',
   price_table_items: 'Preço próprio da tabela',
+  receipts: 'Recebimento',
+  cash_sessions: 'Caixa',
+  cash_movements: 'Sangria / suprimento',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -216,10 +221,29 @@ const fieldLabels: Record<string, string> = {
   price: 'Preço',
   adjustment_percent: 'Ajuste sobre o preço do dia (%)',
   price_table_id: 'Tabela de preço',
+  // contas a receber e caixa
+  paid_amount: 'Valor pago',
+  paid_at: 'Quitada em',
+  installment_id: 'Parcela',
+  received_on: 'Recebido em',
+  reversed_at: 'Estornado em',
+  reversed_by: 'Estornado por',
+  reverse_reason: 'Motivo do estorno',
+  cash_session_id: 'Caixa',
+  opening_amount: 'Troco (abertura)',
+  opened_at: 'Aberto em',
+  closed_at: 'Fechado em',
+  expected_amount: 'Esperado em dinheiro',
+  counted_amount: 'Contado',
+  reason: 'Motivo',
+  credit_limit: 'Limite de crédito',
+  credit_override_by: 'Limite de crédito liberado por',
+  user_id: 'Usuário',
+  created_by: 'Criado por',
 }
 
 // Campos da própria ligação que não interessam na tela.
-const hiddenFields = new Set(['sale_id', 'price_table_id@price_table_items', 'product_id@daily_prices', 'updated_by@daily_prices', 'supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
+const hiddenFields = new Set(['sale_id', 'session_id@cash_movements', 'price_table_id@price_table_items', 'product_id@daily_prices', 'updated_by@daily_prices', 'supplier_id', 'party_id', 'company_id', 'role_id@role_permissions', 'product_id@product_packagings'])
 
 export function auditFieldVisible(table: string, field: string) {
   return !hiddenFields.has(field) && !hiddenFields.has(`${field}@${table}`)
@@ -251,6 +275,11 @@ const refKinds: Record<string, string> = {
   customer_id: 'party',
   salesperson_id: 'user',
   price_table_id: 'price_table',
+  reversed_by: 'user',
+  user_id: 'user',
+  created_by: 'user',
+  credit_override_by: 'user',
+  check_id: 'check',
 }
 
 const enumLabels: Record<string, Record<string, string>> = {
@@ -266,8 +295,8 @@ const enumLabels: Record<string, Record<string, string>> = {
   status: { ...supplierStatusLabels, ...checkStatusLabels, ...saleStatusLabels },
   channel: saleChannelLabels,
   delivery_mode: deliveryModeLabels,
-  method: paymentMethodLabels,
   unit_kind: unitKindLabels,
+  method: { ...paymentMethodLabels, ...receiptMethodLabels },
   return_reason: checkReturnReasonLabels,
   category: productCategoryLabels,
   stock_unit: stockUnitLabels,

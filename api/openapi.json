@@ -277,7 +277,8 @@
               "stock_location",
               "check",
               "sale",
-              "price_table"
+              "price_table",
+              "cash_session"
             ],
             "type": "string"
           },
@@ -774,6 +775,192 @@
         ],
         "type": "object"
       },
+      "CashMovement": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "supply",
+              "withdrawal"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "reason",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "CashSession": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CashSession.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "byMethod": {
+            "items": {
+              "$ref": "#/components/schemas/MethodTotal"
+            },
+            "type": "array"
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "countedAmount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "difference": {
+            "description": "Counted − expected (negative = missing)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "expectedCash": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/CashMovement"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "openingAmount": {
+            "description": "Change in the drawer when opening",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "receipts": {
+            "items": {
+              "$ref": "#/components/schemas/SessionReceipt"
+            },
+            "type": "array"
+          },
+          "received": {
+            "description": "Everything received in the session, all methods",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "supplies": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "withdrawals": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "openedAt",
+          "openingAmount",
+          "closedAt",
+          "expectedCash",
+          "countedAmount",
+          "difference",
+          "supplies",
+          "withdrawals",
+          "byMethod",
+          "received",
+          "notes",
+          "version",
+          "movements",
+          "receipts"
+        ],
+        "type": "object"
+      },
       "CertificateInfo": {
         "additionalProperties": false,
         "properties": {
@@ -1160,6 +1347,80 @@
         ],
         "type": "object"
       },
+      "CheckFields": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "description": "Account with check digit, e.g. 12345-6",
+            "maxLength": 25,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "branch": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "companyAccountId": {
+            "description": "Issued checks: the company account",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "goodFor": {
+            "description": "\"Bom para\"; empty = issue date",
+            "format": "date",
+            "type": "string"
+          },
+          "ispb": {
+            "description": "Bank (GET /financial-institutions)",
+            "pattern": "^[0-9]{8}$",
+            "type": "string"
+          },
+          "issueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "issuerDocument": {
+            "maxLength": 18,
+            "type": "string"
+          },
+          "issuerName": {
+            "description": "Account holder; issued checks: empty = the company",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "number": {
+            "description": "Check number",
+            "maxLength": 12,
+            "type": "string"
+          },
+          "partyId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ispb",
+          "branch",
+          "account",
+          "number",
+          "amount",
+          "issueDate"
+        ],
+        "type": "object"
+      },
       "City": {
         "additionalProperties": false,
         "properties": {
@@ -1187,6 +1448,42 @@
           "id",
           "name",
           "state"
+        ],
+        "type": "object"
+      },
+      "CloseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CloseInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "countedAmount": {
+            "description": "Cash counted in the drawer",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "countedAmount",
+          "version"
         ],
         "type": "object"
       },
@@ -1720,6 +2017,28 @@
         ],
         "type": "object"
       },
+      "CurrentOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CurrentOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/CashSession",
+            "description": "The logged user's open cash session (empty = closed)"
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "type": "object"
+      },
       "CurrentUser": {
         "additionalProperties": false,
         "properties": {
@@ -1751,6 +2070,10 @@
                 "stock_locations.edit",
                 "checks.view",
                 "checks.edit",
+                "receivables.view",
+                "receivables.edit",
+                "cash.operate",
+                "credit.override",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -1824,6 +2147,14 @@
           },
           "createdAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "creditLimit": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
           "customerType": {
@@ -1938,6 +2269,7 @@
           "blockedReason",
           "defaultPaymentTerm",
           "priceTable",
+          "creditLimit",
           "alsoSupplier",
           "personType",
           "document",
@@ -1999,6 +2331,14 @@
             },
             "maxItems": 20,
             "type": "array"
+          },
+          "creditLimit": {
+            "description": "Credit limit; empty = no limit. Changing it needs receivables.edit or credit.override",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
           },
           "customerType": {
             "default": "retailer",
@@ -2108,6 +2448,59 @@
         "required": [
           "personType",
           "legalName"
+        ],
+        "type": "object"
+      },
+      "CustomerCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CustomerCredit.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "available": {
+            "description": "Limit minus open balance (empty = no limit)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "creditLimit": {
+            "description": "Empty = no limit",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "openBalance": {
+            "description": "Open installments of non-cancelled sales",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "overdue": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "creditLimit",
+          "openBalance",
+          "overdue",
+          "available"
         ],
         "type": "object"
       },
@@ -2270,6 +2663,14 @@
             },
             "maxItems": 20,
             "type": "array"
+          },
+          "creditLimit": {
+            "description": "Credit limit; empty = no limit. Changing it needs receivables.edit or credit.override",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
           },
           "customerType": {
             "default": "retailer",
@@ -3117,6 +3518,40 @@
         ],
         "type": "object"
       },
+      "ListOutputBody10": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody10.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Receivable"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReceivableTotals",
+            "description": "Whole open balance, ignoring filters"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "totals"
+        ],
+        "type": "object"
+      },
       "ListOutputBody2": {
         "additionalProperties": false,
         "properties": {
@@ -3617,6 +4052,40 @@
         ],
         "type": "object"
       },
+      "MethodTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "check",
+              "boleto",
+              "transfer"
+            ],
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "quantity",
+          "total"
+        ],
+        "type": "object"
+      },
       "Movement": {
         "additionalProperties": false,
         "properties": {
@@ -3760,6 +4229,76 @@
           "kind",
           "occurredOn",
           "version"
+        ],
+        "type": "object"
+      },
+      "MovementInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MovementInputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "supply",
+              "withdrawal"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "amount",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "OpenInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OpenInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "openingAmount": {
+            "description": "Change in the drawer",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "openingAmount"
         ],
         "type": "object"
       },
@@ -4931,6 +5470,392 @@
         ],
         "type": "object"
       },
+      "Receipt": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Receipt.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "cashSessionId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "checkId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "checkNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installmentNumber": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "check",
+              "boleto",
+              "transfer"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "reverseReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reversedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reversedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "installmentId",
+          "installmentNumber",
+          "amount",
+          "method",
+          "receivedOn",
+          "checkId",
+          "checkNumber",
+          "checkStatus",
+          "cashSessionId",
+          "notes",
+          "createdBy",
+          "createdAt",
+          "reversedAt",
+          "reversedBy",
+          "reverseReason"
+        ],
+        "type": "object"
+      },
+      "ReceiptsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReceiptsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Receipt"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Receivable": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ReceivableCustomer"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "description": "Installment id",
+            "format": "int64",
+            "type": "integer"
+          },
+          "installments": {
+            "description": "How many installments the sale has",
+            "format": "int32",
+            "type": "integer"
+          },
+          "method": {
+            "description": "Planned payment method",
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "boleto",
+              "check",
+              "credit"
+            ],
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "paidAmount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remaining": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "saleId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saleStatus": {
+            "enum": [
+              "confirmed",
+              "separated",
+              "delivered",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "overdue",
+              "paid"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "saleId",
+          "saleNumber",
+          "saleStatus",
+          "customer",
+          "number",
+          "installments",
+          "dueDate",
+          "amount",
+          "paidAmount",
+          "remaining",
+          "method",
+          "paidAt",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ReceivableCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ReceivableTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "dueToday": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "next7Days": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "openTotal": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "overdue": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "overdue",
+          "dueToday",
+          "next7Days",
+          "openTotal"
+        ],
+        "type": "object"
+      },
+      "ReceiveInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReceiveInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "check": {
+            "$ref": "#/components/schemas/CheckFields",
+            "description": "Method check: register the check now, in the same transaction"
+          },
+          "checkId": {
+            "description": "Method check: a check already registered",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "check",
+              "boleto",
+              "transfer"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "receivedOn": {
+            "description": "Empty = today",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ],
+        "type": "object"
+      },
       "ResetPasswordInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4957,6 +5882,29 @@
         "required": [
           "token",
           "password"
+        ],
+        "type": "object"
+      },
+      "ReverseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReverseInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -5024,6 +5972,10 @@
                 "stock_locations.edit",
                 "checks.view",
                 "checks.edit",
+                "receivables.view",
+                "receivables.edit",
+                "cash.operate",
+                "credit.override",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -5104,6 +6056,10 @@
                 "stock_locations.edit",
                 "checks.view",
                 "checks.edit",
+                "receivables.view",
+                "receivables.edit",
+                "cash.operate",
+                "credit.override",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -5191,6 +6147,10 @@
                 "stock_locations.edit",
                 "checks.view",
                 "checks.edit",
+                "receivables.view",
+                "receivables.edit",
+                "cash.operate",
+                "credit.override",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -5535,6 +6495,11 @@
             "format": "date",
             "type": "string"
           },
+          "id": {
+            "description": "Installment id (to receive it)",
+            "format": "int64",
+            "type": "integer"
+          },
           "method": {
             "enum": [
               "cash",
@@ -5551,13 +6516,31 @@
             "maximum": 32767,
             "minimum": -32768,
             "type": "integer"
+          },
+          "paidAmount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
+          "id",
           "number",
           "dueDate",
           "amount",
-          "method"
+          "method",
+          "paidAmount",
+          "paidAt"
         ],
         "type": "object"
       },
@@ -5835,6 +6818,97 @@
         "required": [
           "total",
           "installments"
+        ],
+        "type": "object"
+      },
+      "SessionReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installmentNumber": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "pix",
+              "card",
+              "check",
+              "boleto",
+              "transfer"
+            ],
+            "type": "string"
+          },
+          "reversed": {
+            "type": "boolean"
+          },
+          "saleId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "saleId",
+          "saleNumber",
+          "installmentNumber",
+          "customer",
+          "amount",
+          "method",
+          "createdAt",
+          "reversed"
+        ],
+        "type": "object"
+      },
+      "SessionsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SessionsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CashSession"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -7916,6 +8990,7 @@
                 "check",
                 "sale",
                 "price_table",
+                "cash_session",
                 "all"
               ],
               "type": "string"
@@ -7991,7 +9066,8 @@
                 "stock_location",
                 "check",
                 "sale",
-                "price_table"
+                "price_table",
+                "cash_session"
               ],
               "type": "string"
             }
@@ -8059,6 +9135,7 @@
           "fleet.view",
           "payment_terms.edit",
           "products.view",
+          "receivables.view",
           "sales.view",
           "stock_locations.edit",
           "suppliers.view",
@@ -8257,6 +9334,332 @@
         "summary": "Set a new password using the emailed token (reset or invite)",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/cash/current": {
+      "get": {
+        "operationId": "get-current-cash",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The logged user's open cash session",
+        "tags": [
+          "Cash"
+        ],
+        "x-permissions": [
+          "cash.operate"
+        ]
+      }
+    },
+    "/cash/open": {
+      "post": {
+        "operationId": "open-cash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashSession"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Open a cash session (with the change in the drawer)",
+        "tags": [
+          "Cash"
+        ],
+        "x-permissions": [
+          "cash.operate"
+        ]
+      }
+    },
+    "/cash/sessions": {
+      "get": {
+        "description": "A cash operator without receivables.view sees only their own.",
+        "operationId": "list-cash-sessions",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "userId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cash sessions, open ones first",
+        "tags": [
+          "Cash"
+        ],
+        "x-permissions": [
+          "receivables.view",
+          "cash.operate"
+        ]
+      }
+    },
+    "/cash/sessions/{id}": {
+      "get": {
+        "operationId": "get-cash-session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A cash session with its receipts and movements",
+        "tags": [
+          "Cash"
+        ],
+        "x-permissions": [
+          "receivables.view",
+          "cash.operate"
+        ]
+      }
+    },
+    "/cash/{id}/close": {
+      "post": {
+        "description": "The owner closes their own; receivables.edit can close anyone's.",
+        "operationId": "close-cash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Close a cash session with the amount counted",
+        "tags": [
+          "Cash"
+        ],
+        "x-permissions": [
+          "cash.operate",
+          "receivables.edit"
+        ]
+      }
+    },
+    "/cash/{id}/movements": {
+      "post": {
+        "operationId": "add-cash-movement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovementInputBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Withdrawal (sangria) or supply (suprimento)",
+        "tags": [
+          "Cash"
+        ],
+        "x-permissions": [
+          "cash.operate"
         ]
       }
     },
@@ -9304,6 +10707,58 @@
         ],
         "x-permissions": [
           "customers.edit"
+        ]
+      }
+    },
+    "/customers/{id}/credit": {
+      "get": {
+        "operationId": "get-customer-credit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerCredit"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Credit situation of a customer: limit, open balance, overdue",
+        "tags": [
+          "Receivables"
+        ],
+        "x-permissions": [
+          "sales.view",
+          "customers.view",
+          "receivables.view"
         ]
       }
     },
@@ -10914,6 +12369,250 @@
         ]
       }
     },
+    "/receipts/{id}/reverse": {
+      "post": {
+        "description": "The installment reopens. Receipts are never deleted. A cash operator can only reverse their own, while the session is open.",
+        "operationId": "reverse-receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reverse a receipt",
+        "tags": [
+          "Receivables"
+        ],
+        "x-permissions": [
+          "receivables.edit",
+          "cash.operate"
+        ]
+      }
+    },
+    "/receivables": {
+      "get": {
+        "operationId": "list-receivables",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "overdue",
+                "paid",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "customerId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "dueFrom",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "dueTo",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sale number or customer name",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Sale number or customer name",
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody10"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Installments to receive, with the open balance totals",
+        "tags": [
+          "Receivables"
+        ],
+        "x-permissions": [
+          "receivables.view"
+        ]
+      }
+    },
+    "/receivables/{id}/receipts": {
+      "post": {
+        "description": "Cash goes into the receiver's open cash session. Whoever only operates a cash register (cash.operate) receives today, into their own session. A check can be registered in the same call.",
+        "operationId": "receive-installment",
+        "parameters": [
+          {
+            "description": "Installment id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Installment id",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Receive (all or part of) an installment",
+        "tags": [
+          "Receivables"
+        ],
+        "x-permissions": [
+          "receivables.edit",
+          "cash.operate"
+        ]
+      }
+    },
     "/roles": {
       "get": {
         "operationId": "list-roles",
@@ -11424,6 +13123,58 @@
         ],
         "x-permissions": [
           "sales.edit"
+        ]
+      }
+    },
+    "/sales/{id}/receipts": {
+      "get": {
+        "operationId": "list-sale-receipts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Receipts of a sale, reversed ones included",
+        "tags": [
+          "Receivables"
+        ],
+        "x-permissions": [
+          "sales.view",
+          "receivables.view",
+          "cash.operate"
         ]
       }
     },

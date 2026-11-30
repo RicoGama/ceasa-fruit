@@ -288,3 +288,31 @@ export const priceSourceLabels = {
   table_daily: 'Preço do dia com a tabela',
   none: 'Sem preço publicado',
 } as const
+
+// --- Contas a receber e caixa ------------------------------------------------------
+
+export const receiptMethodLabels = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  card: 'Cartão',
+  check: 'Cheque',
+  boleto: 'Boleto',
+  transfer: 'Transferência',
+} as const
+
+export const receivableStateLabels = {
+  open: 'Em aberto',
+  overdue: 'Vencida',
+  paid: 'Quitada',
+} as const
+
+export const receivableStateColors = {
+  open: 'primary',
+  overdue: 'error',
+  paid: 'success',
+} as const
+
+export const cashMovementLabels = {
+  supply: 'Suprimento',
+  withdrawal: 'Sangria',
+} as const

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { SaleDetail } from '~/types'
+import type { Receipt, SaleDetail } from '~/types'
+import type { InstallmentToReceive } from '~/components/finance/ReceiveDialog.vue'
 
 // Detalhe de uma venda: itens, pagamento e os botões do que pode acontecer
 // agora (a API diz quais em `actions`).
@@ -9,14 +10,53 @@ const props = defineProps<{ saleId: number | null, canEdit: boolean }>()
 const api = useApi()
 const toast = useToast()
 
+const auth = useAuthStore()
 const sale = ref<SaleDetail | null>(null)
+const receipts = ref<Receipt[]>([])
 async function load() {
   if (!props.saleId) return
-  const { data } = await api.GET('/sales/{id}', { params: { path: { id: props.saleId } } })
-  sale.value = (data ?? null) as SaleDetail | null
+  const id = props.saleId
+  const [s, r] = await Promise.all([
+    api.GET('/sales/{id}', { params: { path: { id } } }),
+    api.GET('/sales/{id}/receipts', { params: { path: { id } } }),
+  ])
+  sale.value = (s.data ?? null) as SaleDetail | null
+  receipts.value = (r.data?.items ?? []) as Receipt[]
 }
 watch(() => [open.value, props.saleId], () => { if (open.value) load() }, { immediate: true })
 useRealtime('sales', (ev) => { if (open.value && ev.id === props.saleId) load() })
+useRealtime('receivables', (ev) => { if (open.value && ev.id === props.saleId) load() })
+
+// --- Receber e estornar ------------------------------------------------------------------
+const canReceive = computed(() => auth.can('receivables.edit') || auth.can('cash.operate'))
+const receiveOpen = ref(false)
+const toReceive = ref<InstallmentToReceive | null>(null)
+const remaining = (p: SaleDetail['installments'][number]) => Number(p.amount) - Number(p.paidAmount)
+function startReceive(p: SaleDetail['installments'][number]) {
+  const v = sale.value!
+  toReceive.value = {
+    id: p.id, saleNumber: v.number, number: p.number, installments: v.installments.length,
+    remaining: remaining(p).toFixed(2), method: p.method, customerName: v.customer?.name,
+  }
+  receiveOpen.value = true
+}
+const reversing = ref<number | null>(null)
+const reverseReason = ref('')
+async function reverse(r: Receipt) {
+  if (reversing.value !== r.id) {
+    reversing.value = r.id
+    reverseReason.value = ''
+    return
+  }
+  const { error } = await api.POST('/receipts/{id}/reverse', { params: { path: { id: r.id } }, body: { reason: reverseReason.value.trim() } })
+  if (error) {
+    toast.add({ title: apiErrorMessage(error), color: 'error' })
+    return
+  }
+  reversing.value = null
+  toast.add({ title: 'Recebimento estornado', color: 'success' })
+  load()
+}
 
 const money = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const qty = (s: string) => Number(s).toLocaleString('pt-BR', { maximumFractionDigits: 3 })
@@ -191,13 +231,56 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
             Pagamento
           </p>
           <ul class="divide-y divide-default text-sm">
-            <li v-for="p in sale.installments" :key="p.number" class="flex justify-between gap-3 py-1.5">
+            <li v-for="p in sale.installments" :key="p.number" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5" data-testid="sale-installment">
               <span class="text-muted">{{ sale.installments.length > 1 ? `${p.number}ª` : 'Única' }} · {{ date(p.dueDate) }} · {{ paymentMethodLabels[p.method] }}</span>
-              <span class="font-medium text-highlighted">{{ money(p.amount) }}</span>
+              <span class="flex items-center gap-2">
+                <UBadge v-if="p.paidAt" label="Quitada" color="success" variant="subtle" size="sm" />
+                <UBadge v-else-if="Number(p.paidAmount)" :label="`pago ${money(p.paidAmount)}`" color="info" variant="subtle" size="sm" />
+                <span class="font-medium text-highlighted">{{ money(p.amount) }}</span>
+                <UButton
+                  v-if="canReceive && !p.paidAt && sale.status !== 'cancelled'"
+                  label="Receber"
+                  size="xs"
+                  icon="i-lucide-hand-coins"
+                  :data-testid="`receive-${p.number}`"
+                  @click="startReceive(p)"
+                />
+              </span>
+            </li>
+          </ul>
+        </div>
+        <!-- Recebimentos -->
+        <div v-if="receipts.length">
+          <p class="mb-2 text-sm font-medium text-highlighted">
+            Recebimentos
+          </p>
+          <ul class="divide-y divide-default text-sm" data-testid="sale-receipts">
+            <li v-for="r in receipts" :key="r.id" class="py-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-x-3">
+                <span :class="r.reversedAt ? 'text-muted line-through' : 'text-default'">
+                  {{ date(r.receivedOn) }} · {{ receiptMethodLabels[r.method] }}<template v-if="r.checkNumber"> nº {{ r.checkNumber }}</template>
+                  · parcela {{ r.installmentNumber }}
+                </span>
+                <span class="flex items-center gap-2">
+                  <span class="font-medium" :class="r.reversedAt ? 'text-muted line-through' : 'text-highlighted'">{{ money(r.amount) }}</span>
+                  <UButton v-if="canReceive && !r.reversedAt" label="Estornar" size="xs" color="warning" variant="ghost" @click="reverse(r)" />
+                </span>
+              </div>
+              <p class="text-xs text-muted">
+                por {{ r.createdBy ?? 'Sistema' }}<template v-if="r.reversedAt">
+                  · estornado: {{ r.reverseReason }}
+                </template>
+              </p>
+              <div v-if="reversing === r.id" class="mt-2 flex gap-2">
+                <UInput v-model="reverseReason" placeholder="Motivo do estorno" size="sm" class="flex-1" autofocus />
+                <UButton label="Estornar" size="sm" color="warning" :disabled="reverseReason.trim().length < 3" @click="reverse(r)" />
+                <UButton label="Voltar" size="sm" color="neutral" variant="ghost" @click="reversing = null" />
+              </div>
             </li>
           </ul>
         </div>
       </div>
+      <FinanceReceiveDialog v-model:open="receiveOpen" :installment="toReceive" @received="load" />
     </template>
   </USlideover>
 </template>

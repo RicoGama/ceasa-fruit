@@ -199,7 +199,7 @@ func (q *Queries) GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxD
 }
 
 const getSale = `-- name: GetSale :one
-SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
+SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
        u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name
 FROM sales s
 LEFT JOIN parties p ON p.id = s.customer_id
@@ -231,6 +231,7 @@ type GetSaleRow struct {
 	Version           int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	CreditOverrideBy  *int64
 	CustomerTradeName *string
 	CustomerLegalName *string
 	CustomerDocument  *string
@@ -264,6 +265,7 @@ func (q *Queries) GetSale(ctx context.Context, id int64) (GetSaleRow, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CreditOverrideBy,
 		&i.CustomerTradeName,
 		&i.CustomerLegalName,
 		&i.CustomerDocument,
@@ -354,7 +356,7 @@ func (q *Queries) GetSaleProduct(ctx context.Context, id int64) (GetSaleProductR
 }
 
 const listSaleInstallments = `-- name: ListSaleInstallments :many
-SELECT id, sale_id, number, due_date, amount, method FROM sale_installments WHERE sale_id = $1 ORDER BY number
+SELECT id, sale_id, number, due_date, amount, method, paid_amount, paid_at FROM sale_installments WHERE sale_id = $1 ORDER BY number
 `
 
 func (q *Queries) ListSaleInstallments(ctx context.Context, saleID int64) ([]SaleInstallment, error) {
@@ -373,6 +375,8 @@ func (q *Queries) ListSaleInstallments(ctx context.Context, saleID int64) ([]Sal
 			&i.DueDate,
 			&i.Amount,
 			&i.Method,
+			&i.PaidAmount,
+			&i.PaidAt,
 		); err != nil {
 			return nil, err
 		}

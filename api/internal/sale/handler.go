@@ -18,6 +18,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
+	"github.com/RicoGama/ceasa-fruit/api/internal/receivable"
 )
 
 // ---------------------------------------------------------------------------
@@ -64,10 +65,13 @@ type SaleItem struct {
 
 // SaleInstallment: uma parcela do pagamento.
 type SaleInstallment struct {
-	Number  int16       `json:"number"`
-	DueDate string      `json:"dueDate" format:"date"`
-	Amount  money.Money `json:"amount"`
-	Method  string      `json:"method" enum:"cash,pix,card,boleto,check,credit"`
+	ID         int64       `json:"id" doc:"Installment id (to receive it)"`
+	Number     int16       `json:"number"`
+	DueDate    string      `json:"dueDate" format:"date"`
+	Amount     money.Money `json:"amount"`
+	Method     string      `json:"method" enum:"cash,pix,card,boleto,check,credit"`
+	PaidAmount money.Money `json:"paidAmount"`
+	PaidAt     *time.Time  `json:"paidAt"`
 }
 
 // SalePaymentTerm: a condição de pagamento escolhida.
@@ -382,6 +386,9 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 		if err := p.save(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := tx.SetSaleCreditOverride(ctx, db.SetSaleCreditOverrideParams{ID: id, CreditOverrideBy: p.creditOverrideBy}); err != nil {
+			return err
+		}
 		out, err = load(ctx, tx, id)
 		return err
 	})
@@ -405,6 +412,9 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, e
 		if cur.Status != StatusConfirmed {
 			return huma.Error409Conflict("the sale was already separated, delivered or cancelled; it can no longer be changed")
 		}
+		if err := noReceipts(ctx, tx, in.ID, "changed"); err != nil {
+			return err
+		}
 		p, err := prepare(ctx, tx, &f, &cur)
 		if err != nil {
 			return err
@@ -427,6 +437,9 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, e
 			return err
 		}
 		if err := p.save(ctx, tx, in.ID); err != nil {
+			return err
+		}
+		if err := tx.SetSaleCreditOverride(ctx, db.SetSaleCreditOverrideParams{ID: in.ID, CreditOverrideBy: p.creditOverrideBy}); err != nil {
 			return err
 		}
 		out, err = load(ctx, tx, in.ID)
@@ -461,6 +474,11 @@ func (h *handler) setStatus(ctx context.Context, in *statusInput) (*detailOutput
 		if cur.Version != b.Version {
 			return postgres.StaleError()
 		}
+		if b.Action == ActionCancel {
+			if err := noReceipts(ctx, tx, in.ID, "cancelled"); err != nil {
+				return err
+			}
+		}
 		next, ok := Next(cur.Status, b.Action)
 		if !ok {
 			if cur.Status == StatusDelivered && b.Action == ActionCancel {
@@ -494,6 +512,7 @@ type prepared struct {
 	installments              []db.CreateSaleInstallmentParams
 	subtotal, discount, total money.Money
 	listBase                  money.Money // soma pelo preço de tabela (ou pelo preço vendido, sem tabela)
+	creditOverrideBy          *int64      // vendeu acima do limite de crédito
 	salesperson, term         *int64
 }
 
@@ -516,6 +535,23 @@ func (p *prepared) save(ctx context.Context, tx postgres.Tx, id int64) error {
 // prepare confere cliente, produtos, desconto e parcelas e calcula os
 // totais. cur é a venda atual na alteração (nil ao criar).
 func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSaleRow) (*prepared, error) {
+	p, err := prepareItems(ctx, tx, f, cur)
+	if err != nil {
+		return nil, err
+	}
+	sold := today()
+	var saleID *int64
+	if cur != nil {
+		sold, saleID = dateOf(cur.SoldAt), &cur.ID
+	}
+	if err := checkCredit(ctx, tx, p, f.CustomerID, saleID, sold); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// prepareItems confere e calcula itens, desconto e parcelas.
+func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSaleRow) (*prepared, error) {
 	p := &prepared{}
 
 	// Cliente: bloqueado ou inativo não compra.
@@ -703,6 +739,48 @@ func prepare(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.GetSale
 
 func (p *prepared) installmentsDue(i int) time.Time { return p.installments[i].DueDate }
 
+// noReceipts: venda com recebimento não muda nem cancela (estorne antes).
+func noReceipts(ctx context.Context, tx postgres.Tx, saleID int64, what string) error {
+	n, err := tx.CountSaleActiveReceipts(ctx, saleID)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return huma.Error409Conflict(fmt.Sprintf("the sale already has receipts; reverse them before it can be %s", what))
+	}
+	return nil
+}
+
+// checkCredit: o que o cliente já deve + a parte a prazo desta venda não pode
+// passar do limite dele. Quem tem credit.override libera (e fica gravado).
+func checkCredit(ctx context.Context, tx postgres.Tx, p *prepared, customerID *int64, saleID *int64, sold time.Time) error {
+	if customerID == nil {
+		return nil
+	}
+	c, err := receivable.Credit(ctx, tx, *customerID, saleID)
+	if err != nil {
+		return err
+	}
+	if c.CreditLimit == nil {
+		return nil
+	}
+	// A prazo: o que vence depois do dia da venda, ou vai em boleto, cheque ou fiado.
+	var onCredit money.Money
+	for _, in := range p.installments {
+		if in.DueDate.After(sold) || in.Method == "credit" || in.Method == "boleto" || in.Method == "check" {
+			onCredit = onCredit.Add(in.Amount)
+		}
+	}
+	if !onCredit.IsPositive() || c.OpenBalance.Add(onCredit) <= *c.CreditLimit {
+		return nil
+	}
+	if s, ok := auth.FromContext(ctx); ok && s.Can(auth.CreditOverride) {
+		p.creditOverrideBy = &s.UserID
+		return nil
+	}
+	return fieldError("body.customerId", fmt.Sprintf("over the customer's credit limit: available %s, this sale on credit %s", *c.Available, onCredit), onCredit)
+}
+
 // maxDiscount: o desconto máximo do papel de quem está logado (nil = sem limite).
 func maxDiscount(ctx context.Context, tx postgres.Tx) (*money.Percent, error) {
 	s, ok := auth.FromContext(ctx)
@@ -757,7 +835,8 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 	}
 	for _, in := range inst {
 		out.Installments = append(out.Installments, SaleInstallment{
-			Number: in.Number, DueDate: in.DueDate.Format(time.DateOnly), Amount: in.Amount, Method: in.Method,
+			ID: in.ID, Number: in.Number, DueDate: in.DueDate.Format(time.DateOnly), Amount: in.Amount, Method: in.Method,
+			PaidAmount: in.PaidAmount, PaidAt: in.PaidAt,
 		})
 	}
 	return out, nil

@@ -27,12 +27,14 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
 ])
 
 // Financeiro.
-const financeLinks = computed<NavigationMenuItem[]>(() => auth.can('checks.view')
-  ? [
-      { label: 'Financeiro', type: 'label' },
-      { label: 'Cheques', icon: 'i-lucide-receipt-text', to: '/app/finance/checks' },
-    ]
-  : [])
+const financeLinks = computed<NavigationMenuItem[]>(() => {
+  const items: NavigationMenuItem[] = [
+    ...(auth.can('receivables.view') ? [{ label: 'Contas a receber', icon: 'i-lucide-hand-coins', to: '/app/finance/receivables' }] : []),
+    ...(auth.can('cash.operate') ? [{ label: 'Caixa', icon: 'i-lucide-wallet', to: '/app/finance/cash' }] : []),
+    ...(auth.can('checks.view') ? [{ label: 'Cheques', icon: 'i-lucide-receipt-text', to: '/app/finance/checks' }] : []),
+  ]
+  return items.length ? [{ label: 'Financeiro', type: 'label' }, ...items] : []
+})
 
 // Frota: o mapa e os cadastros que só fazem sentido para quem vê a frota.
 const fleetLinks = computed<NavigationMenuItem[]>(() => auth.can('fleet.view')

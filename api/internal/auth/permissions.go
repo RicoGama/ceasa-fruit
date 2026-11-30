@@ -45,8 +45,15 @@ const (
 	// PricesEdit: publicar o preço do dia e cuidar das tabelas de preço.
 	// Ver os preços, quem vê as vendas pode.
 	PricesEdit Permission = "prices.edit"
-	QueuesView Permission = "queues.view" // painel da fila de tarefas
-	AuditView  Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
+	// Contas a receber: ver as parcelas e receber/estornar qualquer uma.
+	ReceivablesView Permission = "receivables.view"
+	ReceivablesEdit Permission = "receivables.edit"
+	// CashOperate: abrir e fechar o próprio caixa e receber nele (balcão).
+	CashOperate Permission = "cash.operate"
+	// CreditOverride: vender acima do limite de crédito do cliente.
+	CreditOverride Permission = "credit.override"
+	QueuesView     Permission = "queues.view" // painel da fila de tarefas
+	AuditView      Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
 
 // All é o catálogo completo, na ordem em que aparece na tela.
@@ -59,19 +66,21 @@ var All = []Permission{
 	PaymentTermsEdit,
 	StockLocationsEdit,
 	ChecksView, ChecksEdit,
+	ReceivablesView, ReceivablesEdit, CashOperate, CreditOverride,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,
 }
 
 // Implies: quem tem a permissão da esquerda também precisa da da direita
 // (não faz sentido editar fornecedor sem poder vê-lo).
 var Implies = map[Permission]Permission{
-	SuppliersEdit: SuppliersView,
-	CustomersEdit: CustomersView,
-	ProductsEdit:  ProductsView,
-	FleetEdit:     FleetView,
-	ChecksEdit:    ChecksView,
-	SalesEdit:     SalesView,
-	PricesEdit:    SalesView,
+	SuppliersEdit:   SuppliersView,
+	CustomersEdit:   CustomersView,
+	ProductsEdit:    ProductsView,
+	FleetEdit:       FleetView,
+	ChecksEdit:      ChecksView,
+	SalesEdit:       SalesView,
+	PricesEdit:      SalesView,
+	ReceivablesEdit: ReceivablesView,
 }
 
 // Valid diz se a permissão existe no catálogo.

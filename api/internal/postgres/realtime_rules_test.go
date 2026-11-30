@@ -29,9 +29,8 @@ var notRealtime = map[string]string{
 	"financial_institutions":      "lista do Banco Central, atualizada em lote pela sincronização",
 	"financial_institutions_sync": "situação da sincronização da lista de bancos",
 	// itens e parcelas mudam junto com a venda, que avisa (sales_notify)
-	"sale_items":        "gravados na mesma transação da venda, que já avisa",
-	"sale_installments": "gravadas na mesma transação da venda, que já avisa",
-	"sale_numbers":      "contador da numeração",
+	"sale_items":   "gravados na mesma transação da venda, que já avisa",
+	"sale_numbers": "contador da numeração",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.

@@ -149,6 +149,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cash/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logged user's open cash session */
+        get: operations["get-current-cash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a cash session (with the change in the drawer) */
+        post: operations["open-cash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cash sessions, open ones first
+         * @description A cash operator without receivables.view sees only their own.
+         */
+        get: operations["list-cash-sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A cash session with its receipts and movements */
+        get: operations["get-cash-session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a cash session with the amount counted
+         * @description The owner closes their own; receivables.edit can close anyone's.
+         */
+        post: operations["close-cash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/{id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdrawal (sangria) or supply (suprimento) */
+        post: operations["add-cash-movement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/checks": {
         parameters: {
             query?: never;
@@ -340,6 +448,23 @@ export interface paths {
          * @description Soft delete: the customer is marked inactive, never removed, to preserve history.
          */
         delete: operations["deactivate-customer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit situation of a customer: limit, open balance, overdue */
+        get: operations["get-customer-credit"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -671,6 +796,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/receipts/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a receipt
+         * @description The installment reopens. Receipts are never deleted. A cash operator can only reverse their own, while the session is open.
+         */
+        post: operations["reverse-receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installments to receive, with the open balance totals */
+        get: operations["list-receivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/receivables/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive (all or part of) an installment
+         * @description Cash goes into the receiver's open cash session. Whoever only operates a cash register (cash.operate) receives today, into their own session. A check can be registered in the same call.
+         */
+        post: operations["receive-installment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -746,6 +928,23 @@ export interface paths {
          * @description Only while confirmed (before separating). Items and installments are replaced.
          */
         put: operations["update-sale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Receipts of a sale, reversed ones included */
+        get: operations["list-sale-receipts"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1069,7 +1268,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -1222,6 +1421,79 @@ export interface components {
             /** @description Nome fantasia */
             tradeName: string | null;
         };
+        CashMovement: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "supply" | "withdrawal";
+            reason: string;
+        };
+        CashSession: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CashSession.json
+             */
+            readonly $schema?: string;
+            byMethod: components["schemas"]["MethodTotal"][];
+            /** Format: date-time */
+            closedAt: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            countedAmount: string;
+            /**
+             * @description Counted − expected (negative = missing)
+             * @example 1234.56
+             */
+            difference: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            expectedCash: string;
+            /** Format: int64 */
+            id: number;
+            movements: components["schemas"]["CashMovement"][];
+            notes: string | null;
+            /** Format: date-time */
+            openedAt: string;
+            /**
+             * @description Change in the drawer when opening
+             * @example 1234.56
+             */
+            openingAmount: string;
+            receipts: components["schemas"]["SessionReceipt"][];
+            /**
+             * @description Everything received in the session, all methods
+             * @example 1234.56
+             */
+            received: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            supplies: string;
+            /** Format: int64 */
+            userId: number;
+            userName: string;
+            /** Format: int32 */
+            version: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            withdrawals: string;
+        };
         CertificateInfo: {
             active: boolean;
             /**
@@ -1357,6 +1629,38 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        CheckFields: {
+            /** @description Account with check digit, e.g. 12345-6 */
+            account: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            branch: string;
+            /**
+             * Format: int64
+             * @description Issued checks: the company account
+             */
+            companyAccountId?: number;
+            /**
+             * Format: date
+             * @description "Bom para"; empty = issue date
+             */
+            goodFor?: string;
+            /** @description Bank (GET /financial-institutions) */
+            ispb: string;
+            /** Format: date */
+            issueDate: string;
+            issuerDocument?: string;
+            /** @description Account holder; issued checks: empty = the company */
+            issuerName?: string;
+            notes?: string;
+            /** @description Check number */
+            number: string;
+            /** Format: int64 */
+            partyId?: number;
+        };
         City: {
             /**
              * Format: int32
@@ -1367,6 +1671,22 @@ export interface components {
             name: string;
             /** @example RJ */
             state: string;
+        };
+        CloseInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CloseInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Cash counted in the drawer
+             * @example 1234.56
+             */
+            countedAmount: string;
+            notes?: string;
+            /** Format: int32 */
+            version: number;
         };
         Company: {
             /**
@@ -1552,12 +1872,22 @@ export interface components {
             /** Format: int64 */
             roleId: number;
         };
+        CurrentOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CurrentOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description The logged user's open cash session (empty = closed) */
+            session: components["schemas"]["CashSession"];
+        };
         CurrentUser: {
             email: string;
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -1576,6 +1906,11 @@ export interface components {
             contacts: components["schemas"]["Contact"][];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            creditLimit: string;
             /** @enum {string} */
             customerType: "retailer" | "supermarket" | "restaurant" | "street_vendor" | "wholesaler" | "institutional" | "consumer" | "other";
             defaultPaymentTerm: components["schemas"]["PaymentTermRef"];
@@ -1615,6 +1950,11 @@ export interface components {
             ceasaBox?: string;
             ceasaPavilion?: string;
             contacts?: components["schemas"]["ContactInput"][];
+            /**
+             * @description Credit limit; empty = no limit. Changing it needs receivables.edit or credit.override
+             * @example 1234.56
+             */
+            creditLimit?: string;
             /**
              * @default retailer
              * @enum {string}
@@ -1669,6 +2009,34 @@ export interface components {
             tradeName?: string;
             whatsapp?: string;
         };
+        CustomerCredit: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CustomerCredit.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Limit minus open balance (empty = no limit)
+             * @example 1234.56
+             */
+            available: string;
+            /**
+             * @description Empty = no limit
+             * @example 1234.56
+             */
+            creditLimit: string;
+            /**
+             * @description Open installments of non-cancelled sales
+             * @example 1234.56
+             */
+            openBalance: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            overdue: string;
+        };
         CustomerPriceTable: {
             active: boolean;
             /** Format: int64 */
@@ -1707,6 +2075,11 @@ export interface components {
             ceasaBox?: string;
             ceasaPavilion?: string;
             contacts?: components["schemas"]["ContactInput"][];
+            /**
+             * @description Credit limit; empty = no limit. Changing it needs receivables.edit or credit.override
+             * @example 1234.56
+             */
+            creditLimit?: string;
             /**
              * @default retailer
              * @enum {string}
@@ -2046,6 +2419,19 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["Role"][];
         };
+        ListOutputBody10: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody10.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Receivable"][];
+            /** Format: int64 */
+            total: number;
+            /** @description Whole open balance, ignoring filters */
+            totals: components["schemas"]["ReceivableTotals"];
+        };
         ListOutputBody2: {
             /**
              * Format: uri
@@ -2239,6 +2625,17 @@ export interface components {
             company: components["schemas"]["CompanyName"];
             user: components["schemas"]["CurrentUser"];
         };
+        MethodTotal: {
+            /** @enum {string} */
+            method: "cash" | "pix" | "card" | "check" | "boleto" | "transfer";
+            /** Format: int32 */
+            quantity: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
         Movement: {
             /** @description Account where it was deposited, as text */
             companyAccount: string | null;
@@ -2282,6 +2679,36 @@ export interface components {
             returnReason?: "11" | "12" | "13" | "14" | "20" | "21" | "22" | "25" | "28" | "31" | "35" | "44" | "48" | "49" | "other";
             /** Format: int32 */
             version: number;
+        };
+        MovementInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MovementInputBody1.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** @enum {string} */
+            kind: "supply" | "withdrawal";
+            reason: string;
+        };
+        OpenInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/OpenInputBody.json
+             */
+            readonly $schema?: string;
+            notes?: string;
+            /**
+             * @description Change in the drawer
+             * @example 1234.56
+             */
+            openingAmount: string;
         };
         Packaging: {
             /** Format: int64 */
@@ -2672,6 +3099,154 @@ export interface components {
             /** @description Customer's price table, if any */
             priceTable: string | null;
         };
+        Receipt: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Receipt.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: int64 */
+            cashSessionId: number | null;
+            /** Format: int64 */
+            checkId: number | null;
+            checkNumber: string | null;
+            checkStatus: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            installmentId: number;
+            /** Format: int32 */
+            installmentNumber: number;
+            /** @enum {string} */
+            method: "cash" | "pix" | "card" | "check" | "boleto" | "transfer";
+            notes: string | null;
+            /** Format: date */
+            receivedOn: string;
+            reverseReason: string | null;
+            /** Format: date-time */
+            reversedAt: string | null;
+            reversedBy: string | null;
+        };
+        ReceiptsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReceiptsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Receipt"][];
+        };
+        Receivable: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            customer: components["schemas"]["ReceivableCustomer"];
+            /** Format: date */
+            dueDate: string;
+            /**
+             * Format: int64
+             * @description Installment id
+             */
+            id: number;
+            /**
+             * Format: int32
+             * @description How many installments the sale has
+             */
+            installments: number;
+            /**
+             * @description Planned payment method
+             * @enum {string}
+             */
+            method: "cash" | "pix" | "card" | "boleto" | "check" | "credit";
+            /** Format: int32 */
+            number: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            paidAmount: string;
+            /** Format: date-time */
+            paidAt: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            remaining: string;
+            /** Format: int64 */
+            saleId: number;
+            /** Format: int64 */
+            saleNumber: number;
+            /** @enum {string} */
+            saleStatus: "confirmed" | "separated" | "delivered" | "cancelled";
+            /** @enum {string} */
+            state: "open" | "overdue" | "paid";
+        };
+        ReceivableCustomer: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        ReceivableTotals: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            dueToday: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            next7Days: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            openTotal: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            overdue: string;
+        };
+        ReceiveInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReceiveInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** @description Method check: register the check now, in the same transaction */
+            check?: components["schemas"]["CheckFields"];
+            /**
+             * Format: int64
+             * @description Method check: a check already registered
+             */
+            checkId?: number;
+            /** @enum {string} */
+            method: "cash" | "pix" | "card" | "check" | "boleto" | "transfer";
+            notes?: string;
+            /**
+             * Format: date
+             * @description Empty = today
+             */
+            receivedOn?: string;
+        };
         ResetPasswordInputBody: {
             /**
              * Format: uri
@@ -2681,6 +3256,15 @@ export interface components {
             readonly $schema?: string;
             password: string;
             token: string;
+        };
+        ReverseInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReverseInputBody.json
+             */
+            readonly $schema?: string;
+            reason: string;
         };
         Role: {
             /**
@@ -2705,7 +3289,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -2725,7 +3309,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -2748,7 +3332,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -2857,10 +3441,22 @@ export interface components {
             amount: string;
             /** Format: date */
             dueDate: string;
+            /**
+             * Format: int64
+             * @description Installment id (to receive it)
+             */
+            id: number;
             /** @enum {string} */
             method: "cash" | "pix" | "card" | "boleto" | "check" | "credit";
             /** Format: int32 */
             number: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            paidAmount: string;
+            /** Format: date-time */
+            paidAt: string | null;
         };
         SaleInstallmentInput: {
             /**
@@ -2978,6 +3574,36 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+        };
+        SessionReceipt: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date-time */
+            createdAt: string;
+            customer: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            installmentNumber: number;
+            /** @enum {string} */
+            method: "cash" | "pix" | "card" | "check" | "boleto" | "transfer";
+            reversed: boolean;
+            /** Format: int64 */
+            saleId: number;
+            /** Format: int64 */
+            saleNumber: number;
+        };
+        SessionsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SessionsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["CashSession"][];
         };
         StatusInputBody: {
             /**
@@ -3738,7 +4364,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "all";
                 before?: number;
             };
             header?: never;
@@ -3775,7 +4401,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session";
                 entityId: number;
             };
             cookie?: never;
@@ -3945,6 +4571,201 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-current-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "open-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-cash-sessions": {
+        parameters: {
+            query?: {
+                userId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-cash-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "close-cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-cash-movement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementInputBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashSession"];
+                };
             };
             /** @description Error */
             default: {
@@ -4536,6 +5357,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-customer-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerCredit"];
+                };
             };
             /** @description Error */
             default: {
@@ -5513,6 +6365,115 @@ export interface operations {
             };
         };
     };
+    "reverse-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-receivables": {
+        parameters: {
+            query?: {
+                state?: "open" | "overdue" | "paid" | "all";
+                customerId?: number;
+                dueFrom?: string;
+                dueTo?: string;
+                /** @description Sale number or customer name */
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody10"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "receive-installment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Installment id */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-roles": {
         parameters: {
             query?: never;
@@ -5794,6 +6755,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaleDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-sale-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptsOutputBody"];
                 };
             };
             /** @description Error */

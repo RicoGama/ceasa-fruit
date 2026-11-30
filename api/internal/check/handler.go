@@ -121,11 +121,13 @@ type CheckFields struct {
 	issued, goodFor time.Time
 }
 
-// Resolve limpa e confere o que as tags não expressam.
-func (f *CheckFields) Resolve(huma.Context) []error {
+// Resolve limpa e confere o que as tags não expressam. prefix é onde os
+// campos estão na entrada ("body", ou "body.check" quando o cheque vem dentro
+// de um recebimento), para o erro apontar o campo certo.
+func (f *CheckFields) Resolve(_ huma.Context, prefix *huma.PathBuffer) []error {
 	var errs []error
 	fail := func(field, msg string, v any) {
-		errs = append(errs, &huma.ErrorDetail{Location: "body." + field, Message: msg, Value: v})
+		errs = append(errs, &huma.ErrorDetail{Location: prefix.With(field), Message: msg, Value: v})
 	}
 	f.Branch = strings.TrimLeft(strings.TrimSpace(f.Branch), " ")
 	f.Number = strings.TrimSpace(f.Number)
@@ -509,6 +511,9 @@ func (h *handler) move(ctx context.Context, in *movementInput) (*detailOutput, e
 		if b.Kind == KindReturn && *b.ReturnReason == "other" && notes == nil {
 			return fieldError("body.notes", "describe the return reason", nil)
 		}
+		if err := settleReceipts(ctx, tx, in.ID, b.Kind, reason); err != nil {
+			return err
+		}
 		if err := tx.CreateCheckMovement(ctx, db.CreateCheckMovementParams{
 			CheckID: in.ID, Kind: b.Kind, OccurredOn: on, CompanyAccountID: account, PartyID: party,
 			ReturnReason: reason, Notes: notes, CreatedBy: actor(ctx),
@@ -531,6 +536,72 @@ func (h *handler) move(ctx context.Context, in *movementInput) (*detailOutput, e
 		return nil, mapError(err)
 	}
 	return &detailOutput{Body: out}, nil
+}
+
+// settleReceipts acerta as parcelas pagas com o cheque: devolvido ou
+// resgatado pelo cliente, os recebimentos são estornados e as parcelas
+// reabrem; cancelar um cheque usado num recebimento não pode (estorne antes).
+func settleReceipts(ctx context.Context, tx postgres.Tx, checkID int64, kind string, returnReason *string) error {
+	id := checkID
+	switch kind {
+	case KindCancel:
+		used, err := tx.SumCheckActiveReceipts(ctx, &id)
+		if err != nil {
+			return err
+		}
+		if used.IsPositive() {
+			return huma.Error409Conflict("this check paid installments of a sale; reverse those receipts first")
+		}
+	case KindReturn, KindRedeem:
+		why := "Cheque resgatado pelo cliente"
+		if kind == KindReturn {
+			why = "Cheque devolvido"
+			if returnReason != nil {
+				why += " (alínea " + *returnReason + ")"
+			}
+		}
+		rows, err := tx.ReverseCheckReceipts(ctx, db.ReverseCheckReceiptsParams{CheckID: &id, ReverseReason: &why, ReversedBy: actor(ctx)})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if err := tx.AddInstallmentPaid(ctx, db.AddInstallmentPaidParams{ID: r.InstallmentID, Delta: r.Amount.Neg()}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// CreateReceived cadastra um cheque recebido dentro de uma transação já
+// aberta: o recebimento de uma parcela com cheque usa isto, e o cheque e o
+// recebimento gravam juntos ou nenhum dos dois. loc é onde estão os campos
+// na entrada ("body.check").
+func CreateReceived(ctx context.Context, tx postgres.Tx, f CheckFields, partyID *int64, loc string) (int64, error) {
+	if errs := f.Resolve(nil, huma.NewPathBuffer([]byte(loc), len(loc))); len(errs) > 0 {
+		return 0, huma.Error422UnprocessableEntity("validation failed", errs...)
+	}
+	if f.PartyID == nil {
+		f.PartyID = partyID
+	}
+	h := &handler{}
+	if err := h.checkRefs(ctx, tx, "received", &f); err != nil {
+		return 0, err
+	}
+	id, err := tx.CreateCheck(ctx, db.CreateCheckParams{
+		Direction: "received", Ispb: f.ISPB, Branch: f.Branch, Account: f.Account, Number: f.Number,
+		Amount: f.Amount, IssueDate: f.issued, GoodFor: f.goodFor, IssuerName: f.IssuerName,
+		IssuerDocument: f.IssuerDocument, PartyID: f.PartyID, Status: StatusInHand, Notes: f.Notes,
+	})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	if err := tx.CreateCheckMovement(ctx, db.CreateCheckMovementParams{
+		CheckID: id, Kind: KindRegister, OccurredOn: f.issued, CreatedBy: actor(ctx),
+	}); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // checkRefs confere banco, pessoa e conta da empresa; o emitido sem

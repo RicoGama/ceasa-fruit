@@ -498,6 +498,45 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
 - **Permissões:** `sales.view` e `sales.edit` (gerente e vendedor vendem;
   financeiro e conferente só veem).
 
+## Contas a receber e caixa (vendas, etapa 3)
+
+`internal/receivable` (migration `00024`).
+
+- **Conta a receber = a parcela da venda** (`sale_installments`), sem cópia:
+  ganhou `paid_amount` e `paid_at` (quitada). Entram as parcelas das vendas
+  não canceladas. Totais: vencido, vence hoje, próximos 7 dias, em aberto.
+- **Recebimento** (`receipts`): parcial ou total, nunca acima do que falta;
+  a parcela fica travada (`FOR UPDATE`) para dois recebimentos ao mesmo tempo
+  não passarem do valor. Formas: dinheiro, pix, cartão, cheque, boleto,
+  transferência. **Nunca é apagado: é estornado** (com motivo), e a parcela
+  reabre. Venda com recebimento não muda nem cancela (estorne antes).
+- **Cheque no recebimento:** o cheque é cadastrado na mesma transação
+  (`check.CreateReceived`), ou um já cadastrado paga mais de uma parcela (até
+  o valor dele). **Cheque devolvido ou resgatado pelo cliente estorna sozinho
+  os recebimentos feitos com ele** e as parcelas reabrem; cancelar um cheque
+  usado num recebimento é recusado.
+- **Caixa do turno** (`cash_sessions`, `cash_movements`): cada pessoa tem no
+  máximo um aberto (índice único parcial). Abre com o troco; dinheiro recebido
+  entra no caixa aberto de quem recebeu (sem caixa aberto, não recebe em
+  dinheiro); sangria (não mais que o que há na gaveta) e suprimento; fecha com
+  o valor contado → esperado = troco + dinheiro recebido + suprimentos −
+  sangrias, e a diferença fica gravada. Os outros meios aparecem no resumo do
+  turno, para conferência.
+- **Limite de crédito** (`customers.credit_limit`, vazio = sem limite): o que o
+  cliente deve (parcelas em aberto das vendas não canceladas) + a parte a prazo
+  da venda (vence depois do dia, ou boleto, cheque, fiado) não pode passar do
+  limite. Quem tem `credit.override` libera, e fica gravado em
+  `sales.credit_override_by`. Parcela vencida só avisa na tela (regra de
+  bloqueio ainda a definir com o cliente, pergunta 4.3).
+- **Permissões:** `receivables.view` / `receivables.edit` (financeiro,
+  gerente): ver e receber/estornar qualquer parcela, em qualquer data;
+  `cash.operate` (vendedor, financeiro, gerente): o próprio caixa, recebendo
+  só no dia e só nele, estornando só o que recebeu no caixa ainda aberto;
+  `credit.override` (gerente): vender acima do limite e mudar o limite (o
+  financeiro também muda o limite).
+- **Ainda não:** juros, multa e desconto no recebimento, boleto (remessa e
+  retorno) e baixa automática: esperam as respostas 4.4 a 4.8.
+
 ## Preços (vendas, etapa 2)
 
 `internal/price` (migration `00023`): o preço do dia e as tabelas de preço.

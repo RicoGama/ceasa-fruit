@@ -61,6 +61,28 @@ type BankAccount struct {
 	UpdatedAt       time.Time
 }
 
+type CashMovement struct {
+	ID        int64
+	SessionID int64
+	Kind      string
+	Amount    money.Money
+	Reason    string
+	CreatedBy *int64
+	CreatedAt time.Time
+}
+
+type CashSession struct {
+	ID             int64
+	UserID         int64
+	OpenedAt       time.Time
+	OpeningAmount  money.Money
+	ClosedAt       *time.Time
+	ExpectedAmount *money.Money
+	CountedAmount  *money.Money
+	Notes          *string
+	Version        int32
+}
+
 type Check struct {
 	ID               int64
 	Direction        string
@@ -133,6 +155,7 @@ type Customer struct {
 	UpdatedAt            time.Time
 	DefaultPaymentTermID *int64
 	PriceTableID         *int64
+	CreditLimit          *money.Money
 }
 
 type DailyPrice struct {
@@ -319,6 +342,23 @@ type ProductPackaging struct {
 	Position  int16
 }
 
+type Receipt struct {
+	ID            int64
+	SaleID        int64
+	InstallmentID int64
+	Amount        money.Money
+	Method        string
+	ReceivedOn    time.Time
+	CashSessionID *int64
+	CheckID       *int64
+	Notes         *string
+	CreatedBy     *int64
+	CreatedAt     time.Time
+	ReversedAt    *time.Time
+	ReversedBy    *int64
+	ReverseReason *string
+}
+
 type Role struct {
 	ID                 int64
 	Key                *string
@@ -336,36 +376,39 @@ type RolePermission struct {
 }
 
 type Sale struct {
-	ID            int64
-	Number        int64
-	CustomerID    *int64
-	Channel       string
-	SalespersonID *int64
-	Status        string
-	DeliveryMode  string
-	DeliveryDate  *time.Time
-	PaymentTermID *int64
-	Subtotal      money.Money
-	Discount      money.Money
-	Total         money.Money
-	Notes         *string
-	CancelReason  *string
-	CreatedBy     *int64
-	SoldAt        time.Time
-	DeliveredAt   *time.Time
-	CancelledAt   *time.Time
-	Version       int32
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID               int64
+	Number           int64
+	CustomerID       *int64
+	Channel          string
+	SalespersonID    *int64
+	Status           string
+	DeliveryMode     string
+	DeliveryDate     *time.Time
+	PaymentTermID    *int64
+	Subtotal         money.Money
+	Discount         money.Money
+	Total            money.Money
+	Notes            *string
+	CancelReason     *string
+	CreatedBy        *int64
+	SoldAt           time.Time
+	DeliveredAt      *time.Time
+	CancelledAt      *time.Time
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	CreditOverrideBy *int64
 }
 
 type SaleInstallment struct {
-	ID      int64
-	SaleID  int64
-	Number  int16
-	DueDate time.Time
-	Amount  money.Money
-	Method  string
+	ID         int64
+	SaleID     int64
+	Number     int16
+	DueDate    time.Time
+	Amount     money.Money
+	Method     string
+	PaidAmount money.Money
+	PaidAt     *time.Time
 }
 
 type SaleItem struct {

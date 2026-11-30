@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { z } from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import type { Customer, CustomerFields, PartyMatch } from '~/types'
+import type { Customer, CustomerCredit, CustomerFields, PartyMatch } from '~/types'
 
 // Tela completa de cadastro/edição de cliente (mesmo desenho do fornecedor).
 // customer = null -> novo; preenchido -> edição.
@@ -30,6 +30,7 @@ function emptyState() {
     blockedReason: '',
     defaultPaymentTermId: null as number | null,
     priceTableId: null as number | null,
+    creditLimit: null as number | null,
   }
 }
 type State = ReturnType<typeof emptyState>
@@ -44,8 +45,21 @@ function fromCustomer(c: Customer): State {
     blockedReason: c.blockedReason ?? '',
     defaultPaymentTermId: c.defaultPaymentTerm?.id ?? null,
     priceTableId: c.priceTable?.id ?? null,
+    creditLimit: c.creditLimit != null ? Number(c.creditLimit) : null,
   }
 }
+
+// Limite de crédito: só o financeiro ou o gerente mudam; a situação vem da API.
+const canSetCredit = computed(() => auth.can('receivables.edit') || auth.can('credit.override'))
+const credit = ref<CustomerCredit | null>(null)
+async function loadCredit() {
+  if (!props.customer) return
+  const { data } = await api.GET('/customers/{id}/credit', { params: { path: { id: props.customer.id } } })
+  credit.value = (data ?? null) as CustomerCredit | null
+}
+onMounted(loadCredit)
+useRealtime('receivables', () => loadCredit())
+const brl = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
 const state = reactive<State>(props.customer ? fromCustomer(props.customer) : emptyState())
 // Versão que esta tela leu: vai junto ao salvar (409 se alguém salvou no meio).
@@ -69,6 +83,7 @@ const schema = partySchema.extend({
   blockedReason: textField(500),
   defaultPaymentTermId: z.number().nullable(),
   priceTableId: z.number().nullable(),
+  creditLimit: z.number().min(0, 'O limite não pode ser negativo').nullable(),
 }).superRefine((v, ctx) => {
   checkPartyRules(v, ctx)
   if (v.status === 'blocked' && !v.blockedReason.trim()) {
@@ -88,6 +103,7 @@ function toBody(v: State): CustomerFields {
     blockedReason: v.status === 'blocked' ? t(v.blockedReason) : undefined,
     defaultPaymentTermId: v.defaultPaymentTermId ?? undefined,
     priceTableId: v.priceTableId ?? undefined,
+    creditLimit: v.creditLimit == null ? undefined : v.creditLimit.toFixed(2),
   }
 }
 
@@ -213,6 +229,28 @@ const statusOptions = toOptions(supplierStatusLabels)
           <UFormField label="Tabela de preço" name="priceTableId" help="Para cliente com preço especial">
             <PriceTableSelect v-model="state.priceTableId" :current="customer?.priceTable" />
           </UFormField>
+          <UFormField label="Limite de crédito" name="creditLimit" :help="canSetCredit ? 'Vazio = sem limite' : 'Só o financeiro ou o gerente mudam'">
+            <UInputNumber
+              v-model="state.creditLimit"
+              :step-snapping="false"
+              :min="0"
+              :step="100"
+              :format-options="{ style: 'currency', currency: 'BRL' }"
+              :disabled="!canSetCredit"
+              placeholder="Sem limite"
+              class="w-full"
+              data-testid="credit-limit"
+            />
+          </UFormField>
+          <div v-if="credit" class="flex flex-wrap items-center gap-2 text-sm sm:col-span-2" data-testid="customer-credit">
+            <span class="text-muted">Deve hoje:</span>
+            <span class="font-medium text-highlighted">{{ brl(credit.openBalance) }}</span>
+            <UBadge v-if="Number(credit.overdue)" :label="`${brl(credit.overdue)} vencido`" color="error" variant="subtle" />
+            <template v-if="credit.available != null">
+              <span class="text-muted">· disponível</span>
+              <span class="font-medium" :class="Number(credit.available) < 0 ? 'text-error' : 'text-highlighted'">{{ brl(credit.available) }}</span>
+            </template>
+          </div>
           <div class="grid grid-cols-2 gap-4 sm:col-span-2 sm:w-1/2 sm:pr-2">
             <UFormField label="Pavilhão na CEASA" name="ceasaPavilion" help="Se ele tem box">
               <UInput v-model="state.ceasaPavilion" placeholder="Ex.: 21" class="w-full" />

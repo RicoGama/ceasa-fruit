@@ -21,6 +21,7 @@ import (
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
 	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
@@ -61,6 +62,8 @@ type CustomerFields struct {
 	DefaultPaymentTermID *int64 `json:"defaultPaymentTermId,omitempty" minimum:"1" doc:"Default payment term (GET /payment-terms); each sale can use another"`
 	// Tabela de preço especial (vazio = preço do dia).
 	PriceTableID *int64 `json:"priceTableId,omitempty" minimum:"1" doc:"Special price table (GET /price-tables); empty = daily price"`
+	// Limite de crédito (vazio = sem limite). Só muda quem tem receivables.edit ou credit.override.
+	CreditLimit *money.Money `json:"creditLimit,omitempty" doc:"Credit limit; empty = no limit. Changing it needs receivables.edit or credit.override"`
 }
 
 func (f *CustomerFields) normalize() []error {
@@ -94,6 +97,7 @@ type Customer struct {
 	BlockedReason      *string                     `json:"blockedReason"`
 	DefaultPaymentTerm *paymentterm.PaymentTermRef `json:"defaultPaymentTerm"`
 	PriceTable         *CustomerPriceTable         `json:"priceTable"`
+	CreditLimit        *money.Money                `json:"creditLimit"`
 	// O mesmo cadastro também é fornecedor.
 	AlsoSupplier bool `json:"alsoSupplier"`
 	party.Timestamps
@@ -292,11 +296,14 @@ func (h *handler) create(ctx context.Context, in *createCustomerInput) (*custome
 		if err := checkPriceTable(ctx, s, f.PriceTableID, nil); err != nil {
 			return err
 		}
+		if err := checkCreditLimit(ctx, f.CreditLimit, nil); err != nil {
+			return err
+		}
 		err = s.CreateCustomer(ctx, db.CreateCustomerParams{
 			PartyID: partyID, CustomerType: f.CustomerType,
 			CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
-			DefaultPaymentTermID: f.DefaultPaymentTermID, PriceTableID: f.PriceTableID,
+			DefaultPaymentTermID: f.DefaultPaymentTermID, PriceTableID: f.PriceTableID, CreditLimit: f.CreditLimit,
 		})
 		if err != nil {
 			return err
@@ -335,12 +342,15 @@ func (h *handler) update(ctx context.Context, in *updateCustomerInput) (*custome
 		if err := checkPriceTable(ctx, s, f.PriceTableID, current.Customer.PriceTableID); err != nil {
 			return err
 		}
+		if err := checkCreditLimit(ctx, f.CreditLimit, current.Customer.CreditLimit); err != nil {
+			return err
+		}
 		// 2. Se a pessoa existe mas não é cliente, 404.
 		n, err = s.UpdateCustomer(ctx, db.UpdateCustomerParams{
 			PartyID: in.ID, CustomerType: f.CustomerType,
 			CeasaPavilion: f.CeasaPavilion, CeasaBox: f.CeasaBox,
 			Status: f.Status, BlockedReason: f.BlockedReason,
-			DefaultPaymentTermID: f.DefaultPaymentTermID, PriceTableID: f.PriceTableID,
+			DefaultPaymentTermID: f.DefaultPaymentTermID, PriceTableID: f.PriceTableID, CreditLimit: f.CreditLimit,
 		})
 		if err != nil {
 			return err
@@ -426,6 +436,7 @@ func load(ctx context.Context, s Store, id int64) (Customer, error) {
 		BlockedReason:      c.BlockedReason,
 		DefaultPaymentTerm: term,
 		PriceTable:         table,
+		CreditLimit:        c.CreditLimit,
 		AlsoSupplier:       row.IsSupplier,
 		Timestamps:         party.Timestamps{CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt},
 	}, nil
@@ -492,4 +503,19 @@ func checkPriceTable(ctx context.Context, s Store, chosen, current *int64) error
 		return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{Location: "body.priceTableId", Message: "price table is inactive", Value: *chosen})
 	}
 	return nil
+}
+
+// checkCreditLimit: mudar o limite de crédito é com o financeiro ou o gerente.
+func checkCreditLimit(ctx context.Context, chosen, current *money.Money) error {
+	same := (chosen == nil && current == nil) || (chosen != nil && current != nil && *chosen == *current)
+	if same {
+		return nil
+	}
+	if chosen != nil && chosen.IsNegative() {
+		return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{Location: "body.creditLimit", Message: "amount cannot be negative", Value: *chosen})
+	}
+	if s, ok := auth.FromContext(ctx); ok && (s.Can(auth.ReceivablesEdit) || s.Can(auth.CreditOverride)) {
+		return nil
+	}
+	return huma.Error403Forbidden("only finance or a manager can change the credit limit")
 }
