@@ -73,6 +73,14 @@ export const permissionGroups = [
     label: 'Estoque',
     resources: [
       {
+        label: 'Estoque por lote',
+        description: 'Lotes, saldos e validade. Editar: dar entrada de mercadoria, registrar perda, contar e trocar o lote de local',
+        actions: [
+          { permission: 'stock.view', label: 'Ver' },
+          { permission: 'stock.edit', label: 'Dar entrada e movimentar' },
+        ],
+      },
+      {
         label: 'Locais de estoque',
         description: 'Box, câmaras frias e depósitos, com a faixa de temperatura de cada câmara. Ver, todos podem.',
         actions: [{ permission: 'stock_locations.edit', label: 'Cadastrar e editar' }],
@@ -161,6 +169,7 @@ export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'sales.edit': 'sales.view',
   'prices.edit': 'sales.view',
   'receivables.edit': 'receivables.view',
+  'stock.edit': 'stock.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
   'products.edit': 'products.view',

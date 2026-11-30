@@ -241,6 +241,23 @@ type IdempotencyKey struct {
 	CompletedAt  *time.Time
 }
 
+type Lot struct {
+	ID         int64
+	EntryID    int64
+	ProductID  int64
+	LocationID int64
+	ReceivedOn time.Time
+	ExpiresOn  *time.Time
+	Quantity   quantity.Quantity
+	Balance    quantity.Quantity
+	WeightKg   *quantity.Quantity
+	UnitCost   *money.Money
+	Notes      *string
+	Version    int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
 type Party struct {
 	ID                int64
 	PersonType        string
@@ -332,6 +349,7 @@ type Product struct {
 	Version         int32
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	ShelfLifeDays   *int16
 }
 
 type ProductPackaging struct {
@@ -428,6 +446,13 @@ type SaleItem struct {
 	ListPrice     *money.Money
 }
 
+type SaleItemLot struct {
+	ID         int64
+	SaleItemID int64
+	LotID      int64
+	Quantity   quantity.Quantity
+}
+
 type SaleNumber struct {
 	ID   int16
 	Last int64
@@ -447,6 +472,18 @@ type State struct {
 	Name   string
 }
 
+type StockEntry struct {
+	ID                    int64
+	SupplierID            int64
+	ReceivedOn            time.Time
+	PurchaseMode          string
+	ConsignmentCommission *money.Percent
+	DocumentNumber        *string
+	Notes                 *string
+	CreatedBy             *int64
+	CreatedAt             time.Time
+}
+
 type StockLocation struct {
 	ID        int64
 	Name      string
@@ -459,6 +496,18 @@ type StockLocation struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type StockMovement struct {
+	ID        int64
+	LotID     int64
+	Kind      string
+	Quantity  quantity.Quantity
+	Reason    *string
+	SaleID    *int64
+	Notes     *string
+	CreatedBy *int64
+	CreatedAt time.Time
 }
 
 type Supplier struct {

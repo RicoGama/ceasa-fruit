@@ -59,6 +59,7 @@ type ProductFields struct {
 	StockUnit       string             `json:"stockUnit" enum:"box,kg,unit,dozen,bag,bunch,tray,pack" doc:"What is counted in stock"`
 	NominalWeightKg *quantity.Quantity `json:"nominalWeightKg,omitempty" doc:"Average weight (kg) of one stock unit"`
 	SellsByWeight   bool               `json:"sellsByWeight,omitempty" doc:"Can be sold per kg (uses the average weight)"`
+	ShelfLifeDays   *int16             `json:"shelfLifeDays,omitempty" minimum:"1" maximum:"365" doc:"Days it lasts after arriving (the lot expires after it)"`
 	Ncm             *string            `json:"ncm,omitempty" maxLength:"10" doc:"NCM code, 8 digits (dots allowed)"`
 	Origin          int16              `json:"origin,omitempty" minimum:"0" maximum:"8" doc:"NF-e goods origin (0 = national)"`
 	Active          *bool              `json:"active,omitempty" doc:"Default true"`
@@ -84,6 +85,7 @@ type Product struct {
 	StockUnit       string             `json:"stockUnit" enum:"box,kg,unit,dozen,bag,bunch,tray,pack"`
 	NominalWeightKg *quantity.Quantity `json:"nominalWeightKg"`
 	SellsByWeight   bool               `json:"sellsByWeight"`
+	ShelfLifeDays   *int16             `json:"shelfLifeDays"`
 	Ncm             *string            `json:"ncm"`
 	Origin          int16              `json:"origin"`
 	Active          bool               `json:"active"`
@@ -351,7 +353,7 @@ func (h *handler) create(ctx context.Context, in *createInput) (*productOutput, 
 		id, err := tx.CreateProduct(ctx, db.CreateProductParams{
 			Code: f.Code, Name: f.Name, Variety: f.Variety, Grade: f.Grade,
 			Category: f.Category, StockUnit: f.StockUnit, NominalWeightKg: f.NominalWeightKg,
-			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin,
+			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays,
 			Active: *f.Active, Notes: f.Notes,
 		})
 		if err != nil {
@@ -377,7 +379,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*productOutput, 
 			ID: in.ID, Version: f.Version,
 			Code: f.Code, Name: f.Name, Variety: f.Variety, Grade: f.Grade,
 			Category: f.Category, StockUnit: f.StockUnit, NominalWeightKg: f.NominalWeightKg,
-			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin,
+			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays,
 			Active: *f.Active, Notes: f.Notes,
 		})
 		if err != nil {
@@ -484,7 +486,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (Product, error) {
 		ID: p.ID, Code: p.Code, Name: p.Name, Variety: p.Variety, Grade: p.Grade,
 		DisplayName: DisplayName(p.Name, p.Variety, p.Grade),
 		Category:    p.Category, StockUnit: p.StockUnit, NominalWeightKg: p.NominalWeightKg,
-		SellsByWeight: p.SellsByWeight, Ncm: p.Ncm, Origin: p.Origin, Active: p.Active,
+		SellsByWeight: p.SellsByWeight, Ncm: p.Ncm, Origin: p.Origin, Active: p.Active, ShelfLifeDays: p.ShelfLifeDays,
 		Notes: p.Notes, Packagings: packs, Version: p.Version,
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}, nil

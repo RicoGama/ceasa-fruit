@@ -165,6 +165,11 @@ const translations: Record<string, string> = {
   'amount cannot be negative': 'O valor não pode ser negativo',
   'only finance or a manager can change the credit limit': 'Só o financeiro ou o gerente mudam o limite de crédito',
   'this check paid installments of a sale; reverse those receipts first': 'Este cheque pagou parcelas de uma venda: estorne esses recebimentos antes',
+  // Estoque por lote
+  'inform the consignment commission': 'Informe a comissão da consignação',
+  'weight must be positive': 'O peso precisa ser maior que zero',
+  'cost cannot be negative': 'O custo não pode ser negativo',
+  'quantity cannot be negative': 'A quantidade não pode ser negativa',
   // Locais de estoque
   'stock location not found': 'Local de estoque não encontrado',
   'a location with this name already exists': 'Já existe um local com este nome',
@@ -217,6 +222,8 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/^the check has only (\S+) left to use$/, a => `Sobra só ${brl(a)} deste cheque`],
   [/^over the customer's credit limit: available (\S+), this sale on credit (\S+)$/, (a, b) => `Acima do limite de crédito do cliente: disponível ${brl(a)}, esta venda a prazo ${brl(b)}`],
   [/^the sale already has receipts; reverse them before it can be (changed|cancelled)$/, w => `A venda já tem recebimento: estorne antes de ${w === 'changed' ? 'alterar' : 'cancelar'}`],
+  [/^the lot has only (\S+) left$/, a => `O lote só tem ${a}`],
+  [/^lot (L\d+) is not of this product or has no balance$/, c => `O lote ${c} não é deste produto ou está sem saldo`],
   [/^installments add up to (\S+) but the sale total is (\S+)$/, (a, b) => `As parcelas somam ${brl(a)}, mas o total da venda é ${brl(b)}`],
 ]
 

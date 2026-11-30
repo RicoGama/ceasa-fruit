@@ -52,8 +52,11 @@ const (
 	CashOperate Permission = "cash.operate"
 	// CreditOverride: vender acima do limite de crédito do cliente.
 	CreditOverride Permission = "credit.override"
-	QueuesView     Permission = "queues.view" // painel da fila de tarefas
-	AuditView      Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
+	// Estoque: ver lotes e saldos; dar entrada, registrar perda, contar, trocar de local.
+	StockView  Permission = "stock.view"
+	StockEdit  Permission = "stock.edit"
+	QueuesView Permission = "queues.view" // painel da fila de tarefas
+	AuditView  Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
 
 // All é o catálogo completo, na ordem em que aparece na tela.
@@ -65,6 +68,7 @@ var All = []Permission{
 	FleetView, FleetEdit,
 	PaymentTermsEdit,
 	StockLocationsEdit,
+	StockView, StockEdit,
 	ChecksView, ChecksEdit,
 	ReceivablesView, ReceivablesEdit, CashOperate, CreditOverride,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,
@@ -81,6 +85,7 @@ var Implies = map[Permission]Permission{
 	SalesEdit:       SalesView,
 	PricesEdit:      SalesView,
 	ReceivablesEdit: ReceivablesView,
+	StockEdit:       StockView,
 }
 
 // Valid diz se a permissão existe no catálogo.

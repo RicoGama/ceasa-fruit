@@ -498,6 +498,46 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
 - **Permissões:** `sales.view` e `sales.edit` (gerente e vendedor vendem;
   financeiro e conferente só veem).
 
+## Estoque por lote (vendas, etapa 4)
+
+`internal/stock` (migration `00025`).
+
+- **Entrada de mercadoria** (`stock_entries`): fornecedor, data, modalidade
+  (compra direta ou consignação, com a comissão; o padrão vem do fornecedor) e
+  nota/romaneio. **Cada linha vira um lote** (`lots`): produto, local (padrão:
+  o local padrão), quantidade em unidades de estoque, peso total (dá o peso
+  médio do lote) e custo por unidade (compra direta).
+- **Validade:** `products.shelf_life_days`; o lote vence na entrada + validade.
+  Estado: vencido, crítico (vence hoje ou amanhã), atenção (em 2 dias), ok.
+- **Cor do dia:** o dia da semana da entrada (segunda vermelho, terça azul,
+  quarta amarelo, quinta verde, sexta laranja, sábado roxo, domingo cinza).
+  A etiqueta (`/app/stock/labels`, 100 × 60 mm) traz o dia em letra grande, o
+  produto, o fornecedor, a validade e o **QR Code com o código do lote
+  (`L123`)**; a cor vem do rolo colorido do dia. Uma etiqueta por pilha ou pallet.
+- **Saldo** (`lots.balance`, nunca negativo) e **movimentações**
+  (`stock_movements`): entrada, venda, volta de venda cancelada, perda (com
+  motivo: amassado, passou do ponto, podre, temperatura, outro) e ajuste de
+  contagem (contou X: a diferença vira ajuste).
+- **Baixa da venda** (`stock.Allocate`), na mesma transação da mudança de
+  situação: ao **separar**, ao **entregar sem separar** e na venda de balcão
+  entregue na hora. Sai primeiro do **lote lido na etiqueta** (`picks`), depois
+  do que **vence primeiro** (sem validade: o que chegou antes). Os lotes do
+  produto são travados (`FOR UPDATE`) sempre na ordem do id, e os produtos em
+  ordem crescente: duas separações ao mesmo tempo não se travam. **Sem estoque
+  suficiente, a venda sai assim mesmo** e o item mostra quanto faltou.
+  `sale_item_lots` guarda de que lote saiu cada item.
+- **Cancelar a venda separada** devolve ao lote de onde saiu
+  (`stock.Release`). Entregue não cancela (vai ser devolução).
+- **Lista de separação** (`GET /sales/{id}/picking`): de que pilha tirar cada
+  item, com a cor do dia, e os outros lotes para escolher (sem reservar nada).
+- **Disponível** = saldo − o que está em pedidos confirmados (ainda sem baixa);
+  a tela da venda avisa quando passa do disponível.
+- **Permissões:** `stock.view` (gerente, conferente, vendedor, financeiro) e
+  `stock.edit` (gerente, conferente): entrada, perda, contagem, troca de local.
+- **Ainda não:** acerto da consignação com o produtor, transformação
+  (desmembrar caixa, reembalar), pallet com etiqueta própria e a balança
+  (perguntas 7.10 a 7.14).
+
 ## Contas a receber e caixa (vendas, etapa 3)
 
 `internal/receivable` (migration `00024`).

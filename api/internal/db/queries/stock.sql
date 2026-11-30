@@ -1,0 +1,162 @@
+-- Entradas de mercadoria --------------------------------------------------------
+
+-- name: CreateStockEntry :one
+INSERT INTO stock_entries (supplier_id, received_on, purchase_mode, consignment_commission, document_number, notes, created_by)
+VALUES (@supplier_id, @received_on, @purchase_mode, sqlc.narg('consignment_commission'), sqlc.narg('document_number'),
+        sqlc.narg('notes'), sqlc.narg('created_by'))
+RETURNING id;
+
+-- name: GetStockEntry :one
+SELECT e.*, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name, u.name AS created_by_name
+FROM stock_entries e
+JOIN parties p ON p.id = e.supplier_id
+LEFT JOIN users u ON u.id = e.created_by
+WHERE e.id = @id;
+
+-- name: ListStockEntries :many
+SELECT e.id, e.received_on, e.purchase_mode, e.consignment_commission, e.document_number, e.created_at,
+       p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name,
+       (SELECT count(*) FROM lots l WHERE l.entry_id = e.id)::int AS lots
+FROM stock_entries e JOIN parties p ON p.id = e.supplier_id
+ORDER BY e.received_on DESC, e.id DESC
+LIMIT sqlc.arg('max_rows')::int;
+
+-- name: GetEntrySupplier :one
+-- Fornecedor e a modalidade padrão dele (para a entrada sugerir).
+SELECT su.party_id, su.default_purchase_mode, su.consignment_commission, su.status
+FROM suppliers su WHERE su.party_id = @id;
+
+-- name: GetStockProduct :one
+SELECT id, name, variety, grade, stock_unit, nominal_weight_kg, shelf_life_days, active
+FROM products WHERE id = @id;
+
+-- Lotes ---------------------------------------------------------------------------
+
+-- name: CreateLot :one
+INSERT INTO lots (entry_id, product_id, location_id, received_on, expires_on, quantity, balance, weight_kg, unit_cost, notes)
+VALUES (@entry_id, @product_id, @location_id, @received_on, sqlc.narg('expires_on'), @quantity, @quantity,
+        sqlc.narg('weight_kg'), sqlc.narg('unit_cost'), sqlc.narg('notes'))
+RETURNING id;
+
+-- name: ListLots :many
+-- Lotes com o produto, o fornecedor e o local. only_available = só com saldo.
+SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance,
+       l.weight_kg, l.unit_cost, l.version,
+       pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
+       sl.name AS location_name, e.purchase_mode, e.supplier_id,
+       p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
+FROM lots l
+JOIN products pr ON pr.id = l.product_id
+JOIN stock_locations sl ON sl.id = l.location_id
+JOIN stock_entries e ON e.id = l.entry_id
+JOIN parties p ON p.id = e.supplier_id
+WHERE (NOT @only_available::boolean OR l.balance > 0)
+  AND (sqlc.narg('product_id')::bigint IS NULL OR l.product_id = sqlc.narg('product_id'))
+  AND (sqlc.narg('location_id')::bigint IS NULL OR l.location_id = sqlc.narg('location_id'))
+  AND (sqlc.narg('entry_id')::bigint IS NULL OR l.entry_id = sqlc.narg('entry_id'))
+  AND (sqlc.narg('search')::text IS NULL
+       OR l.id::text = ltrim(upper(sqlc.narg('search')), 'L')
+       OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(p.trade_name, '') || ' ' || p.legal_name)
+          ILIKE '%' || like_escape(unaccent(sqlc.narg('search'))) || '%')
+ORDER BY lower(pr.name), l.expires_on NULLS LAST, l.received_on, l.id
+LIMIT sqlc.arg('max_rows')::int;
+
+-- name: GetLot :one
+SELECT l.*, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
+       sl.name AS location_name, e.purchase_mode, e.consignment_commission, e.supplier_id, e.document_number,
+       p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
+FROM lots l
+JOIN products pr ON pr.id = l.product_id
+JOIN stock_locations sl ON sl.id = l.location_id
+JOIN stock_entries e ON e.id = l.entry_id
+JOIN parties p ON p.id = e.supplier_id
+WHERE l.id = @id;
+
+-- name: LockProductLots :many
+-- Trava os lotes com saldo de um produto, sempre na ordem do id (assim duas
+-- separações ao mesmo tempo não se travam uma à outra).
+SELECT id, balance, received_on, expires_on, location_id
+FROM lots WHERE product_id = @product_id AND balance > 0
+ORDER BY id
+FOR UPDATE;
+
+-- name: LockLot :one
+SELECT id, product_id, balance, version FROM lots WHERE id = @id FOR UPDATE;
+
+-- name: LockLots :many
+SELECT id, balance FROM lots WHERE id = ANY (@ids::bigint[]) ORDER BY id FOR UPDATE;
+
+-- name: AddLotBalance :exec
+UPDATE lots SET balance = balance + @delta::quantity_amount, updated_at = now() WHERE id = @id;
+
+-- name: SetLotLocation :execrows
+UPDATE lots SET location_id = @location_id, version = version + 1, updated_at = now()
+WHERE id = @id AND version = @version;
+
+-- name: CreateStockMovement :exec
+INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by)
+VALUES (@lot_id, @kind, @quantity, sqlc.narg('reason'), sqlc.narg('sale_id'), sqlc.narg('notes'), sqlc.narg('created_by'));
+
+-- name: ListLotMovements :many
+SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number
+FROM stock_movements m
+LEFT JOIN users u ON u.id = m.created_by
+LEFT JOIN sales s ON s.id = m.sale_id
+WHERE m.lot_id = @lot_id
+ORDER BY m.created_at, m.id;
+
+-- Resumo por produto ---------------------------------------------------------------
+
+-- name: StockByProduct :many
+-- Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
+-- que já está prometido em pedidos confirmados (ainda sem baixa).
+SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days,
+       coalesce(sum(l.balance), 0)::quantity_amount AS balance,
+       count(l.id)::int AS lots,
+       coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
+       coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
+       coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
+                 WHERE i.product_id = pr.id AND s.status = 'confirmed'), 0)::quantity_amount AS reserved
+FROM products pr
+LEFT JOIN lots l ON l.product_id = pr.id AND l.balance > 0
+WHERE pr.active
+  AND (sqlc.narg('search')::text IS NULL
+       OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(pr.grade, '')) ILIKE '%' || like_escape(unaccent(sqlc.narg('search'))) || '%')
+GROUP BY pr.id
+ORDER BY (count(l.id) = 0), min(l.expires_on) NULLS LAST, lower(pr.name);
+
+-- name: ProductAvailability :one
+SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = sqlc.arg('product_id')::bigint AND l.balance > 0), 0)::quantity_amount AS balance,
+       coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
+                 WHERE i.product_id = sqlc.arg('product_id')::bigint AND s.status = 'confirmed'
+                   AND s.id IS DISTINCT FROM sqlc.narg('exclude_sale_id')::bigint), 0)::quantity_amount AS reserved;
+
+-- Baixa da venda ---------------------------------------------------------------------
+
+-- name: CreateSaleItemLot :exec
+INSERT INTO sale_item_lots (sale_item_id, lot_id, quantity) VALUES (@sale_item_id, @lot_id, @quantity);
+
+-- name: ListSaleLots :many
+-- De que lotes saiu a venda.
+SELECT sil.id, sil.sale_item_id, sil.lot_id, sil.quantity, l.received_on, l.location_id, sl.name AS location_name
+FROM sale_item_lots sil
+JOIN sale_items i ON i.id = sil.sale_item_id
+JOIN lots l ON l.id = sil.lot_id
+JOIN stock_locations sl ON sl.id = l.location_id
+WHERE i.sale_id = @sale_id
+ORDER BY i.position, sil.id;
+
+-- name: DeleteSaleLots :exec
+DELETE FROM sale_item_lots WHERE sale_item_id IN (SELECT id FROM sale_items WHERE sale_id = @sale_id);
+
+-- name: ListSaleStockItems :many
+-- Os itens da venda com a quantidade em estoque (para a baixa).
+SELECT id, product_id, stock_quantity, position FROM sale_items WHERE sale_id = @sale_id ORDER BY product_id, position;
+
+-- name: AuditLotNames :many
+SELECT l.id, ('Lote L' || l.id || ' · ' || pr.name)::text AS name
+FROM lots l JOIN products pr ON pr.id = l.product_id WHERE l.id = ANY (@ids::bigint[]);
+
+-- name: AuditStockEntryNames :many
+SELECT e.id, ('Entrada de ' || coalesce(p.trade_name, p.legal_name) || ' · ' || to_char(e.received_on, 'DD/MM/YYYY'))::text AS name
+FROM stock_entries e JOIN parties p ON p.id = e.supplier_id WHERE e.id = ANY (@ids::bigint[]);

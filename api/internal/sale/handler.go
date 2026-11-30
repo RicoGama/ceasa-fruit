@@ -19,6 +19,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
 	"github.com/RicoGama/ceasa-fruit/api/internal/receivable"
+	"github.com/RicoGama/ceasa-fruit/api/internal/stock"
 )
 
 // ---------------------------------------------------------------------------
@@ -49,6 +50,7 @@ type Sale struct {
 
 // SaleItem: uma linha da venda.
 type SaleItem struct {
+	ID            int64              `json:"id"`
 	ProductID     int64              `json:"productId"`
 	ProductName   string             `json:"productName" example:"Banana prata (2ª)"`
 	UnitKind      string             `json:"unitKind" enum:"stock,kg,packaging"`
@@ -61,6 +63,18 @@ type SaleItem struct {
 	Gross         money.Money        `json:"gross" doc:"Quantity × unit price"`
 	Discount      money.Money        `json:"discount"`
 	Total         money.Money        `json:"total"`
+	Lots          []SaleItemLot      `json:"lots" doc:"Lots it left from (after separating/delivering)"`
+	Missing       *quantity.Quantity `json:"missing" doc:"Stock units that were not in stock when it left"`
+}
+
+// SaleItemLot: de que lote saiu (parte de) um item.
+type SaleItemLot struct {
+	LotID      int64             `json:"lotId"`
+	Code       string            `json:"code"`
+	Quantity   quantity.Quantity `json:"quantity"`
+	ReceivedOn string            `json:"receivedOn" format:"date"`
+	Weekday    string            `json:"weekday"`
+	Location   string            `json:"location"`
 }
 
 // SaleInstallment: uma parcela do pagamento.
@@ -224,8 +238,15 @@ type statusInput struct {
 	Body struct {
 		Action  string  `json:"action" enum:"separate,deliver,cancel"`
 		Reason  *string `json:"reason,omitempty" maxLength:"300" doc:"Cancel: why"`
+		Picks   []Pick  `json:"picks,omitempty" maxItems:"200" doc:"Separate/deliver: the lot read on the label for some items; the others leave from the lot that expires first"`
 		Version int32   `json:"version" minimum:"1"`
 	}
+}
+
+// Pick: o lote lido na etiqueta para um item.
+type Pick struct {
+	SaleItemID int64 `json:"saleItemId" minimum:"1"`
+	LotID      int64 `json:"lotId" minimum:"1"`
 }
 
 type listInput struct {
@@ -285,6 +306,7 @@ func Register(api huma.API, database postgres.DB) {
 		Description: "Only the actions in `actions` are accepted. A delivered sale is not cancelled: it is undone by a return.",
 		Tags:        tags,
 	}, auth.SalesEdit), h.setStatus)
+	registerPicking(api, h)
 }
 
 func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) {
@@ -389,6 +411,11 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 		if err := tx.SetSaleCreditOverride(ctx, db.SetSaleCreditOverrideParams{ID: id, CreditOverrideBy: p.creditOverrideBy}); err != nil {
 			return err
 		}
+		if status == StatusDelivered { // balcão: o cliente leva agora, o estoque sai agora
+			if _, err := stock.Allocate(ctx, tx, id, nil, actor(ctx)); err != nil {
+				return err
+			}
+		}
 		out, err = load(ctx, tx, id)
 		return err
 	})
@@ -480,6 +507,24 @@ func (h *handler) setStatus(ctx context.Context, in *statusInput) (*detailOutput
 			}
 		}
 		next, ok := Next(cur.Status, b.Action)
+		if ok {
+			// Estoque: sai na separação (ou na entrega direta) e volta se a
+			// venda separada for cancelada.
+			switch {
+			case cur.Status == StatusConfirmed && (next == StatusSeparated || next == StatusDelivered):
+				picks := map[int64]int64{}
+				for _, p := range b.Picks {
+					picks[p.SaleItemID] = p.LotID
+				}
+				if _, err := stock.Allocate(ctx, tx, in.ID, picks, actor(ctx)); err != nil {
+					return err
+				}
+			case cur.Status == StatusSeparated && next == StatusCancelled:
+				if err := stock.Release(ctx, tx, in.ID, actor(ctx)); err != nil {
+					return err
+				}
+			}
+		}
 		if !ok {
 			if cur.Status == StatusDelivered && b.Action == ActionCancel {
 				return huma.Error409Conflict("a delivered sale cannot be cancelled; register a return instead")
@@ -824,10 +869,32 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 	}
 	for _, it := range items {
 		out.Items = append(out.Items, SaleItem{
-			ProductID: it.ProductID, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
+			ID: it.ID, ProductID: it.ProductID, Lots: []SaleItemLot{}, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
 			UnitKind: it.UnitKind, PackagingID: it.PackagingID, UnitLabel: it.UnitLabel, Quantity: it.Quantity,
 			StockQuantity: it.StockQuantity, UnitPrice: it.UnitPrice, ListPrice: it.ListPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
 		})
+	}
+	// De que lotes saiu (depois de separada ou entregue) e o que faltou.
+	lots, err := tx.ListSaleLots(ctx, id)
+	if err != nil {
+		return SaleDetail{}, err
+	}
+	for i := range out.Items {
+		it := &out.Items[i]
+		var got quantity.Quantity
+		for _, l := range lots {
+			if l.SaleItemID == it.ID {
+				it.Lots = append(it.Lots, SaleItemLot{
+					LotID: l.LotID, Code: stock.Code(l.LotID), Quantity: l.Quantity, ReceivedOn: l.ReceivedOn.Format(time.DateOnly),
+					Weekday: stock.Weekday(l.ReceivedOn), Location: l.LocationName,
+				})
+				got = got.Add(l.Quantity)
+			}
+		}
+		if (r.Status == StatusSeparated || r.Status == StatusDelivered) && it.StockQuantity != nil && *it.StockQuantity > got {
+			m := it.StockQuantity.Sub(got)
+			it.Missing = &m
+		}
 	}
 	inst, err := tx.ListSaleInstallments(ctx, id)
 	if err != nil {

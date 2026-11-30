@@ -24,11 +24,12 @@ interface Row {
   discount: number | null
   quotes: PriceQuote[] // preços sugeridos do produto para o cliente
   priceTouched: boolean // a pessoa digitou o preço: não troca mais sozinho
+  available: number | null // estoque disponível do produto (saldo − pedidos)
 }
 
 const today = () => new Date().toLocaleDateString('sv-SE')
 let nextKey = 1
-const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', quantity: 1, unitPrice: null, discount: null, quotes: [], priceTouched: false })
+const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', quantity: 1, unitPrice: null, discount: null, quotes: [], priceTouched: false, available: null })
 
 const s = props.sale
 const form = reactive({
@@ -53,7 +54,35 @@ async function pickProduct(row: Row, p: PickedProduct | null) {
   row.info = p ? await productInfo(p.id) : null
   row.unit = 'stock'
   row.priceTouched = false
-  await loadQuotes(row)
+  await Promise.all([loadQuotes(row), loadAvailability(row)])
+}
+
+// --- Estoque: vende sem estoque, mas avisa ---------------------------------------------
+async function loadAvailability(row: Row) {
+  row.available = null
+  if (!row.product) return
+  const { data } = await api.GET('/stock/products/{id}/availability', {
+    params: { path: { id: row.product.id }, query: { excludeSaleId: props.sale?.id } },
+  })
+  row.available = data ? Number(data.available) : null
+}
+// A quantidade da linha em unidades de estoque (igual à conta da API).
+function stockQty(row: Row): number | null {
+  const i = row.info
+  if (!i || !row.quantity) return null
+  if (row.unit === 'stock') return row.quantity
+  if (row.unit === 'kg') return i.stockUnit === 'kg' ? row.quantity : i.nominalWeightKg ? row.quantity / Number(i.nominalWeightKg) : null
+  const p = i.packagings.find(x => `pk:${x.id}` === row.unit)
+  return p?.quantity ? row.quantity * Number(p.quantity) : null
+}
+function stockHint(row: Row) {
+  if (row.available == null || !row.info) return ''
+  const u = stockUnitShort[row.info.stockUnit]
+  return `estoque: ${row.available.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${u} disponíveis`
+}
+const overStock = (row: Row) => {
+  const q = stockQty(row)
+  return q != null && row.available != null && q > row.available + 1e-9
 }
 const unitItems = (row: Row) => units.options(row.info)
 
@@ -136,8 +165,12 @@ if (s) {
     discount: Number(it.discount) || null,
     quotes: [],
     priceTouched: true, // o preço gravado fica; o sugerido só aparece como dica
+    available: null,
   })))
-  for (const r of rows.value) loadQuotes(r)
+  for (const r of rows.value) {
+    loadQuotes(r)
+    loadAvailability(r)
+  }
 }
 
 // --- Totais -----------------------------------------------------------------------------
@@ -363,6 +396,11 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
                 <div class="min-w-0 text-muted">
                   <p v-if="unitHint(row)">
                     {{ unitHint(row) }}
+                  </p>
+                  <p v-if="stockHint(row)" :class="overStock(row) ? 'text-warning' : ''" data-testid="stock-hint">
+                    {{ stockHint(row) }}<template v-if="overStock(row)">
+                      · acima do estoque (vende assim mesmo)
+                    </template>
                   </p>
                   <p :class="belowList(row) ? 'text-warning' : ''" data-testid="price-hint">
                     {{ priceHint(row) }}<template v-if="belowList(row)">

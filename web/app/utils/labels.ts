@@ -316,3 +316,58 @@ export const cashMovementLabels = {
   supply: 'Suprimento',
   withdrawal: 'Sangria',
 } as const
+
+// --- Estoque por lote ---------------------------------------------------------------
+
+export const lotStateLabels = {
+  ok: 'No prazo',
+  attention: 'Atenção',
+  critical: 'Crítico',
+  expired: 'Vencido',
+  empty: 'Sem estoque',
+} as const
+
+export const lotStateColors = {
+  ok: 'success',
+  attention: 'warning',
+  critical: 'error',
+  expired: 'error',
+  empty: 'neutral',
+} as const
+
+// Cor do dia da entrada: a mesma da etiqueta (rolo colorido de cada dia).
+export const weekdayLabels = {
+  sunday: 'Domingo',
+  monday: 'Segunda',
+  tuesday: 'Terça',
+  wednesday: 'Quarta',
+  thursday: 'Quinta',
+  friday: 'Sexta',
+  saturday: 'Sábado',
+} as const
+
+export const weekdayColors: Record<keyof typeof weekdayLabels, { bg: string, text: string, name: string }> = {
+  monday: { bg: '#dc2626', text: '#ffffff', name: 'vermelho' },
+  tuesday: { bg: '#2563eb', text: '#ffffff', name: 'azul' },
+  wednesday: { bg: '#facc15', text: '#1f2937', name: 'amarelo' },
+  thursday: { bg: '#16a34a', text: '#ffffff', name: 'verde' },
+  friday: { bg: '#f97316', text: '#ffffff', name: 'laranja' },
+  saturday: { bg: '#9333ea', text: '#ffffff', name: 'roxo' },
+  sunday: { bg: '#6b7280', text: '#ffffff', name: 'cinza' },
+}
+
+export const lossReasonLabels = {
+  damaged: 'Amassado / caiu',
+  overripe: 'Passou do ponto',
+  rotten: 'Podre',
+  temperature: 'Temperatura da câmara',
+  other: 'Outro',
+} as const
+
+export const stockMovementLabels = {
+  entry: 'Entrada',
+  sale: 'Venda',
+  sale_return: 'Volta de venda cancelada',
+  loss: 'Perda',
+  adjustment: 'Ajuste de contagem',
+} as const

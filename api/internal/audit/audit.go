@@ -52,6 +52,9 @@ var entityPermissions = map[string][]auth.Permission{
 	"price_table": {auth.SalesView},
 	// caixa do turno: quem vê as contas a receber
 	"cash_session": {auth.ReceivablesView},
+	// estoque: o lote (com as movimentações) e a entrada de mercadoria
+	"lot":         {auth.StockView},
+	"stock_entry": {auth.StockView},
 }
 
 // Campos que apontam para outro cadastro: a resposta traz o nome em refs.
@@ -69,6 +72,8 @@ var refFields = map[string]string{
 	"customer_id":             "party",
 	"salesperson_id":          "user",
 	"price_table_id":          "price_table",
+	"location_id":             "stock_location",
+	"entry_id":                "stock_entry",
 	"reversed_by":             "user",
 	"user_id":                 "user",
 	"created_by":              "user",
@@ -106,7 +111,7 @@ type AuditEvent struct {
 	ID         int64         `json:"id" doc:"Id of the newest row of the event (for keys and pagination)"`
 	OccurredAt time.Time     `json:"occurredAt"`
 	Actor      *AuditRef     `json:"actor" doc:"null = the system (sync, seed, script)"`
-	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session"`
+	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry"`
 	EntityID   int64         `json:"entityId"`
 	EntityName string        `json:"entityName"`
 	Changes    []AuditChange `json:"changes"`
@@ -125,7 +130,7 @@ type historyBody struct {
 type historyOutput struct{ Body historyBody }
 
 type entityInput struct {
-	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session"`
+	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry"`
 	EntityID   int64  `path:"entityId" minimum:"1"`
 	Before     int64  `query:"before" minimum:"0" doc:"Only rows older than this id"`
 }
@@ -133,7 +138,7 @@ type entityInput struct {
 type listInput struct {
 	Days       int32  `query:"days" minimum:"1" maximum:"366" default:"7"`
 	ActorID    int64  `query:"actorId" minimum:"0" doc:"Only changes made by this user"`
-	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,all" default:"all"`
+	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,all" default:"all"`
 	Before     int64  `query:"before" minimum:"0"`
 }
 
@@ -369,6 +374,10 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCompanyNames(ctx, list))(func(r db.AuditCompanyNamesRow) { add(r.ID, r.Name) })
 		case "certificate":
 			err = collect(tx.AuditCertificateNames(ctx, list))(func(r db.AuditCertificateNamesRow) { add(r.ID, r.Name) })
+		case "lot":
+			err = collect(tx.AuditLotNames(ctx, list))(func(r db.AuditLotNamesRow) { add(r.ID, r.Name) })
+		case "stock_entry":
+			err = collect(tx.AuditStockEntryNames(ctx, list))(func(r db.AuditStockEntryNamesRow) { add(r.ID, r.Name) })
 		case "cash_session":
 			err = collect(tx.AuditCashSessionNames(ctx, list))(func(r db.AuditCashSessionNamesRow) { add(r.ID, r.Name) })
 		case "price_table":

@@ -935,6 +935,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sales/{id}/picking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picking list: from which lots each item should leave
+         * @description Suggestion only, nothing is reserved: the stock leaves when the sale is separated (or delivered).
+         */
+        get: operations["sale-picking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sales/{id}/receipts": {
         parameters: {
             query?: never;
@@ -1004,6 +1024,163 @@ export interface paths {
         post?: never;
         /** Deactivate a stock location */
         delete: operations["deactivate-stock-location"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goods entries, newest first */
+        get: operations["list-stock-entries"];
+        put?: never;
+        /**
+         * Register goods received: each line becomes a lot
+         * @description The lot expires after the product's shelf life, counted from the entry. Purchase mode and commission default to the supplier's.
+         */
+        post: operations["create-stock-entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A goods entry with its lots */
+        get: operations["get-stock-entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lots, the ones that expire first first */
+        get: operations["list-lots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A lot with its movements */
+        get: operations["get-lot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inventory: set the counted quantity (the difference becomes an adjustment) */
+        post: operations["count-lot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a lot to another location (box, cold room...) */
+        put: operations["move-lot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a loss (damaged, overripe...) */
+        post: operations["register-loss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock of each active product: balance, reserved, oldest lot, next expiry */
+        get: operations["stock-by-product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/products/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of a product is available (balance − confirmed orders) */
+        get: operations["product-availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1268,7 +1445,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -1289,6 +1466,29 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        AvailabilityOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AvailabilityOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            available: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            balance: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            reserved: string;
         };
         BankAccount: {
             /** @enum {string} */
@@ -1748,6 +1948,20 @@ export interface components {
             /** @description e.g. owner, manager, driver */
             role?: string;
         };
+        CountInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CountInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description What was counted in the lot now
+             * @example 12.5
+             */
+            counted: string;
+            notes?: string;
+        };
         CreateInputBody: {
             /**
              * Format: uri
@@ -1887,7 +2101,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -2267,6 +2481,43 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        EntriesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/EntriesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["StockEntrySummary"][];
+        };
+        EntryInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/EntryInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Consignment: empty = the supplier's
+             * @example 12.5
+             */
+            consignmentCommission?: string;
+            documentNumber?: string;
+            lines: components["schemas"]["StockEntryLineInput"][];
+            notes?: string;
+            /**
+             * @description Empty = the supplier's default
+             * @enum {string}
+             */
+            purchaseMode?: "direct" | "consignment";
+            /**
+             * Format: date
+             * @description Empty = today
+             */
+            receivedOn?: string;
+            /** Format: int64 */
+            supplierId: number;
+        };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
             location?: string;
@@ -2604,6 +2855,18 @@ export interface components {
             name: string;
             notes?: string;
         };
+        LocationInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LocationInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            locationId: number;
+            /** Format: int32 */
+            version: number;
+        };
         LoginInputBody: {
             /**
              * Format: uri
@@ -2613,6 +2876,159 @@ export interface components {
             readonly $schema?: string;
             email: string;
             password: string;
+        };
+        LossInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LossInputBody.json
+             */
+            readonly $schema?: string;
+            notes?: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** @enum {string} */
+            reason: "damaged" | "overripe" | "rotten" | "temperature" | "other";
+        };
+        Lot: {
+            /** Format: int64 */
+            ageDays: number;
+            /**
+             * @description Average weight of one stock unit of this lot
+             * @example 12.5
+             */
+            avgWeightKg: string;
+            /**
+             * @description Left in stock
+             * @example 12.5
+             */
+            balance: string;
+            /**
+             * @description Code on the label and in the QR Code
+             * @example L123
+             */
+            code: string;
+            /** Format: int64 */
+            entryId: number;
+            /** Format: date */
+            expiresOn: string | null;
+            /** Format: int64 */
+            id: number;
+            location: components["schemas"]["StockRef"];
+            product: components["schemas"]["StockRef"];
+            /** @enum {string} */
+            purchaseMode: "direct" | "consignment";
+            /**
+             * @description Received
+             * @example 12.5
+             */
+            quantity: string;
+            /** Format: date */
+            receivedOn: string;
+            /** @enum {string} */
+            state: "ok" | "attention" | "critical" | "expired";
+            stockUnit: string;
+            supplier: components["schemas"]["StockRef"];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitCost: string;
+            /** Format: int32 */
+            version: number;
+            /**
+             * @description Day of the entry: the label color
+             * @enum {string}
+             */
+            weekday: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
+            /**
+             * @description Total weight received
+             * @example 12.5
+             */
+            weightKg: string;
+        };
+        LotDetail: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LotDetail.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            ageDays: number;
+            /**
+             * @description Average weight of one stock unit of this lot
+             * @example 12.5
+             */
+            avgWeightKg: string;
+            /**
+             * @description Left in stock
+             * @example 12.5
+             */
+            balance: string;
+            /**
+             * @description Code on the label and in the QR Code
+             * @example L123
+             */
+            code: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            consignmentCommission: string;
+            documentNumber: string | null;
+            /** Format: int64 */
+            entryId: number;
+            /** Format: date */
+            expiresOn: string | null;
+            /** Format: int64 */
+            id: number;
+            location: components["schemas"]["StockRef"];
+            movements: components["schemas"]["StockMovement"][];
+            notes: string | null;
+            product: components["schemas"]["StockRef"];
+            /** @enum {string} */
+            purchaseMode: "direct" | "consignment";
+            /**
+             * @description Received
+             * @example 12.5
+             */
+            quantity: string;
+            /** Format: date */
+            receivedOn: string;
+            /** @enum {string} */
+            state: "ok" | "attention" | "critical" | "expired";
+            stockUnit: string;
+            supplier: components["schemas"]["StockRef"];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitCost: string;
+            /** Format: int32 */
+            version: number;
+            /**
+             * @description Day of the entry: the label color
+             * @enum {string}
+             */
+            weekday: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
+            /**
+             * @description Total weight received
+             * @example 12.5
+             */
+            weightKg: string;
+        };
+        LotsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LotsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Lot"][];
         };
         Me: {
             /**
@@ -2813,6 +3229,67 @@ export interface components {
             id: number;
             name: string;
         };
+        Pick: {
+            /** Format: int64 */
+            lotId: number;
+            /** Format: int64 */
+            saleItemId: number;
+        };
+        PickLot: {
+            code: string;
+            location: string;
+            /** Format: int64 */
+            lotId: number;
+            /**
+             * @description Plan: how much to take. Options: balance of the lot
+             * @example 12.5
+             */
+            quantity: string;
+            /** Format: date */
+            receivedOn: string;
+            /** @enum {string} */
+            state: "ok" | "attention" | "critical" | "expired";
+            supplier: string;
+            /** @description Label color */
+            weekday: string;
+        };
+        PickingLine: {
+            /** @description Every lot of the product with balance (to choose the one read on the label) */
+            options: components["schemas"]["PickLot"][];
+            /** @description Suggested: the lots that expire first */
+            plan: components["schemas"]["PickLot"][];
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** Format: int64 */
+            saleItemId: number;
+            /**
+             * @description Not in stock
+             * @example 12.5
+             */
+            shortfall: string;
+            /**
+             * @description Empty = packaging that varies: no automatic stock withdrawal
+             * @example 12.5
+             */
+            stockQuantity: string;
+            stockUnit: string;
+            unitLabel: string;
+        };
+        PickingOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PickingOutputBody.json
+             */
+            readonly $schema?: string;
+            lines: components["schemas"]["PickingLine"][];
+        };
         PriceQuote: {
             /**
              * Format: date
@@ -2944,6 +3421,8 @@ export interface components {
             origin: number;
             packagings: components["schemas"]["Packaging"][];
             sellsByWeight: boolean;
+            /** Format: int32 */
+            shelfLifeDays: number | null;
             /** @enum {string} */
             stockUnit: "box" | "kg" | "unit" | "dozen" | "bag" | "bunch" | "tray" | "pack";
             /** Format: date-time */
@@ -2986,12 +3465,51 @@ export interface components {
             /** @description Can be sold per kg (uses the average weight) */
             sellsByWeight?: boolean;
             /**
+             * Format: int32
+             * @description Days it lasts after arriving (the lot expires after it)
+             */
+            shelfLifeDays?: number;
+            /**
              * @description What is counted in stock
              * @enum {string}
              */
             stockUnit: "box" | "kg" | "unit" | "dozen" | "bag" | "bunch" | "tray" | "pack";
             /** @description e.g. Italiano */
             variety?: string;
+        };
+        ProductStock: {
+            /**
+             * @description Balance − reserved (can be negative)
+             * @example 12.5
+             */
+            available: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            balance: string;
+            category: string;
+            /** Format: int32 */
+            lots: number;
+            /** Format: date */
+            nextExpiry: string | null;
+            /** Format: date */
+            oldestReceived: string | null;
+            oldestWeekday: string | null;
+            product: components["schemas"]["StockRef"];
+            /**
+             * @description In confirmed orders, not separated yet
+             * @example 12.5
+             */
+            reserved: string;
+            /** Format: int32 */
+            shelfLifeDays: number | null;
+            /**
+             * @description Of the lot that expires first
+             * @enum {string}
+             */
+            state: "ok" | "attention" | "critical" | "expired" | "empty";
+            stockUnit: string;
         };
         ProductSummary: {
             active: boolean;
@@ -3076,6 +3594,11 @@ export interface components {
             /** @description Can be sold per kg (uses the average weight) */
             sellsByWeight?: boolean;
             /**
+             * Format: int32
+             * @description Days it lasts after arriving (the lot expires after it)
+             */
+            shelfLifeDays?: number;
+            /**
              * @description What is counted in stock
              * @enum {string}
              */
@@ -3087,6 +3610,15 @@ export interface components {
              * @description The version read; 409 if someone saved in between
              */
             version: number;
+        };
+        ProductsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ProductsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["ProductStock"][];
         };
         QuoteOutputBody: {
             /**
@@ -3289,7 +3821,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -3309,7 +3841,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -3332,7 +3864,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -3480,11 +4012,20 @@ export interface components {
              * @example 1234.56
              */
             gross: string;
+            /** Format: int64 */
+            id: number;
             /**
              * @description Price list at the time of the sale (daily price with the customer's table)
              * @example 1234.56
              */
             listPrice: string;
+            /** @description Lots it left from (after separating/delivering) */
+            lots: components["schemas"]["SaleItemLot"][];
+            /**
+             * @description Stock units that were not in stock when it left
+             * @example 12.5
+             */
+            missing: string;
             /** Format: int64 */
             packagingId: number | null;
             /** Format: int64 */
@@ -3544,6 +4085,20 @@ export interface components {
              * @example 1234.56
              */
             unitPrice: string;
+        };
+        SaleItemLot: {
+            code: string;
+            location: string;
+            /** Format: int64 */
+            lotId: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** Format: date */
+            receivedOn: string;
+            weekday: string;
         };
         SalePaymentTerm: {
             /** Format: int64 */
@@ -3614,6 +4169,8 @@ export interface components {
             readonly $schema?: string;
             /** @enum {string} */
             action: "separate" | "deliver" | "cancel";
+            /** @description Separate/deliver: the lot read on the label for some items; the others leave from the lot that expires first */
+            picks?: components["schemas"]["Pick"][];
             /** @description Cancel: why */
             reason?: string;
             /** Format: int32 */
@@ -3628,6 +4185,71 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+        };
+        StockEntry: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StockEntry.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            consignmentCommission: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            documentNumber: string | null;
+            /** Format: int64 */
+            id: number;
+            lots: components["schemas"]["Lot"][];
+            notes: string | null;
+            /** @enum {string} */
+            purchaseMode: "direct" | "consignment";
+            /** Format: date */
+            receivedOn: string;
+            supplier: components["schemas"]["StockRef"];
+        };
+        StockEntryLineInput: {
+            /**
+             * Format: int64
+             * @description Empty = the default location
+             */
+            locationId?: number;
+            notes?: string;
+            /** Format: int64 */
+            productId: number;
+            /**
+             * @description In stock units (boxes...)
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Cost per stock unit (direct purchase)
+             * @example 1234.56
+             */
+            unitCost?: string;
+            /**
+             * @description Total weight, if known (from the supplier's invoice or the scale)
+             * @example 12.5
+             */
+            weightKg?: string;
+        };
+        StockEntrySummary: {
+            /** Format: date-time */
+            createdAt: string;
+            documentNumber: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lots: number;
+            /** @enum {string} */
+            purchaseMode: "direct" | "consignment";
+            /** Format: date */
+            receivedOn: string;
+            supplier: string;
         };
         StockLocation: {
             /**
@@ -3660,6 +4282,32 @@ export interface components {
             updatedAt: string;
             /** Format: int32 */
             version: number;
+        };
+        StockMovement: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "entry" | "sale" | "sale_return" | "loss" | "adjustment";
+            notes: string | null;
+            /**
+             * @description + in, − out
+             * @example 12.5
+             */
+            quantity: string;
+            /** @enum {string|null} */
+            reason: "damaged" | "overripe" | "rotten" | "temperature" | "other" | null;
+            /** Format: int64 */
+            saleId: number | null;
+            /** Format: int64 */
+            saleNumber: number | null;
+        };
+        StockRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         Supplier: {
             /**
@@ -4364,7 +5012,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "all";
                 before?: number;
             };
             header?: never;
@@ -4401,7 +5049,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry";
                 entityId: number;
             };
             cookie?: never;
@@ -6768,6 +7416,37 @@ export interface operations {
             };
         };
     };
+    "sale-picking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickingOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-sale-receipts": {
         parameters: {
             query?: never;
@@ -6981,6 +7660,340 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-stock-entries": {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntriesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-stock-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-stock-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockEntry"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-lots": {
+        parameters: {
+            query?: {
+                productId?: number;
+                locationId?: number;
+                entryId?: number;
+                /** @description Also lots with no balance */
+                all?: boolean;
+                /** @description Lot code (L123), product or supplier */
+                search?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "count-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CountInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "move-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "register-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "stock-by-product": {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "product-availability": {
+        parameters: {
+            query?: {
+                /** @description The sale being edited (its items do not count as reserved) */
+                excludeSaleId?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityOutputBody"];
+                };
             };
             /** @description Error */
             default: {

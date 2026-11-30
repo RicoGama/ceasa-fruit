@@ -38,10 +38,10 @@ const createProduct = `-- name: CreateProduct :one
 
 INSERT INTO products (
     code, name, variety, grade, category, stock_unit, nominal_weight_kg,
-    sells_by_weight, ncm, origin, active, notes
+    sells_by_weight, ncm, origin, active, notes, shelf_life_days
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11, $12
+    $8, $9, $10, $11, $12, $13
 )
 RETURNING id
 `
@@ -59,6 +59,7 @@ type CreateProductParams struct {
 	Origin          int16
 	Active          bool
 	Notes           *string
+	ShelfLifeDays   *int16
 }
 
 // Cadastro de produtos e suas embalagens.
@@ -76,6 +77,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (i
 		arg.Origin,
 		arg.Active,
 		arg.Notes,
+		arg.ShelfLifeDays,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -137,7 +139,7 @@ func (q *Queries) DeleteProductPackagingsExcept(ctx context.Context, arg DeleteP
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, code, name, variety, grade, category, stock_unit, nominal_weight_kg, sells_by_weight, ncm, origin, active, notes, version, created_at, updated_at FROM products WHERE id = $1
+SELECT id, code, name, variety, grade, category, stock_unit, nominal_weight_kg, sells_by_weight, ncm, origin, active, notes, version, created_at, updated_at, shelf_life_days FROM products WHERE id = $1
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id int64) (Product, error) {
@@ -160,6 +162,7 @@ func (q *Queries) GetProduct(ctx context.Context, id int64) (Product, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShelfLifeDays,
 	)
 	return i, err
 }
@@ -197,7 +200,7 @@ func (q *Queries) ListProductPackagings(ctx context.Context, productID int64) ([
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT id, code, name, variety, grade, category, stock_unit, nominal_weight_kg, sells_by_weight, ncm, origin, active, notes, version, created_at, updated_at FROM products
+SELECT id, code, name, variety, grade, category, stock_unit, nominal_weight_kg, sells_by_weight, ncm, origin, active, notes, version, created_at, updated_at, shelf_life_days FROM products
 WHERE ($1::text IS NULL
        OR unaccent(name || ' ' || coalesce(variety, '') || ' ' || coalesce(grade, ''))
           ILIKE '%' || like_escape(unaccent($1)) || '%'
@@ -248,6 +251,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ShelfLifeDays,
 		); err != nil {
 			return nil, err
 		}
@@ -265,8 +269,9 @@ SET code = $1, name = $2, variety = $3, grade = $4,
     category = $5, stock_unit = $6,
     nominal_weight_kg = $7, sells_by_weight = $8,
     ncm = $9, origin = $10, active = $11, notes = $12,
+    shelf_life_days = $13,
     version = version + 1, updated_at = now()
-WHERE id = $13 AND version = $14
+WHERE id = $14 AND version = $15
 `
 
 type UpdateProductParams struct {
@@ -282,6 +287,7 @@ type UpdateProductParams struct {
 	Origin          int16
 	Active          bool
 	Notes           *string
+	ShelfLifeDays   *int16
 	ID              int64
 	Version         int32
 }
@@ -301,6 +307,7 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (i
 		arg.Origin,
 		arg.Active,
 		arg.Notes,
+		arg.ShelfLifeDays,
 		arg.ID,
 		arg.Version,
 	)

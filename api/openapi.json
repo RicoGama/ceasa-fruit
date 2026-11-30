@@ -278,7 +278,9 @@
               "check",
               "sale",
               "price_table",
-              "cash_session"
+              "cash_session",
+              "lot",
+              "stock_entry"
             ],
             "type": "string"
           },
@@ -336,6 +338,50 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "AvailabilityOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AvailabilityOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "available": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "balance": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "reserved": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "balance",
+          "reserved",
+          "available"
         ],
         "type": "object"
       },
@@ -1729,6 +1775,36 @@
         ],
         "type": "object"
       },
+      "CountInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CountInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "counted": {
+            "description": "What was counted in the lot now",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "counted"
+        ],
+        "type": "object"
+      },
       "CreateInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -2068,6 +2144,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "stock.view",
+                "stock.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -3185,6 +3263,91 @@
         ],
         "type": "object"
       },
+      "EntriesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EntriesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockEntrySummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "EntryInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EntryInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "consignmentCommission": {
+            "description": "Consignment: empty = the supplier's",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "documentNumber": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/StockEntryLineInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "purchaseMode": {
+            "description": "Empty = the supplier's default",
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "receivedOn": {
+            "description": "Empty = today",
+            "format": "date",
+            "type": "string"
+          },
+          "supplierId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "supplierId",
+          "lines"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -3999,6 +4162,35 @@
         ],
         "type": "object"
       },
+      "LocationInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LocationInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "locationId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "locationId",
+          "version"
+        ],
+        "type": "object"
+      },
       "LoginInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4023,6 +4215,394 @@
         "required": [
           "email",
           "password"
+        ],
+        "type": "object"
+      },
+      "LossInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LossInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "damaged",
+              "overripe",
+              "rotten",
+              "temperature",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "Lot": {
+        "additionalProperties": false,
+        "properties": {
+          "ageDays": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "avgWeightKg": {
+            "description": "Average weight of one stock unit of this lot",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "balance": {
+            "description": "Left in stock",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "code": {
+            "description": "Code on the label and in the QR Code",
+            "examples": [
+              "L123"
+            ],
+            "type": "string"
+          },
+          "entryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expiresOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "product": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "purchaseMode": {
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Received",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "attention",
+              "critical",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "unitCost": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weekday": {
+            "description": "Day of the entry: the label color",
+            "enum": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ],
+            "type": "string"
+          },
+          "weightKg": {
+            "description": "Total weight received",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "entryId",
+          "product",
+          "stockUnit",
+          "supplier",
+          "location",
+          "purchaseMode",
+          "receivedOn",
+          "weekday",
+          "ageDays",
+          "expiresOn",
+          "state",
+          "quantity",
+          "balance",
+          "weightKg",
+          "avgWeightKg",
+          "unitCost",
+          "version"
+        ],
+        "type": "object"
+      },
+      "LotDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LotDetail.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "ageDays": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "avgWeightKg": {
+            "description": "Average weight of one stock unit of this lot",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "balance": {
+            "description": "Left in stock",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "code": {
+            "description": "Code on the label and in the QR Code",
+            "examples": [
+              "L123"
+            ],
+            "type": "string"
+          },
+          "consignmentCommission": {
+            "description": "Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expiresOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "movements": {
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "purchaseMode": {
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Received",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "attention",
+              "critical",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "unitCost": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weekday": {
+            "description": "Day of the entry: the label color",
+            "enum": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ],
+            "type": "string"
+          },
+          "weightKg": {
+            "description": "Total weight received",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "consignmentCommission",
+          "documentNumber",
+          "notes",
+          "movements",
+          "id",
+          "code",
+          "entryId",
+          "product",
+          "stockUnit",
+          "supplier",
+          "location",
+          "purchaseMode",
+          "receivedOn",
+          "weekday",
+          "ageDays",
+          "expiresOn",
+          "state",
+          "quantity",
+          "balance",
+          "weightKg",
+          "avgWeightKg",
+          "unitCost",
+          "version"
+        ],
+        "type": "object"
+      },
+      "LotsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LotsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Lot"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -4641,6 +5221,177 @@
         ],
         "type": "object"
       },
+      "Pick": {
+        "additionalProperties": false,
+        "properties": {
+          "lotId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "saleItemId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "saleItemId",
+          "lotId"
+        ],
+        "type": "object"
+      },
+      "PickLot": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "lotId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "Plan: how much to take. Options: balance of the lot",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "attention",
+              "critical",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "weekday": {
+            "description": "Label color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lotId",
+          "code",
+          "quantity",
+          "receivedOn",
+          "weekday",
+          "location",
+          "supplier",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PickingLine": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "description": "Every lot of the product with balance (to choose the one read on the label)",
+            "items": {
+              "$ref": "#/components/schemas/PickLot"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "description": "Suggested: the lots that expire first",
+            "items": {
+              "$ref": "#/components/schemas/PickLot"
+            },
+            "type": "array"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "saleItemId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shortfall": {
+            "description": "Not in stock",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockQuantity": {
+            "description": "Empty = packaging that varies: no automatic stock withdrawal",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "saleItemId",
+          "productId",
+          "productName",
+          "unitLabel",
+          "quantity",
+          "stockQuantity",
+          "stockUnit",
+          "plan",
+          "shortfall",
+          "options"
+        ],
+        "type": "object"
+      },
+      "PickingOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PickingOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PickingLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "type": "object"
+      },
       "PriceQuote": {
         "additionalProperties": false,
         "properties": {
@@ -4999,6 +5750,15 @@
           "sellsByWeight": {
             "type": "boolean"
           },
+          "shelfLifeDays": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "stockUnit": {
             "enum": [
               "box",
@@ -5038,6 +5798,7 @@
           "stockUnit",
           "nominalWeightKg",
           "sellsByWeight",
+          "shelfLifeDays",
           "ncm",
           "origin",
           "active",
@@ -5126,6 +5887,13 @@
             "description": "Can be sold per kg (uses the average weight)",
             "type": "boolean"
           },
+          "shelfLifeDays": {
+            "description": "Days it lasts after arriving (the lot expires after it)",
+            "format": "int32",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
           "stockUnit": {
             "description": "What is counted in stock",
             "enum": [
@@ -5150,6 +5918,103 @@
           "name",
           "category",
           "stockUnit"
+        ],
+        "type": "object"
+      },
+      "ProductStock": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "Balance − reserved (can be negative)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "balance": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "lots": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextExpiry": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oldestReceived": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oldestWeekday": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "reserved": {
+            "description": "In confirmed orders, not separated yet",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "shelfLifeDays": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "Of the lot that expires first",
+            "enum": [
+              "ok",
+              "attention",
+              "critical",
+              "expired",
+              "empty"
+            ],
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "category",
+          "stockUnit",
+          "shelfLifeDays",
+          "balance",
+          "reserved",
+          "available",
+          "lots",
+          "oldestReceived",
+          "oldestWeekday",
+          "nextExpiry",
+          "state"
         ],
         "type": "object"
       },
@@ -5404,6 +6269,13 @@
             "description": "Can be sold per kg (uses the average weight)",
             "type": "boolean"
           },
+          "shelfLifeDays": {
+            "description": "Days it lasts after arriving (the lot expires after it)",
+            "format": "int32",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
           "stockUnit": {
             "description": "What is counted in stock",
             "enum": [
@@ -5435,6 +6307,30 @@
           "name",
           "category",
           "stockUnit"
+        ],
+        "type": "object"
+      },
+      "ProductsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ProductsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductStock"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -5970,6 +6866,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "stock.view",
+                "stock.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -6054,6 +6952,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "stock.view",
+                "stock.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -6145,6 +7045,8 @@
                 "fleet.edit",
                 "payment_terms.edit",
                 "stock_locations.edit",
+                "stock.view",
+                "stock.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -6597,12 +7499,31 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
           "listPrice": {
             "description": "Price list at the time of the sale (daily price with the customer's table)",
             "examples": [
               "1234.56"
             ],
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "lots": {
+            "description": "Lots it left from (after separating/delivering)",
+            "items": {
+              "$ref": "#/components/schemas/SaleItemLot"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "description": "Stock units that were not in stock when it left",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
             "type": "string"
           },
           "packagingId": {
@@ -6670,6 +7591,7 @@
           }
         },
         "required": [
+          "id",
           "productId",
           "productName",
           "unitKind",
@@ -6681,7 +7603,9 @@
           "listPrice",
           "gross",
           "discount",
-          "total"
+          "total",
+          "lots",
+          "missing"
         ],
         "type": "object"
       },
@@ -6738,6 +7662,45 @@
           "unitKind",
           "quantity",
           "unitPrice"
+        ],
+        "type": "object"
+      },
+      "SaleItemLot": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "lotId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "weekday": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lotId",
+          "code",
+          "quantity",
+          "receivedOn",
+          "weekday",
+          "location"
         ],
         "type": "object"
       },
@@ -6932,6 +7895,14 @@
             ],
             "type": "string"
           },
+          "picks": {
+            "description": "Separate/deliver: the lot read on the label for some items; the others leave from the lot that expires first",
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "reason": {
             "description": "Cancel: why",
             "maxLength": 300,
@@ -6972,6 +7943,183 @@
           "status",
           "quantity",
           "total"
+        ],
+        "type": "object"
+      },
+      "StockEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StockEntry.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "consignmentCommission": {
+            "description": "Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "documentNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lots": {
+            "items": {
+              "$ref": "#/components/schemas/Lot"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchaseMode": {
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/StockRef"
+          }
+        },
+        "required": [
+          "id",
+          "supplier",
+          "receivedOn",
+          "purchaseMode",
+          "consignmentCommission",
+          "documentNumber",
+          "notes",
+          "createdBy",
+          "createdAt",
+          "lots"
+        ],
+        "type": "object"
+      },
+      "StockEntryLineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "locationId": {
+            "description": "Empty = the default location",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "In stock units (boxes...)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitCost": {
+            "description": "Cost per stock unit (direct purchase)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "weightKg": {
+            "description": "Total weight, if known (from the supplier's invoice or the scale)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "StockEntrySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lots": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "purchaseMode": {
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "supplier",
+          "receivedOn",
+          "purchaseMode",
+          "documentNumber",
+          "lots",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -7055,6 +8203,105 @@
           "active",
           "version",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "StockMovement": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "entry",
+              "sale",
+              "sale_return",
+              "loss",
+              "adjustment"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "description": "+ in, − out",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "damaged",
+              "overripe",
+              "rotten",
+              "temperature",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saleId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "quantity",
+          "reason",
+          "saleId",
+          "saleNumber",
+          "notes",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "StockRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -8991,6 +10238,8 @@
                 "sale",
                 "price_table",
                 "cash_session",
+                "lot",
+                "stock_entry",
                 "all"
               ],
               "type": "string"
@@ -9067,7 +10316,9 @@
                 "check",
                 "sale",
                 "price_table",
-                "cash_session"
+                "cash_session",
+                "lot",
+                "stock_entry"
               ],
               "type": "string"
             }
@@ -9137,6 +10388,7 @@
           "products.view",
           "receivables.view",
           "sales.view",
+          "stock.view",
           "stock_locations.edit",
           "suppliers.view",
           "users.manage"
@@ -13126,6 +14378,58 @@
         ]
       }
     },
+    "/sales/{id}/picking": {
+      "get": {
+        "description": "Suggestion only, nothing is reserved: the stock leaves when the sale is separated (or delivered).",
+        "operationId": "sale-picking",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickingOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Picking list: from which lots each item should leave",
+        "tags": [
+          "Sales"
+        ],
+        "x-permissions": [
+          "sales.view",
+          "stock.view"
+        ]
+      }
+    },
     "/sales/{id}/receipts": {
       "get": {
         "operationId": "list-sale-receipts",
@@ -13475,6 +14779,605 @@
         ],
         "x-permissions": [
           "stock_locations.edit"
+        ]
+      }
+    },
+    "/stock/entries": {
+      "get": {
+        "operationId": "list-stock-entries",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntriesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Goods entries, newest first",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      },
+      "post": {
+        "description": "The lot expires after the product's shelf life, counted from the entry. Purchase mode and commission default to the supplier's.",
+        "operationId": "create-stock-entry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockEntry"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Register goods received: each line becomes a lot",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/entries/{id}": {
+      "get": {
+        "operationId": "get-stock-entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A goods entry with its lots",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
+    "/stock/lots": {
+      "get": {
+        "operationId": "list-lots",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "productId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "locationId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "entryId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Also lots with no balance",
+            "explode": false,
+            "in": "query",
+            "name": "all",
+            "schema": {
+              "description": "Also lots with no balance",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Lot code (L123), product or supplier",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "description": "Lot code (L123), product or supplier",
+              "maxLength": 60,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 200,
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Lots, the ones that expire first first",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view",
+          "sales.view"
+        ]
+      }
+    },
+    "/stock/lots/{id}": {
+      "get": {
+        "operationId": "get-lot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A lot with its movements",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
+    "/stock/lots/{id}/count": {
+      "post": {
+        "operationId": "count-lot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Inventory: set the counted quantity (the difference becomes an adjustment)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/lots/{id}/location": {
+      "put": {
+        "operationId": "move-lot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Move a lot to another location (box, cold room...)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/lots/{id}/loss": {
+      "post": {
+        "operationId": "register-loss",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LossInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Register a loss (damaged, overripe...)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/products": {
+      "get": {
+        "operationId": "stock-by-product",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Stock of each active product: balance, reserved, oldest lot, next expiry",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
+    "/stock/products/{id}/availability": {
+      "get": {
+        "operationId": "product-availability",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The sale being edited (its items do not count as reserved)",
+            "explode": false,
+            "in": "query",
+            "name": "excludeSaleId",
+            "schema": {
+              "description": "The sale being edited (its items do not count as reserved)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "How much of a product is available (balance − confirmed orders)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view",
+          "sales.view"
         ]
       }
     },

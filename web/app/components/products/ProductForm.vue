@@ -33,6 +33,7 @@ function emptyState() {
     stockUnit: 'box' as StockUnit,
     nominalWeightKg: '',
     sellsByWeight: false,
+    shelfLifeDays: null as number | null,
     packagings: [] as PackagingRow[],
     ncm: '',
     origin: 0,
@@ -54,6 +55,7 @@ function fromProduct(p: Product): State {
     stockUnit: p.stockUnit,
     nominalWeightKg: decimal(p.nominalWeightKg),
     sellsByWeight: p.sellsByWeight,
+    shelfLifeDays: p.shelfLifeDays ?? null,
     packagings: p.packagings.map(k => ({ id: k.id, name: k.name, quantity: decimal(k.quantity) })),
     ncm: formatNcm(p.ncm),
     origin: p.origin,
@@ -120,6 +122,7 @@ function toBody(v: State): ProductFields {
     stockUnit: v.stockUnit,
     nominalWeightKg: isKg.value ? undefined : (parseDecimalInput(v.nominalWeightKg, 3) ?? undefined),
     sellsByWeight: v.sellsByWeight,
+    shelfLifeDays: v.shelfLifeDays ?? undefined,
     packagings: v.packagings.map(p => ({
       id: p.id,
       name: p.name.trim(),
@@ -270,6 +273,9 @@ const originOptions = Object.entries(productOriginLabels).map(([value, label]) =
             </UFormField>
             <UFormField label="Venda a quilo" name="sellsByWeight" :help="isKg ? 'A unidade já é o quilo' : 'Preço por kg × peso médio'">
               <USwitch v-model="state.sellsByWeight" label="Pode vender a quilo" class="mt-1.5" />
+            </UFormField>
+            <UFormField label="Validade (dias)" name="shelfLifeDays" help="Quanto dura depois que chega: o lote fica crítico perto do fim">
+              <UInputNumber v-model="state.shelfLifeDays" :min="1" :max="365" :step="1" placeholder="Sem validade" class="w-full" data-testid="shelf-life" />
             </UFormField>
           </div>
 

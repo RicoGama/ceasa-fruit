@@ -68,9 +68,23 @@ const reason = ref('')
 const busy = ref(false)
 const actionError = ref('')
 
+// Separar, ou entregar sem separar antes: passa pela lista de separação,
+// que mostra de que pilha tirar e dá a baixa no estoque.
+const separateOpen = ref(false)
+const separateAction = ref<'separate' | 'deliver'>('separate')
+function separated(s: SaleDetail) {
+  sale.value = s
+  toast.add({ title: `Venda nº ${s.number}: ${saleStatusLabels[s.status].toLowerCase()}`, color: 'success' })
+}
+
 async function run(action: 'separate' | 'deliver' | 'cancel') {
   const v = sale.value
   if (!v) return
+  if (action === 'separate' || (action === 'deliver' && v.status === 'confirmed')) {
+    separateAction.value = action
+    separateOpen.value = true
+    return
+  }
   if (action === 'cancel' && !cancelling.value) {
     cancelling.value = true
     reason.value = ''
@@ -207,6 +221,13 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                     · desconto {{ money(it.discount) }}
                   </template>
                 </p>
+                <p v-if="it.lots.length || it.missing" class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-testid="item-lots">
+                  <template v-for="l in it.lots" :key="l.lotId">
+                    <StockWeekdayChip :weekday="l.weekday" />
+                    <span>{{ l.code }} ({{ Number(l.quantity).toLocaleString('pt-BR') }})</span>
+                  </template>
+                  <span v-if="it.missing" class="text-warning">faltou {{ Number(it.missing).toLocaleString('pt-BR') }} no estoque</span>
+                </p>
               </div>
               <span class="shrink-0 font-medium text-highlighted">{{ money(it.total) }}</span>
             </li>
@@ -281,6 +302,7 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
         </div>
       </div>
       <FinanceReceiveDialog v-model:open="receiveOpen" :installment="toReceive" @received="load" />
+      <SalesSeparateDialog v-model:open="separateOpen" :sale="sale" :action="separateAction" @done="separated" />
     </template>
   </USlideover>
 </template>

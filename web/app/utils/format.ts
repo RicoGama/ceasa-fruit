@@ -156,3 +156,9 @@ export function priceTableDescription(adjustment: string, ownPrices: number) {
   if (ownPrices) parts.push(`${ownPrices} ${ownPrices === 1 ? 'preço próprio' : 'preços próprios'}`)
   return parts.join(' · ') || 'Igual ao preço do dia'
 }
+
+// Idade do lote: "chegou hoje", "há 1 dia", "há 3 dias".
+export function ageText(days: number) {
+  if (days <= 0) return 'chegou hoje'
+  return `há ${days} ${days === 1 ? 'dia' : 'dias'}`
+}

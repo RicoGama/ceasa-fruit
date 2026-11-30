@@ -3,10 +3,10 @@
 -- name: CreateProduct :one
 INSERT INTO products (
     code, name, variety, grade, category, stock_unit, nominal_weight_kg,
-    sells_by_weight, ncm, origin, active, notes
+    sells_by_weight, ncm, origin, active, notes, shelf_life_days
 ) VALUES (
     @code, @name, @variety, @grade, @category, @stock_unit, @nominal_weight_kg,
-    @sells_by_weight, @ncm, @origin, @active, @notes
+    @sells_by_weight, @ncm, @origin, @active, @notes, sqlc.narg('shelf_life_days')
 )
 RETURNING id;
 
@@ -17,6 +17,7 @@ SET code = @code, name = @name, variety = @variety, grade = @grade,
     category = @category, stock_unit = @stock_unit,
     nominal_weight_kg = @nominal_weight_kg, sells_by_weight = @sells_by_weight,
     ncm = @ncm, origin = @origin, active = @active, notes = @notes,
+    shelf_life_days = sqlc.narg('shelf_life_days'),
     version = version + 1, updated_at = now()
 WHERE id = @id AND version = @version;
 

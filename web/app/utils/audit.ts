@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -24,6 +24,8 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   sale: 'Venda',
   price_table: 'Tabela de preço',
   cash_session: 'Caixa',
+  lot: 'Lote',
+  stock_entry: 'Entrada de mercadoria',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -42,6 +44,8 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'sale': return `/app/sales?venda=${id}`
     case 'price_table': return `/app/sales/price-tables?tabela=${id}`
     case 'cash_session': return `/app/finance/cash?caixa=${id}`
+    case 'lot': return `/app/stock?lote=${id}`
+    case 'stock_entry': return `/app/stock/entries/${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -76,6 +80,9 @@ export const auditTableLabels: Record<string, string> = {
   receipts: 'Recebimento',
   cash_sessions: 'Caixa',
   cash_movements: 'Sangria / suprimento',
+  lots: 'Lote',
+  stock_entries: 'Entrada de mercadoria',
+  stock_movements: 'Movimentação do estoque',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -240,6 +247,15 @@ const fieldLabels: Record<string, string> = {
   credit_override_by: 'Limite de crédito liberado por',
   user_id: 'Usuário',
   created_by: 'Criado por',
+  // estoque
+  shelf_life_days: 'Validade (dias)',
+  expires_on: 'Vence em',
+  balance: 'Saldo',
+  weight_kg: 'Peso (kg)',
+  unit_cost: 'Custo por unidade',
+  location_id: 'Local',
+  entry_id: 'Entrada',
+  document_number: 'Nota / romaneio',
 }
 
 // Campos da própria ligação que não interessam na tela.
@@ -280,6 +296,8 @@ const refKinds: Record<string, string> = {
   created_by: 'user',
   credit_override_by: 'user',
   check_id: 'check',
+  location_id: 'stock_location',
+  entry_id: 'stock_entry',
 }
 
 const enumLabels: Record<string, Record<string, string>> = {
@@ -303,7 +321,8 @@ const enumLabels: Record<string, Record<string, string>> = {
   tax_regime: taxRegimeLabels,
   // "kind" existe no veículo e no local de estoque; os valores não se repetem
   // (fora "other", que é "Outro" nos dois).
-  kind: { ...vehicleKindLabels, ...stockLocationKindLabels, ...checkMovementLabels },
+  kind: { ...vehicleKindLabels, ...stockLocationKindLabels, ...checkMovementLabels, ...stockMovementLabels },
+  reason: lossReasonLabels,
   account_type: bankAccountTypeLabels,
 }
 

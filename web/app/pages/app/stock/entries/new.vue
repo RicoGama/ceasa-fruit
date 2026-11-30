@@ -1,0 +1,170 @@
+<script setup lang="ts">
+import type { PickedProduct } from '~/components/ProductPicker.vue'
+import type { ProductUnits } from '~/composables/useProductUnits'
+
+definePageMeta({ layout: 'dashboard', permission: 'stock.edit' })
+useHead({ title: 'Entrada de mercadoria · CEASA Fruit' })
+
+// Entrada de mercadoria: chegou a carga do fornecedor. Cada produto vira um
+// lote, com a cor do dia de hoje, e depois imprime as etiquetas das pilhas.
+
+const api = useApi()
+const toast = useToast()
+const units = useProductUnits()
+
+const today = () => new Date().toLocaleDateString('sv-SE')
+const form = reactive({
+  supplierId: null as number | null,
+  receivedOn: today(),
+  purchaseMode: 'direct' as 'direct' | 'consignment',
+  commission: null as number | null,
+  documentNumber: '',
+  notes: '',
+})
+interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, unitCost: number | null, locationId: number | undefined }
+let nextKey = 1
+
+const { data: locations } = await useAsyncData('stock-locations-active', async () => {
+  const { data } = await api.GET('/stock-locations')
+  return (data?.items ?? []).filter(l => l.active)
+})
+const defaultLocation = computed(() => (locations.value ?? []).find(l => l.isDefault)?.id)
+const locationItems = computed(() => (locations.value ?? []).map(l => ({ value: l.id, label: l.name })))
+const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, unitCost: null, locationId: defaultLocation.value })
+const lines = ref<Line[]>([newLine()])
+
+// Fornecedor escolhido: a modalidade e a comissão vêm do cadastro dele.
+watch(() => form.supplierId, async (id) => {
+  if (!id) return
+  const { data } = await api.GET('/suppliers/{id}', { params: { path: { id } } })
+  if (!data) return
+  form.purchaseMode = data.defaultPurchaseMode
+  form.commission = data.consignmentCommission != null ? Number(data.consignmentCommission) : null
+})
+
+async function pick(line: Line, p: PickedProduct | null) {
+  line.product = p
+  line.info = p ? await units.load(p.id) : null
+}
+const unit = (l: Line) => l.info ? stockUnitShort[l.info.stockUnit] : ''
+function expiryHint(l: Line) {
+  if (!l.info) return ''
+  if (!l.info.shelfLifeDays) return 'Produto sem validade cadastrada'
+  const d = new Date(`${form.receivedOn}T12:00:00`)
+  d.setDate(d.getDate() + l.info.shelfLifeDays)
+  return `Vence ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} (${l.info.shelfLifeDays} ${l.info.shelfLifeDays === 1 ? 'dia' : 'dias'})`
+}
+const avgHint = (l: Line) => l.weightKg && l.quantity ? `≈ ${(l.weightKg / l.quantity).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg por ${unit(l)}` : ''
+const weekday = computed(() => ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date(`${form.receivedOn}T12:00:00`).getDay()]!)
+
+const saving = ref(false)
+const error = ref('')
+async function save() {
+  error.value = ''
+  if (!form.supplierId) return void (error.value = 'Escolha o fornecedor')
+  const filled = lines.value.filter(l => l.product)
+  if (!filled.length) return void (error.value = 'Adicione pelo menos um produto')
+  if (filled.some(l => !l.quantity || l.quantity <= 0)) return void (error.value = 'Informe a quantidade de cada produto')
+  if (form.purchaseMode === 'consignment' && form.commission == null) return void (error.value = 'Informe a comissão da consignação')
+  saving.value = true
+  const { data, error: err } = await api.POST('/stock/entries', {
+    body: {
+      supplierId: form.supplierId,
+      receivedOn: form.receivedOn,
+      purchaseMode: form.purchaseMode,
+      consignmentCommission: form.purchaseMode === 'consignment' ? String(form.commission) : undefined,
+      documentNumber: form.documentNumber.trim() || undefined,
+      notes: form.notes.trim() || undefined,
+      lines: filled.map(l => ({
+        productId: l.product!.id,
+        quantity: String(l.quantity),
+        weightKg: l.weightKg ? String(l.weightKg) : undefined,
+        unitCost: form.purchaseMode === 'direct' && l.unitCost != null ? l.unitCost.toFixed(2) : undefined,
+        locationId: l.locationId,
+      })),
+    },
+  })
+  saving.value = false
+  if (err) return void (error.value = apiErrorMessage(err))
+  dirtyGuard = false
+  toast.add({ title: `Entrada registrada: ${data.lots.length} ${data.lots.length === 1 ? 'lote' : 'lotes'}`, color: 'success' })
+  await navigateTo(`/app/stock/entries/${data.id}`)
+}
+let dirtyGuard = true
+useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l => l.product))
+</script>
+
+<template>
+  <UDashboardPanel id="stock-entry-new">
+    <template #header>
+      <AppNavbar>
+        <template #right>
+          <UButton label="Registrar entrada" icon="i-lucide-check" :loading="saving" @click="save" />
+        </template>
+      </AppNavbar>
+    </template>
+
+    <template #body>
+      <form class="mx-auto w-full max-w-5xl space-y-5" @submit.prevent="save">
+        <UPageCard variant="subtle">
+          <div class="grid grid-cols-6 gap-3">
+            <UFormField label="Fornecedor" class="col-span-6 sm:col-span-4">
+              <PartySelect v-model="form.supplierId" source="suppliers" placeholder="Buscar fornecedor" data-testid="entry-supplier" />
+            </UFormField>
+            <UFormField label="Data da entrada" class="col-span-6 sm:col-span-2">
+              <UInput v-model="form.receivedOn" type="date" :max="today()" class="w-full" />
+            </UFormField>
+            <UFormField label="Modalidade" class="col-span-6 sm:col-span-2">
+              <URadioGroup v-model="form.purchaseMode" orientation="horizontal" :items="Object.entries(purchaseModeLabels).map(([value, label]) => ({ value, label }))" />
+            </UFormField>
+            <UFormField v-if="form.purchaseMode === 'consignment'" label="Comissão (%)" class="col-span-3 sm:col-span-1">
+              <UInputNumber v-model="form.commission" :step-snapping="false" :min="0" :max="100" :step="1" :format-options="{ maximumFractionDigits: 2 }" class="w-full" aria-label="Comissão" />
+            </UFormField>
+            <UFormField label="Nota / romaneio" class="col-span-3 sm:col-span-2">
+              <UInput v-model="form.documentNumber" class="w-full" />
+            </UFormField>
+            <div class="col-span-6 flex items-center gap-2 text-sm text-muted">
+              Etiqueta deste dia: <StockWeekdayChip :weekday="weekday" size="md" />
+              <span>(rolo {{ weekdayColors[weekday as keyof typeof weekdayColors].name }})</span>
+            </div>
+          </div>
+        </UPageCard>
+
+        <UPageCard title="Produtos" description="Cada linha vira um lote, com a sua etiqueta." variant="subtle">
+          <ul class="space-y-3">
+            <li v-for="(l, i) in lines" :key="l.key" class="grid grid-cols-12 gap-2 rounded-xl border border-default bg-default p-3" data-testid="entry-line">
+              <div class="col-span-12 lg:col-span-4">
+                <ProductPicker :model-value="l.product" data-testid="entry-product" @update:model-value="pick(l, $event)" />
+              </div>
+              <div class="col-span-6 sm:col-span-3 lg:col-span-2">
+                <UInputNumber v-model="l.quantity" :step-snapping="false" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" :placeholder="unit(l) ? `Qtd. (${unit(l)})` : 'Quantidade'" class="w-full" aria-label="Quantidade" />
+              </div>
+              <div class="col-span-6 sm:col-span-3 lg:col-span-2">
+                <UInputNumber v-model="l.weightKg" :step-snapping="false" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso total (kg)" class="w-full" aria-label="Peso total" />
+              </div>
+              <div v-if="form.purchaseMode === 'direct'" class="col-span-6 sm:col-span-3 lg:col-span-2">
+                <UInputNumber v-model="l.unitCost" :step-snapping="false" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Custo / un." class="w-full" aria-label="Custo por unidade" />
+              </div>
+              <div class="col-span-6 sm:col-span-3 lg:col-span-2">
+                <USelect v-model="l.locationId" :items="locationItems" class="w-full" aria-label="Local" />
+              </div>
+              <div class="col-span-12 flex items-center justify-between gap-2 text-sm text-muted">
+                <span>{{ [expiryHint(l), avgHint(l)].filter(Boolean).join(' · ') }}</span>
+                <UButton v-if="lines.length > 1" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" aria-label="Tirar" @click="lines.splice(i, 1)" />
+              </div>
+            </li>
+          </ul>
+          <UButton label="Adicionar produto" icon="i-lucide-plus" color="neutral" variant="outline" class="w-fit" data-testid="entry-add" @click="lines.push(newLine())" />
+        </UPageCard>
+
+        <UFormField label="Observações">
+          <UInput v-model="form.notes" class="w-full" />
+        </UFormField>
+        <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" />
+        <div class="flex justify-end">
+          <UButton type="submit" label="Registrar entrada" icon="i-lucide-check" size="lg" :loading="saving" />
+        </div>
+      </form>
+    </template>
+  </UDashboardPanel>
+</template>

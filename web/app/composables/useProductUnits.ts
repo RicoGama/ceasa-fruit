@@ -4,6 +4,7 @@ export interface ProductUnits {
   stockUnit: keyof typeof stockUnitLabels
   sellsByWeight: boolean
   nominalWeightKg: string | null
+  shelfLifeDays: number | null
   packagings: { id: number, name: string, quantity: string | null }[]
 }
 
@@ -20,6 +21,7 @@ export function useProductUnits() {
       stockUnit: data.stockUnit,
       sellsByWeight: data.sellsByWeight,
       nominalWeightKg: data.nominalWeightKg ?? null,
+      shelfLifeDays: data.shelfLifeDays ?? null,
       packagings: (data.packagings ?? []).map(p => ({ id: p.id, name: p.name, quantity: p.quantity ?? null })),
     }
     cache.set(id, info)
