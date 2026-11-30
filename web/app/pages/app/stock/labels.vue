@@ -27,6 +27,7 @@ onMounted(async () => {
 
 const labels = computed(() => (lots.value ?? []).flatMap(l => Array.from({ length: copies.value }, (_, i) => ({ lot: l, key: `${l.id}-${i}` }))))
 const date = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+const { get: dayColor } = useDayColors()
 const printNow = () => window.print()
 const qty = (l: LotDetail) => `${Number(l.quantity).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${stockUnitShort[l.stockUnit as keyof typeof stockUnitShort] ?? ''}`
 </script>
@@ -41,7 +42,7 @@ const qty = (l: LotDetail) => `${Number(l.quantity).toLocaleString('pt-BR', { ma
       </button>
     </div>
     <div v-for="l in labels" :key="l.key" class="label" data-testid="lot-label">
-      <div class="day" :style="{ background: weekdayColors[l.lot.weekday as keyof typeof weekdayColors].bg, color: weekdayColors[l.lot.weekday as keyof typeof weekdayColors].text }">
+      <div class="day" :style="{ background: dayColor(l.lot.weekday).bg, color: dayColor(l.lot.weekday).text }">
         {{ weekdayLabels[l.lot.weekday as keyof typeof weekdayLabels].toUpperCase() }} · {{ date(l.lot.receivedOn) }}
       </div>
       <div class="body">

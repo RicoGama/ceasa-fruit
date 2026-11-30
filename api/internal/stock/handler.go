@@ -230,6 +230,7 @@ type handler struct{ db postgres.DB }
 func Register(api huma.API, database postgres.DB) {
 	h := &handler{db: database}
 	tags := []string{"Stock"}
+	registerDayColors(api, h)
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "stock-by-product", Method: http.MethodGet, Path: "/stock/products",

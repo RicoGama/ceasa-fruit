@@ -1029,6 +1029,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock/day-colors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Label color of each weekday */
+        get: operations["list-day-colors"];
+        /**
+         * Change the label color of weekdays
+         * @description Only the days sent change.
+         */
+        put: operations["update-day-colors"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/entries": {
         parameters: {
             query?: never;
@@ -1445,7 +1466,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2394,6 +2415,36 @@ export interface components {
             /** Format: date-time */
             updatedAt: string | null;
             updatedBy: string | null;
+        };
+        DayColor: {
+            /** @example #dc2626 */
+            color: string;
+            /**
+             * @description Name of the label roll color
+             * @example vermelho
+             */
+            name: string;
+            /** @enum {string} */
+            weekday: "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
+        };
+        DayColorsInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DayColorsInputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["DayColor"][];
+        };
+        DayColorsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DayColorsOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Sunday to Saturday */
+            items: components["schemas"]["DayColor"][];
         };
         Driver: {
             /**
@@ -5012,7 +5063,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "all";
                 before?: number;
             };
             header?: never;
@@ -5049,7 +5100,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color";
                 entityId: number;
             };
             cookie?: never;
@@ -7660,6 +7711,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-day-colors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayColorsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-day-colors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DayColorsInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayColorsOutputBody"];
+                };
             };
             /** @description Error */
             default: {

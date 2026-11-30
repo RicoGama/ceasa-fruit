@@ -160,3 +160,17 @@ FROM lots l JOIN products pr ON pr.id = l.product_id WHERE l.id = ANY (@ids::big
 -- name: AuditStockEntryNames :many
 SELECT e.id, ('Entrada de ' || coalesce(p.trade_name, p.legal_name) || ' · ' || to_char(e.received_on, 'DD/MM/YYYY'))::text AS name
 FROM stock_entries e JOIN parties p ON p.id = e.supplier_id WHERE e.id = ANY (@ids::bigint[]);
+
+-- Cores do dia -------------------------------------------------------------------
+
+-- name: ListDayColors :many
+SELECT weekday, name, color FROM day_colors ORDER BY weekday;
+
+-- name: UpdateDayColor :execrows
+UPDATE day_colors SET name = @name, color = @color, updated_at = now()
+WHERE weekday = @weekday AND (name, color) IS DISTINCT FROM (@name::text, @color::char(7));
+
+-- name: AuditDayColorNames :many
+SELECT weekday::bigint AS id,
+       ('Cor de ' || (ARRAY['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[weekday + 1])::text AS name
+FROM day_colors WHERE weekday = ANY (@ids::bigint[]);

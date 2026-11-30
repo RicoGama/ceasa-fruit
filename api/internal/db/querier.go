@@ -22,6 +22,7 @@ type Querier interface {
 	AuditCheckNames(ctx context.Context, ids []int64) ([]AuditCheckNamesRow, error)
 	AuditCityNames(ctx context.Context, ids []int64) ([]AuditCityNamesRow, error)
 	AuditCompanyNames(ctx context.Context, ids []int64) ([]AuditCompanyNamesRow, error)
+	AuditDayColorNames(ctx context.Context, ids []int64) ([]AuditDayColorNamesRow, error)
 	AuditDriverNames(ctx context.Context, ids []int64) ([]AuditDriverNamesRow, error)
 	AuditLotNames(ctx context.Context, ids []int64) ([]AuditLotNamesRow, error)
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
@@ -228,6 +229,8 @@ type Querier interface {
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
 	// Os preços publicados num dia.
 	ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([]ListDailyPricesOnRow, error)
+	// Cores do dia -------------------------------------------------------------------
+	ListDayColors(ctx context.Context) ([]ListDayColorsRow, error)
 	// Frota: motoristas, veículos, posições e a sincronização com o Traccar.
 	// ---------------------------------------------------------------------------
 	// Motoristas
@@ -366,6 +369,7 @@ type Querier interface {
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
 	UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error)
+	UpdateDayColor(ctx context.Context, arg UpdateDayColorParams) (int64, error)
 	// Só grava se a versão for a que a tela leu (0 linhas = alterado por outra pessoa).
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)

@@ -27,6 +27,37 @@ func (q *Queries) AddLotBalance(ctx context.Context, arg AddLotBalanceParams) er
 	return err
 }
 
+const auditDayColorNames = `-- name: AuditDayColorNames :many
+SELECT weekday::bigint AS id,
+       ('Cor de ' || (ARRAY['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[weekday + 1])::text AS name
+FROM day_colors WHERE weekday = ANY ($1::bigint[])
+`
+
+type AuditDayColorNamesRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) AuditDayColorNames(ctx context.Context, ids []int64) ([]AuditDayColorNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditDayColorNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditDayColorNamesRow
+	for rows.Next() {
+		var i AuditDayColorNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditLotNames = `-- name: AuditLotNames :many
 SELECT l.id, ('Lote L' || l.id || ' · ' || pr.name)::text AS name
 FROM lots l JOIN products pr ON pr.id = l.product_id WHERE l.id = ANY ($1::bigint[])
@@ -384,6 +415,38 @@ func (q *Queries) GetStockProduct(ctx context.Context, id int64) (GetStockProduc
 		&i.Active,
 	)
 	return i, err
+}
+
+const listDayColors = `-- name: ListDayColors :many
+
+SELECT weekday, name, color FROM day_colors ORDER BY weekday
+`
+
+type ListDayColorsRow struct {
+	Weekday int16
+	Name    string
+	Color   string
+}
+
+// Cores do dia -------------------------------------------------------------------
+func (q *Queries) ListDayColors(ctx context.Context) ([]ListDayColorsRow, error) {
+	rows, err := q.db.Query(ctx, listDayColors)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDayColorsRow
+	for rows.Next() {
+		var i ListDayColorsRow
+		if err := rows.Scan(&i.Weekday, &i.Name, &i.Color); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLotMovements = `-- name: ListLotMovements :many
@@ -883,4 +946,23 @@ func (q *Queries) StockByProduct(ctx context.Context, search *string) ([]StockBy
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateDayColor = `-- name: UpdateDayColor :execrows
+UPDATE day_colors SET name = $1, color = $2, updated_at = now()
+WHERE weekday = $3 AND (name, color) IS DISTINCT FROM ($1::text, $2::char(7))
+`
+
+type UpdateDayColorParams struct {
+	Name    string
+	Color   string
+	Weekday int16
+}
+
+func (q *Queries) UpdateDayColor(ctx context.Context, arg UpdateDayColorParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateDayColor, arg.Name, arg.Color, arg.Weekday)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

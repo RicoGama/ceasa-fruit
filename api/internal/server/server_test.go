@@ -134,6 +134,8 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		// tabelas de preço: o cadastro de cliente escolhe uma
 		"list-price-tables": true,
 		"get-price-table":   true,
+		// cores do dia: etiquetas, estoque e separação usam
+		"list-day-colors": true,
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

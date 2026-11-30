@@ -280,7 +280,8 @@
               "price_table",
               "cash_session",
               "lot",
-              "stock_entry"
+              "stock_entry",
+              "day_color"
             ],
             "type": "string"
           },
@@ -3007,6 +3008,96 @@
           "updatedBy",
           "lastPrice",
           "lastDate"
+        ],
+        "type": "object"
+      },
+      "DayColor": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "examples": [
+              "#dc2626"
+            ],
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the label roll color",
+            "examples": [
+              "vermelho"
+            ],
+            "maxLength": 20,
+            "minLength": 2,
+            "type": "string"
+          },
+          "weekday": {
+            "enum": [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "name",
+          "color"
+        ],
+        "type": "object"
+      },
+      "DayColorsInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DayColorsInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DayColor"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "DayColorsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DayColorsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "description": "Sunday to Saturday",
+            "items": {
+              "$ref": "#/components/schemas/DayColor"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -10240,6 +10331,7 @@
                 "cash_session",
                 "lot",
                 "stock_entry",
+                "day_color",
                 "all"
               ],
               "type": "string"
@@ -10318,7 +10410,8 @@
                 "price_table",
                 "cash_session",
                 "lot",
-                "stock_entry"
+                "stock_entry",
+                "day_color"
               ],
               "type": "string"
             }
@@ -14779,6 +14872,90 @@
         ],
         "x-permissions": [
           "stock_locations.edit"
+        ]
+      }
+    },
+    "/stock/day-colors": {
+      "get": {
+        "operationId": "list-day-colors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayColorsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Label color of each weekday",
+        "tags": [
+          "Stock"
+        ]
+      },
+      "put": {
+        "description": "Only the days sent change.",
+        "operationId": "update-day-colors",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DayColorsInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayColorsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change the label color of weekdays",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
         ]
       }
     },

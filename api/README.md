@@ -509,8 +509,11 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
   médio do lote) e custo por unidade (compra direta).
 - **Validade:** `products.shelf_life_days`; o lote vence na entrada + validade.
   Estado: vencido, crítico (vence hoje ou amanhã), atenção (em 2 dias), ok.
-- **Cor do dia:** o dia da semana da entrada (segunda vermelho, terça azul,
-  quarta amarelo, quinta verde, sexta laranja, sábado roxo, domingo cinza).
+- **Cor do dia:** o dia da semana da entrada. A cor (e o nome do rolo) de
+  cada dia fica em `day_colors` (migration `00026`), editável em
+  Administração → Cores do dia (`stock.edit`); o padrão é segunda vermelho,
+  terça azul, quarta amarelo, quinta verde, sexta laranja, sábado roxo,
+  domingo cinza. Mudar vale também para os lotes que já entraram.
   A etiqueta (`/app/stock/labels`, 100 × 60 mm) traz o dia em letra grande, o
   produto, o fornecedor, a validade e o **QR Code com o código do lote
   (`L123`)**; a cor vem do rolo colorido do dia. Uma etiqueta por pilha ou pallet.

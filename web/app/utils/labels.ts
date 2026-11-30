@@ -335,7 +335,8 @@ export const lotStateColors = {
   empty: 'neutral',
 } as const
 
-// Cor do dia da entrada: a mesma da etiqueta (rolo colorido de cada dia).
+// Cor do dia da entrada: as cores padrão. As que valem ficam em
+// Administração → Cores do dia (useDayColors).
 export const weekdayLabels = {
   sunday: 'Domingo',
   monday: 'Segunda',

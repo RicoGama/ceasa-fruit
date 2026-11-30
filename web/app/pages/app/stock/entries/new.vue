@@ -55,6 +55,7 @@ function expiryHint(l: Line) {
   return `Vence ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} (${l.info.shelfLifeDays} ${l.info.shelfLifeDays === 1 ? 'dia' : 'dias'})`
 }
 const avgHint = (l: Line) => l.weightKg && l.quantity ? `≈ ${(l.weightKg / l.quantity).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg por ${unit(l)}` : ''
+const { get: dayColor } = useDayColors()
 const weekday = computed(() => ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date(`${form.receivedOn}T12:00:00`).getDay()]!)
 
 const saving = ref(false)
@@ -125,7 +126,8 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
             </UFormField>
             <div class="col-span-6 flex items-center gap-2 text-sm text-muted">
               Etiqueta deste dia: <StockWeekdayChip :weekday="weekday" size="md" />
-              <span>(rolo {{ weekdayColors[weekday as keyof typeof weekdayColors].name }})</span>
+              <span>(rolo {{ dayColor(weekday).name }})</span>
+              <NuxtLink to="/app/settings/day-colors" class="text-primary underline-offset-2 hover:underline">mudar as cores</NuxtLink>
             </div>
           </div>
         </UPageCard>
@@ -140,7 +142,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
                 <UInputNumber v-model="l.quantity" :step-snapping="false" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" :placeholder="unit(l) ? `Qtd. (${unit(l)})` : 'Quantidade'" class="w-full" aria-label="Quantidade" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber v-model="l.weightKg" :step-snapping="false" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso total (kg)" class="w-full" aria-label="Peso total" />
+                <UInputNumber v-model="l.weightKg" :step-snapping="false" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso (kg)" class="w-full" aria-label="Peso total" />
               </div>
               <div v-if="form.purchaseMode === 'direct'" class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <UInputNumber v-model="l.unitCost" :step-snapping="false" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Custo / un." class="w-full" aria-label="Custo por unidade" />

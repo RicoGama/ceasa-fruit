@@ -79,6 +79,7 @@ const adminLinks = computed<NavigationMenuItem[]>(() => {
       { label: 'Bancos', icon: 'i-lucide-landmark', to: '/app/settings/banks' },
     )
   }
+  if (auth.can('stock.view')) items.push({ label: 'Cores do dia', icon: 'i-lucide-swatch-book', to: '/app/settings/day-colors' })
   if (auth.can('stock_locations.edit')) items.push({ label: 'Locais de estoque', icon: 'i-lucide-warehouse', to: '/app/settings/stock-locations' })
   if (auth.can('payment_terms.edit')) items.push({ label: 'Condições de pagamento', icon: 'i-lucide-calendar-clock', to: '/app/settings/payment-terms' })
   if (auth.can('certificate.manage')) {
@@ -98,6 +99,9 @@ const adminLinks = computed<NavigationMenuItem[]>(() => {
 // servidor reiniciando), mostra uma faixa; some sozinha quando voltar, e as
 // telas recarregam o que perderam.
 const realtime = useRealtimeStore()
+// Cores do dia das etiquetas: se alguém mudar, todas as telas atualizam.
+const dayColors = useDayColors()
+useLiveRefresh('day_colors', dayColors.reload)
 const showOffline = ref(false)
 let offlineTimer: ReturnType<typeof setTimeout> | undefined
 watch(() => realtime.status, (status) => {

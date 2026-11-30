@@ -224,4 +224,25 @@ func TestIntegrationStock(t *testing.T) {
 	}
 	seller.expect(http.StatusForbidden, "POST", "/stock/entries", map[string]any{"supplierId": direct.ID, "lines": []map[string]any{{"productId": tomato.ID, "quantity": "1"}}}, nil)
 	seller.expect(http.StatusForbidden, "POST", lb+"/loss", map[string]any{"quantity": "1", "reason": "other"}, nil)
+
+	// --- Cores do dia: todos veem, quem edita o estoque muda --------------------------------
+	var colors struct {
+		Items []struct {
+			Weekday, Name, Color string
+		} `json:"items"`
+	}
+	seller.expect(http.StatusOK, "GET", "/stock/day-colors", nil, &colors)
+	if len(colors.Items) != 7 || colors.Items[1].Weekday != "monday" || colors.Items[1].Name != "vermelho" {
+		t.Fatalf("day colors: %+v", colors)
+	}
+	monday := map[string]any{"items": []map[string]any{{"weekday": "monday", "name": "rosa", "color": "#EC4899"}}}
+	seller.expect(http.StatusForbidden, "PUT", "/stock/day-colors", monday, nil)
+	if st, _ := admin.raw("PUT", "/stock/day-colors", map[string]any{"items": []map[string]any{{"weekday": "monday", "name": "rosa", "color": "rosa"}}}); st != http.StatusUnprocessableEntity {
+		t.Fatalf("bad color: %d", st)
+	}
+	admin.expect(http.StatusOK, "PUT", "/stock/day-colors", monday, &colors)
+	if colors.Items[1].Name != "rosa" || colors.Items[1].Color != "#ec4899" {
+		t.Fatalf("changed: %+v", colors.Items[1])
+	}
+	admin.expect(http.StatusOK, "PUT", "/stock/day-colors", map[string]any{"items": []map[string]any{{"weekday": "monday", "name": "vermelho", "color": "#dc2626"}}}, nil)
 }

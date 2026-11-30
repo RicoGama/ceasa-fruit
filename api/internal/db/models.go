@@ -169,6 +169,13 @@ type DailyPrice struct {
 	UpdatedAt   time.Time
 }
 
+type DayColor struct {
+	Weekday   int16
+	Name      string
+	Color     string
+	UpdatedAt time.Time
+}
+
 type DigitalCertificate struct {
 	ID                int64
 	Active            bool
