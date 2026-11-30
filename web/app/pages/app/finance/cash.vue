@@ -126,7 +126,7 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
         <UPageCard v-if="!current" title="Seu caixa está fechado" description="Abra com o troco que está na gaveta para receber em dinheiro." variant="subtle">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <UFormField label="Troco">
-              <UInputNumber v-model="opening" :step-snapping="false" :min="0" :step="10" :format-options="{ style: 'currency', currency: 'BRL' }" class="w-48" aria-label="Troco" />
+              <MoneyInput v-model="opening" class="w-48" aria-label="Troco" />
             </UFormField>
             <UButton label="Abrir caixa" icon="i-lucide-lock-open" :loading="busy" data-testid="open-cash" @click="openCash" />
           </div>
@@ -175,7 +175,7 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
         <template #body>
           <div class="space-y-3">
             <UFormField label="Valor">
-              <UInputNumber v-model="move.amount" :step-snapping="false" :min="0" :step="10" :format-options="{ style: 'currency', currency: 'BRL' }" class="w-full" aria-label="Valor da movimentação" />
+              <MoneyInput v-model="move.amount" class="w-full" aria-label="Valor da movimentação" />
             </UFormField>
             <UFormField label="Motivo">
               <UInput v-model="move.reason" class="w-full" aria-label="Motivo" />
@@ -198,7 +198,7 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
               Devia ter na gaveta: <span class="font-semibold text-highlighted">{{ current ? money(current.expectedCash) : '' }}</span>
             </p>
             <UFormField label="Contado">
-              <UInputNumber v-model="counted" :step-snapping="false" :min="0" :step="10" :format-options="{ style: 'currency', currency: 'BRL' }" class="w-full" aria-label="Valor contado" />
+              <MoneyInput v-model="counted" class="w-full" aria-label="Valor contado" />
             </UFormField>
             <p v-if="diff != null" class="text-sm font-medium" :class="Math.abs(diff) < 0.005 ? 'text-success' : diff < 0 ? 'text-error' : 'text-warning'" data-testid="close-diff">
               {{ Math.abs(diff) < 0.005 ? 'Bateu' : diff < 0 ? `Falta ${money(-diff)}` : `Sobra ${money(diff)}` }}

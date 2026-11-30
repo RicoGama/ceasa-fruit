@@ -230,12 +230,8 @@ const statusOptions = toOptions(supplierStatusLabels)
             <PriceTableSelect v-model="state.priceTableId" :current="customer?.priceTable" />
           </UFormField>
           <UFormField label="Limite de crédito" name="creditLimit" :help="canSetCredit ? 'Vazio = sem limite' : 'Só o financeiro ou o gerente mudam'">
-            <UInputNumber
+            <MoneyInput
               v-model="state.creditLimit"
-              :step-snapping="false"
-              :min="0"
-              :step="100"
-              :format-options="{ style: 'currency', currency: 'BRL' }"
               :disabled="!canSetCredit"
               placeholder="Sem limite"
               class="w-full"

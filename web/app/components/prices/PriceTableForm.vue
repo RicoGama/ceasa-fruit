@@ -116,7 +116,7 @@ async function save() {
                 <USelect v-model="r.unit" :items="units.options(r.info)" :disabled="!r.info" class="w-full" aria-label="Vendido por" />
               </div>
               <div class="col-span-5 sm:col-span-3">
-                <UInputNumber v-model="r.price" :step-snapping="false" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Preço" class="w-full" aria-label="Preço" />
+                <MoneyInput v-model="r.price" placeholder="Preço" class="w-full" aria-label="Preço" />
               </div>
               <div class="col-span-2 flex justify-end sm:col-span-1">
                 <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" aria-label="Tirar" @click="rows.splice(i, 1)" />

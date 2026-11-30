@@ -179,11 +179,8 @@ const money = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currenc
             <div v-if="preview.length" class="rounded-xl bg-elevated/60 p-3 text-sm">
               <div class="mb-2 flex flex-wrap items-center gap-2">
                 <span class="text-muted">Exemplo com</span>
-                <UInputNumber
+                <MoneyInput
                   v-model="previewAmount"
-                  :min="0"
-                  :step="100"
-                  :format-options="{ style: 'currency', currency: 'BRL' }"
                   size="sm"
                   class="w-40"
                 />

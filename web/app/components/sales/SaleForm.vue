@@ -387,10 +387,10 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
                 <UInputNumber :step-snapping="false" v-model="row.quantity" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" class="w-full" aria-label="Quantidade" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber :step-snapping="false" :model-value="row.unitPrice" :color="belowList(row) ? 'warning' : undefined" :highlight="belowList(row)" @update:model-value="typePrice(row, $event ?? null)" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Preço" class="w-full" aria-label="Preço unitário" />
+                <MoneyInput :model-value="row.unitPrice" :color="belowList(row) ? 'warning' : undefined" :highlight="belowList(row)" @update:model-value="typePrice(row, $event ?? null)" placeholder="Preço" class="w-full" aria-label="Preço unitário" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber :step-snapping="false" v-model="row.discount" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Desconto" class="w-full" aria-label="Desconto" />
+                <MoneyInput v-model="row.discount" placeholder="Desconto" class="w-full" aria-label="Desconto" />
               </div>
               <div class="col-span-12 flex items-center justify-between gap-2 text-sm">
                 <div class="min-w-0 text-muted">

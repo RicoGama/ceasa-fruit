@@ -173,12 +173,8 @@ useUnsavedChangesGuard(() => dirty.value && !saving.value)
           <ul class="divide-y divide-default">
             <li v-for="r in g.rows" :key="rowKey(r)" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-testid="price-row">
               <span class="w-28 shrink-0 text-sm text-default">{{ unitText(r) }}</span>
-              <UInputNumber
+              <MoneyInput
                 v-model="edits[rowKey(r)]"
-                :step-snapping="false"
-                :min="0"
-                :step="1"
-                :format-options="{ style: 'currency', currency: 'BRL' }"
                 :disabled="!canEdit"
                 placeholder="Sem preço"
                 class="w-40"

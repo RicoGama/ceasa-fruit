@@ -110,7 +110,7 @@ async function save() {
     <template #body>
       <form id="receive-form" class="grid grid-cols-6 gap-3" data-testid="receive-form" @submit.prevent="save">
         <UFormField label="Valor" class="col-span-6 sm:col-span-2">
-          <UInputNumber v-model="form.amount" :step-snapping="false" :min="0" :step="10" :format-options="{ style: 'currency', currency: 'BRL' }" class="w-full" aria-label="Valor recebido" />
+          <MoneyInput v-model="form.amount" class="w-full" aria-label="Valor recebido" />
         </UFormField>
         <UFormField label="Forma" class="col-span-6 sm:col-span-2">
           <USelect v-model="form.method" :items="methodItems" class="w-full" data-testid="receive-method" />
@@ -136,7 +136,7 @@ async function save() {
             <UInput v-model="form.number" inputmode="numeric" class="w-full" />
           </UFormField>
           <UFormField label="Valor do cheque" help="Pode ser maior: o resto paga outras parcelas" class="col-span-6 sm:col-span-3">
-            <UInputNumber v-model="form.checkAmount" :step-snapping="false" :min="0" :step="10" :format-options="{ style: 'currency', currency: 'BRL' }" class="w-full" aria-label="Valor do cheque" />
+            <MoneyInput v-model="form.checkAmount" class="w-full" aria-label="Valor do cheque" />
           </UFormField>
           <UFormField label="Bom para" help="Vazio = à vista" class="col-span-6 sm:col-span-3">
             <UInput v-model="form.goodFor" type="date" :min="today()" class="w-full" />

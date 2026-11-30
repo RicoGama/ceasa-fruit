@@ -145,7 +145,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
                 <UInputNumber v-model="l.weightKg" :step-snapping="false" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso (kg)" class="w-full" aria-label="Peso total" />
               </div>
               <div v-if="form.purchaseMode === 'direct'" class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber v-model="l.unitCost" :step-snapping="false" :min="0" :step="1" :format-options="{ style: 'currency', currency: 'BRL' }" placeholder="Custo / un." class="w-full" aria-label="Custo por unidade" />
+                <MoneyInput v-model="l.unitCost" placeholder="Custo / un." class="w-full" aria-label="Custo por unidade" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <USelect v-model="l.locationId" :items="locationItems" class="w-full" aria-label="Local" />

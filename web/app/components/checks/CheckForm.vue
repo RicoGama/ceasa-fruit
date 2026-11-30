@@ -107,7 +107,7 @@ async function save() {
           <UInput v-model="form.number" inputmode="numeric" class="w-full" />
         </UFormField>
         <UFormField label="Valor" class="col-span-6 sm:col-span-2">
-          <UInputNumber :step-snapping="false" v-model="form.amount" :min="0" :step="10" :format-options="{ style: 'currency', currency: 'BRL' }" class="w-full" />
+          <MoneyInput v-model="form.amount" class="w-full" />
         </UFormField>
         <UFormField label="Emissão" class="col-span-3 sm:col-span-2">
           <UInput v-model="form.issueDate" type="date" class="w-full" />
