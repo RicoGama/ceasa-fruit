@@ -21,7 +21,7 @@ const form = reactive({
   documentNumber: '',
   notes: '',
 })
-interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, unitCost: number | null, locationId: number | undefined }
+interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, weightAuto: boolean, unitCost: number | null, locationId: number | undefined }
 let nextKey = 1
 
 const { data: locations } = await useAsyncData('stock-locations-active', async () => {
@@ -30,7 +30,7 @@ const { data: locations } = await useAsyncData('stock-locations-active', async (
 })
 const defaultLocation = computed(() => (locations.value ?? []).find(l => l.isDefault)?.id)
 const locationItems = computed(() => (locations.value ?? []).map(l => ({ value: l.id, label: l.name })))
-const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, unitCost: null, locationId: defaultLocation.value })
+const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, weightAuto: true, unitCost: null, locationId: defaultLocation.value })
 const lines = ref<Line[]>([newLine()])
 
 // Fornecedor escolhido: a modalidade e a comissão vêm do cadastro dele.
@@ -45,6 +45,38 @@ watch(() => form.supplierId, async (id) => {
 async function pick(line: Line, p: PickedProduct | null) {
   line.product = p
   line.info = p ? await units.load(p.id) : null
+  line.weightAuto = true
+  line.weightKg = estimatedWeight(line)
+}
+
+// Peso: vem preenchido com quantidade × peso médio do cadastro (estimado).
+// Se a pessoa pesou e corrige, o valor dela fica e para de recalcular.
+function estimatedWeight(l: Line): number | null {
+  if (!l.info || !l.quantity) return null
+  if (l.info.stockUnit === 'kg') return l.quantity
+  if (!l.info.nominalWeightKg) return null
+  return Math.round(l.quantity * Number(l.info.nominalWeightKg) * 1000) / 1000
+}
+function setQuantity(l: Line, v: number | null | undefined) {
+  l.quantity = v ?? null
+  if (l.weightAuto) l.weightKg = estimatedWeight(l)
+}
+function setWeight(l: Line, v: number | null | undefined) {
+  const w = v ?? null
+  if (w === l.weightKg) return // o campo também avisa quando o valor muda por fora
+  l.weightKg = w
+  l.weightAuto = false
+}
+function useEstimate(l: Line) {
+  l.weightAuto = true
+  l.weightKg = estimatedWeight(l)
+}
+const kg = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+function weightHint(l: Line) {
+  if (!l.info || l.info.stockUnit === 'kg') return ''
+  if (!l.info.nominalWeightKg) return l.quantity ? 'Produto sem peso médio no cadastro: informe o peso, se souber' : ''
+  if (l.weightAuto && l.weightKg) return `Peso estimado: ${kg(l.quantity!)} ${unit(l)} × ${kg(Number(l.info.nominalWeightKg))} kg (peso médio do cadastro). Se pesou, corrija.`
+  return avgHint(l)
 }
 const unit = (l: Line) => l.info ? stockUnitShort[l.info.stockUnit] : ''
 function expiryHint(l: Line) {
@@ -139,10 +171,10 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
                 <ProductPicker :model-value="l.product" data-testid="entry-product" @update:model-value="pick(l, $event)" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber v-model="l.quantity" :step-snapping="false" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" :placeholder="unit(l) ? `Qtd. (${unit(l)})` : 'Quantidade'" class="w-full" aria-label="Quantidade" />
+                <UInputNumber :model-value="l.quantity" :step-snapping="false" @update:model-value="setQuantity(l, $event)" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" :placeholder="unit(l) ? `Qtd. (${unit(l)})` : 'Quantidade'" class="w-full" aria-label="Quantidade" />
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
-                <UInputNumber v-model="l.weightKg" :step-snapping="false" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso (kg)" class="w-full" aria-label="Peso total" />
+                <UInputNumber :model-value="l.weightKg" :step-snapping="false" @update:model-value="setWeight(l, $event)" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso (kg)" class="w-full" aria-label="Peso total" />
               </div>
               <div v-if="form.purchaseMode === 'direct'" class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <MoneyInput v-model="l.unitCost" placeholder="Custo / un." class="w-full" aria-label="Custo por unidade" />
@@ -151,7 +183,12 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
                 <USelect v-model="l.locationId" :items="locationItems" class="w-full" aria-label="Local" />
               </div>
               <div class="col-span-12 flex items-center justify-between gap-2 text-sm text-muted">
-                <span>{{ [expiryHint(l), avgHint(l)].filter(Boolean).join(' · ') }}</span>
+                <span data-testid="entry-hint">
+                  {{ [expiryHint(l), weightHint(l)].filter(Boolean).join(' · ') }}
+                  <button v-if="!l.weightAuto && estimatedWeight(l) != null && estimatedWeight(l) !== l.weightKg" type="button" class="ml-1 text-primary underline-offset-2 hover:underline" @click="useEstimate(l)">
+                    usar o peso médio ({{ kg(estimatedWeight(l)!) }} kg)
+                  </button>
+                </span>
                 <UButton v-if="lines.length > 1" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" aria-label="Tirar" @click="lines.splice(i, 1)" />
               </div>
             </li>
