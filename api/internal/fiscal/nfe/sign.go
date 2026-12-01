@@ -65,20 +65,24 @@ func Sign(d *Document, signer crypto.Signer, cert *x509.Certificate) (*Signed, e
 
 	out := &Signed{Key: key}
 	var b strings.Builder
-	b.WriteString(`<NFe xmlns="` + nsNFe + `">`)
-	b.WriteString(inf)
+	write := func(parts ...string) {
+		for _, p := range parts {
+			b.WriteString(p)
+		}
+	}
+	write(`<NFe xmlns="`, nsNFe, `">`, inf)
 	if d.Model == ModelNFCe {
 		out.QRCode = qrCode(d, key)
-		b.WriteString("<infNFeSupl><qrCode>" + escaper.Replace(out.QRCode) + "</qrCode><urlChave>" +
-			escaper.Replace(d.ConsultURL) + "</urlChave></infNFeSupl>")
+		write("<infNFeSupl><qrCode>", escaper.Replace(out.QRCode), "</qrCode><urlChave>",
+			escaper.Replace(d.ConsultURL), "</urlChave></infNFeSupl>")
 	}
 	// No documento, o <SignedInfo> herda o namespace do <Signature>.
-	b.WriteString(`<Signature xmlns="` + nsDSig + `">`)
-	b.WriteString(strings.Replace(signedInfo, ` xmlns="`+nsDSig+`"`, "", 1))
-	b.WriteString(`<SignatureValue>` + base64.StdEncoding.EncodeToString(sig) + `</SignatureValue>`)
-	b.WriteString(`<KeyInfo><X509Data><X509Certificate>` + base64.StdEncoding.EncodeToString(cert.Raw) +
-		`</X509Certificate></X509Data></KeyInfo></Signature>`)
-	b.WriteString(`</NFe>`)
+	write(`<Signature xmlns="`, nsDSig, `">`,
+		strings.Replace(signedInfo, ` xmlns="`+nsDSig+`"`, "", 1),
+		`<SignatureValue>`, base64.StdEncoding.EncodeToString(sig), `</SignatureValue>`,
+		`<KeyInfo><X509Data><X509Certificate>`, base64.StdEncoding.EncodeToString(cert.Raw),
+		`</X509Certificate></X509Data></KeyInfo></Signature>`,
+		`</NFe>`)
 	out.XML = []byte(b.String())
 	return out, nil
 }

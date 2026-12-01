@@ -36,14 +36,19 @@ func SupportedPISCOFINS(cst string) bool {
 // sem elemento vazio, texto escapado como o C14N escapa.
 type writer struct{ b strings.Builder }
 
-func (w *writer) open(name string)  { w.b.WriteString("<" + name + ">") }
-func (w *writer) close(name string) { w.b.WriteString("</" + name + ">") }
+// write junta os pedaços direto no buffer (sem criar strings intermediárias).
+func (w *writer) write(parts ...string) {
+	for _, p := range parts {
+		w.b.WriteString(p)
+	}
+}
+
+func (w *writer) open(name string)  { w.write("<", name, ">") }
+func (w *writer) close(name string) { w.write("</", name, ">") }
 
 // leaf escreve um campo obrigatório.
 func (w *writer) leaf(name, v string) {
-	w.b.WriteString("<" + name + ">")
-	w.b.WriteString(escaper.Replace(v))
-	w.b.WriteString("</" + name + ">")
+	w.write("<", name, ">", escaper.Replace(v), "</", name, ">")
 }
 
 // opt escreve o campo só se tiver valor (o leiaute não aceita elemento vazio).
@@ -63,7 +68,7 @@ func buildInfNFe(d *Document) (string, string, error) {
 	key := d.Key().String()
 	homolog := d.Environment == Homologation
 	w := &writer{}
-	w.b.WriteString(`<infNFe Id="NFe` + key + `" versao="` + version + `">`)
+	w.write(`<infNFe Id="NFe`, key, `" versao="`, version, `">`)
 
 	// --- Identificação ---------------------------------------------------------------
 	w.open("ide")
@@ -147,7 +152,7 @@ func buildInfNFe(d *Document) (string, string, error) {
 
 	// --- Itens -----------------------------------------------------------------------
 	for i, it := range d.Items {
-		w.b.WriteString(`<det nItem="` + itoa(i+1) + `">`)
+		w.write(`<det nItem="`, itoa(i+1), `">`)
 		w.open("prod")
 		w.leaf("cProd", clean(it.Code, 60))
 		w.leaf("cEAN", "SEM GTIN")
