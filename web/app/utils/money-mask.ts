@@ -1,20 +1,16 @@
-// Máscara de dinheiro enquanto a pessoa digita: "1500" → "1.500",
-// "1500,5" → "1.500,5". A vírgula separa os centavos (no máximo 2); o ponto
-// de milhar o sistema põe sozinho. O ponto do teclado numérico digitado no
-// fim vira vírgula. Ao sair do campo, completa os centavos ("1.500,50").
+// Máscara de dinheiro no estilo banco: os dígitos entram pela direita e os
+// centavos aparecem sempre. Digitar 1, 5, 0, 0, 0, 0 mostra 0,01 → 0,15 →
+// 1,50 → 15,00 → 150,00 → 1.500,00. Apagar tira o último dígito; apagar
+// tudo deixa o campo vazio. Colar "1.500,50" dá 1.500,50.
+
+const MAX_DIGITS = 14 // até 999.999.999.999,99
 
 export function maskMoney(raw: string): string {
-  let s = raw.replace(/[^\d,.]/g, '')
-  // ponto digitado no fim (teclado numérico) quando ainda não há vírgula
-  if (s.endsWith('.') && !s.includes(',')) s = `${s.slice(0, -1)},`
-  s = s.replace(/\./g, '')
-  const comma = s.indexOf(',')
-  let int = comma >= 0 ? s.slice(0, comma) : s
-  const dec = comma >= 0 ? s.slice(comma + 1).replace(/,/g, '').slice(0, 2) : null
-  int = int.replace(/^0+(?=\d)/, '').slice(0, 12)
-  if (int === '' && dec !== null) int = '0'
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return dec === null ? grouped : `${grouped},${dec}`
+  const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_DIGITS)
+  if (!digits) return ''
+  const padded = digits.padStart(3, '0')
+  const int = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  return `${int},${padded.slice(-2)}`
 }
 
 // "1.500,5" → 1500.5; vazio → null.
@@ -27,20 +23,4 @@ export function parseMoney(masked: string): number | null {
 export function formatMoneyInput(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return ''
   return value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
-// Onde fica o cursor depois da máscara: depois do mesmo número de dígitos
-// (e vírgula) que havia antes dele, para não pular para o fim ao editar no meio.
-export function caretAfterMask(raw: string, caret: number, masked: string): number {
-  // o ponto do teclado numérico no fim vira vírgula: conta como vírgula
-  let head = raw.slice(0, caret)
-  if (raw.endsWith('.') && !raw.includes(',') && caret === raw.length) head = `${head.slice(0, -1)},`
-  const before = head.replace(/[^\d,]/g, '').length
-  if (before === 0) return 0
-  let seen = 0
-  for (let i = 0; i < masked.length; i++) {
-    if (/[\d,]/.test(masked[i]!)) seen++
-    if (seen === before) return i + 1
-  }
-  return masked.length
 }

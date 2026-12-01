@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Campo de dinheiro com máscara enquanto digita (R$ 1.500,50).
+// Campo de dinheiro com máscara enquanto digita, no estilo banco (R$ 1.500,50).
 //   <MoneyInput v-model="valor" placeholder="Preço" aria-label="Preço" />
 // v-model é o número em reais (ou null quando vazio), como o UInputNumber
 // que ele substitui. Outros atributos (aria-label, data-testid, color,
@@ -15,20 +15,21 @@ watch(model, (v) => {
   if ((v ?? null) !== parseMoney(text.value)) text.value = formatMoneyInput(v)
 })
 
+// Os dígitos entram pela direita (estilo banco): o cursor fica sempre no fim.
 function onInput(e: Event) {
   const el = e.target as HTMLInputElement
-  const raw = el.value
-  const masked = maskMoney(raw)
-  const caret = caretAfterMask(raw, el.selectionStart ?? raw.length, masked)
+  const masked = maskMoney(el.value)
   text.value = masked
   el.value = masked // o Vue não repinta se o texto formatado não mudou
-  el.setSelectionRange(caret, caret)
+  el.setSelectionRange(masked.length, masked.length)
   const v = parseMoney(masked)
   if (v !== (model.value ?? null)) model.value = v
 }
 
-function onBlur() {
-  text.value = formatMoneyInput(parseMoney(text.value))
+// Clicar no meio do valor joga o cursor para o fim, onde a digitação acontece.
+function toEnd(e: Event) {
+  const el = e.target as HTMLInputElement
+  if (el.selectionStart === el.selectionEnd) el.setSelectionRange(el.value.length, el.value.length)
 }
 </script>
 
@@ -36,11 +37,11 @@ function onBlur() {
   <UInput
     v-bind="$attrs"
     :model-value="text"
-    inputmode="decimal"
+    inputmode="numeric"
     autocomplete="off"
     :placeholder="placeholder"
     @input="onInput"
-    @blur="onBlur"
+    @click="toEnd"
   >
     <template #leading>
       <span class="text-sm text-muted">R$</span>
