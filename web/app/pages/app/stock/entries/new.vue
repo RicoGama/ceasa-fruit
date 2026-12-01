@@ -67,6 +67,13 @@ function setWeight(l: Line, v: number | null | undefined) {
   l.weightKg = w
   l.weightAuto = false
 }
+// Entrou no peso estimado (com Tab ou clique): seleciona tudo, para o que
+// a pessoa digitar substituir o estimado em vez de grudar nele. Espera a tela
+// atualizar, porque sair da quantidade acabou de recalcular o peso.
+function selectEstimate(l: Line, e: FocusEvent) {
+  const el = e.target as HTMLInputElement
+  if (l.weightAuto && el?.select) setTimeout(() => el.select(), 0)
+}
 function useEstimate(l: Line) {
   l.weightAuto = true
   l.weightKg = estimatedWeight(l)
@@ -173,7 +180,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <UInputNumber :model-value="l.quantity" :step-snapping="false" @update:model-value="setQuantity(l, $event)" :min="0" :step="1" :format-options="{ maximumFractionDigits: 3 }" :placeholder="unit(l) ? `Qtd. (${unit(l)})` : 'Quantidade'" class="w-full" aria-label="Quantidade" />
               </div>
-              <div class="col-span-6 sm:col-span-3 lg:col-span-2">
+              <div class="col-span-6 sm:col-span-3 lg:col-span-2" @focusin="selectEstimate(l, $event)">
                 <UInputNumber :model-value="l.weightKg" :step-snapping="false" @update:model-value="setWeight(l, $event)" :min="0" :step="10" :format-options="{ maximumFractionDigits: 3 }" placeholder="Peso (kg)" class="w-full" aria-label="Peso total" />
               </div>
               <div v-if="form.purchaseMode === 'direct'" class="col-span-6 sm:col-span-3 lg:col-span-2">
