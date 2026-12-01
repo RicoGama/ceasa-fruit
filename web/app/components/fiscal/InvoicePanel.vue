@@ -25,6 +25,26 @@ watch(() => [open.value, props.invoiceId], () => {
 }, { immediate: true })
 // Durante o "refazer" o aviso do rascunho apagado chega antes da resposta: ignora.
 const redoing = ref(false)
+
+// XML de conferência: montado e assinado com o próximo número, sem tomar o
+// número nem transmitir. Dá para validar no validador público da SEFAZ.
+const downloading = ref(false)
+async function downloadXml() {
+  const inv = invoice.value
+  if (!inv) return
+  downloading.value = true
+  const { data, error } = await api.GET('/invoices/{id}/xml-preview', { params: { path: { id: inv.id } }, parseAs: 'text' })
+  downloading.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  const key = /Id="NFe(\d{44})"/.exec(String(data))?.[1] ?? String(inv.id)
+  const url = URL.createObjectURL(new Blob([String(data)], { type: 'application/xml' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `conferencia-${key}.xml`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  toast.add({ title: 'XML de conferência baixado', description: 'Assinado com o próximo número, sem valor até ser transmitido.', color: 'success' })
+}
 useRealtime('invoices', (ev) => { if (open.value && !redoing.value && ev.id === currentId.value) load() })
 
 const money = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -103,7 +123,7 @@ async function redo() {
             </ul>
           </template>
         </UAlert>
-        <UAlert v-else-if="invoice.status === 'draft'" color="success" variant="subtle" icon="i-lucide-circle-check" title="Pronta para emitir" description="A transmissão à SEFAZ entra na próxima parte da etapa 5." data-testid="invoice-ready" />
+        <UAlert v-else-if="invoice.status === 'draft'" color="success" variant="subtle" icon="i-lucide-circle-check" title="Pronta para emitir" description="Baixe o XML de conferência para o contador ou para o validador da SEFAZ. A transmissão entra na próxima parte da etapa 5." data-testid="invoice-ready" />
         <UAlert v-if="warnings.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" title="Avisos">
           <template #description>
             <ul class="mt-1 space-y-1">
@@ -115,8 +135,9 @@ async function redo() {
           </template>
         </UAlert>
 
-        <div v-if="invoice.status === 'draft' && auth.can('invoices.edit')" class="flex gap-2">
+        <div v-if="invoice.status === 'draft' && auth.can('invoices.edit')" class="flex flex-wrap gap-2">
           <UButton label="Refazer o rascunho" icon="i-lucide-refresh-cw" size="sm" color="neutral" variant="outline" :loading="redoing" data-testid="invoice-redo" @click="redo" />
+          <UButton v-if="invoice.ready" label="XML de conferência" icon="i-lucide-file-code-2" size="sm" color="neutral" variant="outline" :loading="downloading" data-testid="invoice-xml" @click="downloadXml" />
           <UButton label="Emitir" icon="i-lucide-send" size="sm" color="neutral" variant="soft" disabled title="Transmissão à SEFAZ: próxima parte da etapa 5" />
           <AuditHistoryButton entity-type="invoice" :entity-id="invoice.id" :title="`Nota da venda nº ${invoice.saleNumber}`" />
         </div>

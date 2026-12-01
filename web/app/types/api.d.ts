@@ -666,6 +666,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{id}/xml-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signed XML of a draft, for checking
+         * @description Builds and signs the invoice with the next number, without taking the number or sending it to SEFAZ.
+         */
+        get: operations["preview-invoice-xml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/parties/by-document/{document}": {
         parameters: {
             query?: never;
@@ -2769,13 +2789,23 @@ export interface components {
              */
             environment: "homologation" | "production";
             hasNfceCsc: boolean;
+            /** @description NFC-e consultation address printed on the receipt */
+            nfceConsultUrl: string;
             /** @description Id of the NFC-e CSC token (the token itself is never returned) */
             nfceCscId: string | null;
             /** Format: int32 */
+            nfceNextNumber: number;
+            /** @description NFC-e QR Code address published by the state SEFAZ */
+            nfceQrcodeUrl: string;
+            /** Format: int32 */
             nfceSeries: number;
+            /** Format: int32 */
+            nfeNextNumber: number;
             /** Format: int32 */
             nfeSeries: number;
             operationNature: string;
+            /** @description Who made the system (required on the invoice by some states) */
+            techResponsible: components["schemas"]["TechResponsible"];
             /** Format: int32 */
             version: number;
         };
@@ -4624,13 +4654,23 @@ export interface components {
             additionalInfo?: string;
             /** @enum {string} */
             environment: "homologation" | "production";
+            /** @description Empty = keep */
+            nfceConsultUrl?: string;
             nfceCsc?: string;
             nfceCscId?: string;
             /** Format: int32 */
+            nfceNextNumber?: number;
+            /** @description Empty = keep */
+            nfceQrcodeUrl?: string;
+            /** Format: int32 */
             nfceSeries: number;
+            /** Format: int32 */
+            nfeNextNumber?: number;
             /** Format: int32 */
             nfeSeries: number;
             operationNature: string;
+            /** @description Empty = not informed */
+            techResponsible?: components["schemas"]["TechResponsible"];
             /** Format: int32 */
             version: number;
         };
@@ -5111,6 +5151,13 @@ export interface components {
              * @example 12.5
              */
             pisRate: string;
+        };
+        TechResponsible: {
+            cnpj: string;
+            contact: string;
+            /** Format: email */
+            email: string;
+            phone: string;
         };
         TermFields: {
             /**
@@ -7120,6 +7167,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "preview-invoice-xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description NF-e XML */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
                 };
             };
             /** @description Error */

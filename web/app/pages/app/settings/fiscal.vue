@@ -23,13 +23,20 @@ const { data: settings, refresh: refreshSettings } = await useAsyncData('fiscal-
   const { data } = await api.GET('/fiscal/settings')
   return (data ?? null) as FiscalSettings | null
 })
-const form = reactive({ environment: 'homologation', nfeSeries: 1, nfceSeries: 1, operationNature: '', additionalInfo: '', cscId: '', csc: '' })
+const form = reactive({
+  environment: 'homologation', nfeSeries: 1, nfceSeries: 1, operationNature: '', additionalInfo: '', cscId: '', csc: '',
+  nfeNext: 1, nfceNext: 1, hasTech: false, techCnpj: '', techContact: '', techEmail: '', techPhone: '', qrUrl: '', consultUrl: '',
+})
 const changingCsc = ref(false)
 function fill(s?: FiscalSettings | null) {
   if (!s) return
   Object.assign(form, {
     environment: s.environment, nfeSeries: s.nfeSeries, nfceSeries: s.nfceSeries, operationNature: s.operationNature,
     additionalInfo: s.additionalInfo ?? '', cscId: s.nfceCscId ?? '', csc: '',
+    nfeNext: s.nfeNextNumber, nfceNext: s.nfceNextNumber, hasTech: !!s.techResponsible,
+    techCnpj: s.techResponsible?.cnpj ?? '', techContact: s.techResponsible?.contact ?? '',
+    techEmail: s.techResponsible?.email ?? '', techPhone: s.techResponsible?.phone ?? '',
+    qrUrl: s.nfceQrcodeUrl, consultUrl: s.nfceConsultUrl,
   })
   changingCsc.value = !s.hasNfceCsc
 }
@@ -56,7 +63,15 @@ async function saveSettings(clearCsc = false) {
     body: {
       environment: form.environment as 'homologation', nfeSeries: form.nfeSeries, nfceSeries: form.nfceSeries,
       operationNature: form.operationNature.trim(), additionalInfo: form.additionalInfo.trim() || undefined,
-      nfceCscId: csc ? form.cscId.trim() : undefined, nfceCsc: csc, version: s.version,
+      nfceCscId: csc ? form.cscId.trim() : undefined, nfceCsc: csc,
+      // O próximo número só vai quando muda (e só vale para a série e o ambiente salvos).
+      nfeNextNumber: form.nfeNext !== s.nfeNextNumber ? form.nfeNext : undefined,
+      nfceNextNumber: form.nfceNext !== s.nfceNextNumber ? form.nfceNext : undefined,
+      techResponsible: form.hasTech
+        ? { cnpj: form.techCnpj.replace(/\D/g, ''), contact: form.techContact.trim(), email: form.techEmail.trim(), phone: form.techPhone.replace(/\D/g, '') }
+        : undefined,
+      nfceQrcodeUrl: form.qrUrl.trim() || undefined, nfceConsultUrl: form.consultUrl.trim() || undefined,
+      version: s.version,
     },
   })
   savingSettings.value = false
@@ -133,6 +148,12 @@ const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
               <UFormField label="Série da NFC-e" help="Cupom do consumidor no balcão">
                 <UInputNumber v-model="form.nfceSeries" :step-snapping="false" :min="0" :max="999" :disabled="!canEdit" class="w-full" />
               </UFormField>
+              <UFormField label="Próximo número da NF-e" help="Se já emitia em outro sistema, o seguinte ao último">
+                <UInputNumber v-model="form.nfeNext" :step-snapping="false" :min="1" :max="999999999" :disabled="!canEdit" :format-options="{ useGrouping: false }" class="w-full" data-testid="fiscal-nfe-next" />
+              </UFormField>
+              <UFormField label="Próximo número da NFC-e" help="O número só é usado quando a nota é transmitida">
+                <UInputNumber v-model="form.nfceNext" :step-snapping="false" :min="1" :max="999999999" :disabled="!canEdit" :format-options="{ useGrouping: false }" class="w-full" data-testid="fiscal-nfce-next" />
+              </UFormField>
               <UFormField label="Natureza da operação" class="sm:col-span-2" required>
                 <UInput v-model="form.operationNature" :disabled="!canEdit" class="w-full" placeholder="Venda de mercadoria" data-testid="fiscal-nature" />
               </UFormField>
@@ -163,6 +184,38 @@ const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
                   </UFormField>
                 </div>
               </div>
+
+              <div class="rounded-xl border border-default p-3 sm:col-span-2" data-testid="fiscal-tech">
+                <USwitch v-model="form.hasTech" :disabled="!canEdit" label="Informar o responsável técnico" description="Quem fez o sistema. Algumas SEFAZ exigem na nota: confirme com o contador." />
+                <div v-if="form.hasTech" class="mt-3 grid gap-3 sm:grid-cols-2">
+                  <UFormField label="CNPJ">
+                    <UInput v-model="form.techCnpj" :disabled="!canEdit" inputmode="numeric" maxlength="18" class="w-full" />
+                  </UFormField>
+                  <UFormField label="Contato">
+                    <UInput v-model="form.techContact" :disabled="!canEdit" class="w-full" />
+                  </UFormField>
+                  <UFormField label="E-mail">
+                    <UInput v-model="form.techEmail" :disabled="!canEdit" type="email" class="w-full" />
+                  </UFormField>
+                  <UFormField label="Telefone com DDD">
+                    <UInput v-model="form.techPhone" :disabled="!canEdit" inputmode="tel" class="w-full" />
+                  </UFormField>
+                </div>
+              </div>
+
+              <UCollapsible class="sm:col-span-2">
+                <UButton label="Endereços da NFC-e na SEFAZ" color="neutral" variant="link" trailing-icon="i-lucide-chevron-down" class="px-0" />
+                <template #content>
+                  <div class="grid gap-3 pt-2">
+                    <UFormField label="Endereço do QR Code" help="Publicado pela SEFAZ do estado (padrão: RJ)">
+                      <UInput v-model="form.qrUrl" :disabled="!canEdit" class="w-full" />
+                    </UFormField>
+                    <UFormField label="Endereço de consulta pela chave" help="Sai impresso no cupom">
+                      <UInput v-model="form.consultUrl" :disabled="!canEdit" class="w-full" />
+                    </UFormField>
+                  </div>
+                </template>
+              </UCollapsible>
 
               <div v-if="canEdit" class="flex justify-end gap-2 sm:col-span-2">
                 <AuditHistoryButton entity-type="fiscal_settings" :entity-id="1" title="Configuração fiscal" />

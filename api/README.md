@@ -535,8 +535,45 @@ o que a nota precisa; assinar, transmitir e imprimir vêm nas partes seguintes.
 | `GET/POST /sales/{id}/invoice` | `invoices.view` / `invoices.edit` |
 | `GET /invoices`, `GET /invoices/{id}` | `invoices.view` |
 
-Próximas partes: **5b** XML 4.00, chave de acesso e assinatura XMLDSig com o
-A1; **5c** web services da SEFAZ (autorizar, consultar, cancelar, CC-e,
+### Etapa 5b: XML, chave de acesso e assinatura
+
+O pacote `internal/fiscal/nfe` não conhece o banco: recebe um `Document` e
+devolve a `<NFe>` assinada.
+
+- **XML 4.00** montado já na forma canônica (C14N: sem espaços entre os
+  elementos, nada vazio, texto escapado como o C14N escapa). Assim o resumo
+  assinado é o próprio `<infNFe>`. Textos passam por `clean` (só Latin-1, sem
+  quebra de linha, tamanho máximo do leiaute). Em homologação, o nome do
+  destinatário e o 1º item da NFC-e saem com os textos que a SEFAZ exige.
+- **Chave de acesso** (`AccessKey`): 43 dígitos + DV módulo 11 (conferido com
+  o exemplo do Manual de Orientação). O `cNF` é aleatório e diferente do número.
+- **Assinatura** XMLDSig envelopada, RSA-SHA1, C14N, com o certificado A1
+  (`certificate.Load`). `nfe.Verify` confere resumo e assinatura.
+- **NFC-e**: `infNFeSupl` com o QR Code versão 2 (hash SHA-1 com o CSC) e o
+  endereço de consulta. Os endereços vêm da configuração (padrão: RJ).
+- **Impostos montados**: ICMS 00, 40, 41, 50, 90 e CSOSN 102, 103, 300, 400,
+  900; PIS/COFINS por alíquota (01, 02), não tributados (04–09) e outros
+  (49–99). O resto (ST, redução de base, PIS por quantidade) aparece como
+  pendência na nota.
+- **Testes**: cada caso (NF-e no estado, interestadual, NFC-e com e sem CPF) é
+  validado contra os XSD oficiais (`testdata/schemas`) e conferido com o
+  `xmllint --c14n` (o XML gerado tem de ser igual à sua forma canônica).
+
+Na API, `fiscal.assemble` monta o `Document` a partir do rascunho, da venda
+(canal → `indPres`, retirada/entrega → `modFrete`, parcelas → `pag` e
+duplicatas) e da empresa. `GET /invoices/{id}/xml-preview` (`invoices.edit`)
+devolve o XML assinado com o **próximo número, sem tomá-lo**: serve para o
+contador conferir e para testar no validador público da SEFAZ antes do
+credenciamento. Se a venda mudou depois do rascunho, a resposta pede para
+refazer.
+
+**Numeração** (`invoice_sequences`): o próximo número por ambiente, modelo e
+série. A configuração deixa começar de onde o sistema antigo parou, nunca
+para trás de um número já usado. O número só será tomado na transmissão.
+A configuração também guarda o responsável técnico (`infRespTec`, exigido por
+algumas UFs).
+
+Próximas partes: **5c** web services da SEFAZ (autorizar, consultar, cancelar, CC-e,
 inutilizar) e QR Code da NFC-e; **5d** DANFE em PDF, envio ao cliente e
 contingência.
 

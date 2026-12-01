@@ -187,7 +187,10 @@ type Querier interface {
 	// Nota a partir da venda -------------------------------------------------------------
 	GetInvoiceCompany(ctx context.Context) (GetInvoiceCompanyRow, error)
 	GetInvoiceRecipient(ctx context.Context, id int64) (GetInvoiceRecipientRow, error)
+	GetInvoiceSale(ctx context.Context, id int64) (GetInvoiceSaleRow, error)
 	GetLot(ctx context.Context, id int64) (GetLotRow, error)
+	// O próximo número (1 se a série ainda não tem sequência).
+	GetNextInvoiceNumber(ctx context.Context, arg GetNextInvoiceNumberParams) (int32, error)
 	// Caixa do turno -----------------------------------------------------------------
 	GetOpenCashSession(ctx context.Context, userID int64) (CashSession, error)
 	// Pessoa pelo CPF/CNPJ, com os papéis que ela já tem. Usado ao cadastrar um
@@ -227,6 +230,8 @@ type Querier interface {
 	InvalidatePasswordResetTokens(ctx context.Context, userID int64) error
 	IsCompanyBankAccount(ctx context.Context, id int64) (bool, error)
 	IsSupplierParty(ctx context.Context, id int64) (bool, error)
+	// O maior número já usado (0 = nenhum), para não deixar voltar a numeração.
+	LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error)
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
 	// Histórico geral (tela do administrador), com filtros.
@@ -261,6 +266,7 @@ type Querier interface {
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	ListInvoiceInstallments(ctx context.Context, saleID int64) ([]ListInvoiceInstallmentsRow, error)
 	ListInvoiceItems(ctx context.Context, invoiceID int64) ([]InvoiceItem, error)
 	ListInvoiceSaleItems(ctx context.Context, saleID int64) ([]ListInvoiceSaleItemsRow, error)
 	ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]ListInvoicesRow, error)
@@ -374,6 +380,7 @@ type Querier interface {
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
 	SetLotLocation(ctx context.Context, arg SetLotLocationParams) (int64, error)
+	SetNextInvoiceNumber(ctx context.Context, arg SetNextInvoiceNumberParams) error
 	SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error
 	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
@@ -397,6 +404,7 @@ type Querier interface {
 	UpdateDayColor(ctx context.Context, arg UpdateDayColorParams) (int64, error)
 	// Só grava se a versão for a que a tela leu (0 linhas = alterado por outra pessoa).
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
+	UpdateFiscalExtras(ctx context.Context, arg UpdateFiscalExtrasParams) error
 	UpdateFiscalSettings(ctx context.Context, arg UpdateFiscalSettingsParams) (int64, error)
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)
 	UpdatePartyContact(ctx context.Context, arg UpdatePartyContactParams) error

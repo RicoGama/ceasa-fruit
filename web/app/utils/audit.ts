@@ -96,6 +96,7 @@ export const auditTableLabels: Record<string, string> = {
   tax_groups: 'Grupo fiscal',
   tax_rules: 'Regra de imposto',
   invoices: 'Nota fiscal',
+  invoice_sequences: 'Numeração das notas',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -277,6 +278,13 @@ const fieldLabels: Record<string, string> = {
   nfce_series: 'Série da NFC-e',
   nfce_csc_id: 'Id do CSC',
   operation_nature: 'Natureza da operação',
+  next_number: 'Próximo número',
+  tech_cnpj: 'CNPJ do responsável técnico',
+  tech_contact: 'Contato do responsável técnico',
+  tech_email: 'E-mail do responsável técnico',
+  tech_phone: 'Telefone do responsável técnico',
+  nfce_qrcode_url: 'Endereço do QR Code da NFC-e',
+  nfce_consult_url: 'Endereço de consulta da NFC-e',
   additional_info: 'Informações complementares',
   validated_by: 'Validado por',
   validated_at: 'Validado em',

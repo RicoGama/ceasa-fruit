@@ -10,6 +10,36 @@ SET environment = @environment, nfe_series = @nfe_series, nfce_series = @nfce_se
     version = version + 1, updated_at = now()
 WHERE id = 1 AND version = @version;
 
+-- name: UpdateFiscalExtras :exec
+UPDATE fiscal_settings
+SET tech_cnpj = sqlc.narg('tech_cnpj'), tech_contact = sqlc.narg('tech_contact'), tech_email = sqlc.narg('tech_email'),
+    tech_phone = sqlc.narg('tech_phone'),
+    nfce_qrcode_url = coalesce(sqlc.narg('nfce_qrcode_url'), nfce_qrcode_url),
+    nfce_consult_url = coalesce(sqlc.narg('nfce_consult_url'), nfce_consult_url)
+WHERE id = 1;
+
+-- name: GetNextInvoiceNumber :one
+-- O próximo número (1 se a série ainda não tem sequência).
+SELECT coalesce((SELECT next_number FROM invoice_sequences
+                 WHERE environment = @environment AND model = @model AND series = @series), 1)::int AS next_number;
+
+-- name: SetNextInvoiceNumber :exec
+INSERT INTO invoice_sequences (environment, model, series, next_number)
+VALUES (@environment, @model, @series, @next_number)
+ON CONFLICT (environment, model, series) DO UPDATE SET next_number = excluded.next_number, updated_at = now()
+WHERE invoice_sequences.next_number <> excluded.next_number;
+
+-- name: LastInvoiceNumber :one
+-- O maior número já usado (0 = nenhum), para não deixar voltar a numeração.
+SELECT coalesce(max(number), 0)::int AS last FROM invoices
+WHERE environment = @environment AND model = @model AND series = @series;
+
+-- name: GetInvoiceSale :one
+SELECT id, number, channel, delivery_mode, sold_at, total FROM sales WHERE id = @id;
+
+-- name: ListInvoiceInstallments :many
+SELECT number, due_date, amount, method FROM sale_installments WHERE sale_id = @sale_id ORDER BY number;
+
 -- name: SetNfceCsc :exec
 UPDATE fiscal_settings SET nfce_csc_id = sqlc.narg('nfce_csc_id'), nfce_csc = sqlc.narg('nfce_csc'),
     version = version + 1, updated_at = now()
@@ -53,8 +83,9 @@ WHERE r.tax_group_id = @tax_group_id AND r.destination = @destination;
 
 -- name: GetInvoiceCompany :one
 SELECT c.name, c.trade_name, c.document, c.state_registration, c.tax_regime, c.postal_code, c.street, c.number,
-       c.district, c.city_id, ci.name AS city_name, ci.state_code
-FROM company c LEFT JOIN cities ci ON ci.id = c.city_id WHERE c.id = 1;
+       c.complement, c.district, c.phone, c.city_id, ci.name AS city_name, ci.state_code, st.ibge_id AS state_ibge
+FROM company c LEFT JOIN cities ci ON ci.id = c.city_id LEFT JOIN states st ON st.code = ci.state_code
+WHERE c.id = 1;
 
 -- name: GetInvoiceRecipient :one
 SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type,

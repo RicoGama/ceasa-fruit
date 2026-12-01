@@ -3,10 +3,14 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/certificate/certtest"
+	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal/nfe"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 )
 
@@ -57,6 +61,8 @@ func TestIntegrationFiscal(t *testing.T) {
 		"DELETE FROM tax_rules WHERE tax_group_id IN (SELECT id FROM tax_groups WHERE name <> 'Hortifrúti in natura')",
 		"UPDATE fiscal_settings SET environment = 'homologation', nfce_csc_id = NULL, nfce_csc = NULL",
 		"DELETE FROM digital_certificates",
+		"DELETE FROM invoice_sequences",
+		"UPDATE fiscal_settings SET tech_cnpj = NULL, tech_contact = NULL, tech_email = NULL, tech_phone = NULL",
 	} {
 		if _, err := env.pool.Exec(ctx, q); err != nil {
 			t.Fatal(err)
@@ -195,11 +201,79 @@ func TestIntegrationFiscal(t *testing.T) {
 		t.Fatalf("ready in homologation: %+v", inv)
 	}
 
+	// --- XML de conferência: assinado, válido no XSD, sem tomar o número ----------------------
+	previewXML := func(id int64) string {
+		t.Helper()
+		st, body := admin.raw("GET", fmt.Sprintf("/invoices/%d/xml-preview", id), nil)
+		if st != http.StatusOK {
+			t.Fatalf("preview: %d %s", st, body)
+		}
+		if _, err := nfe.Verify([]byte(body)); err != nil {
+			t.Fatalf("signature: %v", err)
+		}
+		validateXSD(t, body)
+		return body
+	}
+	x := previewXML(inv.ID)
+	if !strings.Contains(x, "<nNF>1</nNF>") || !strings.Contains(x, "<mod>55</mod>") || !strings.Contains(x, "<tpAmb>2</tpAmb>") ||
+		!strings.Contains(x, "<CNPJ>11444777000161</CNPJ>") || !strings.Contains(x, "<pICMS>18.00</pICMS>") ||
+		!strings.Contains(x, "<vNF>300.00</vNF>") || !strings.Contains(x, "<tPag>01</tPag>") {
+		t.Fatalf("preview content: %s", x)
+	}
+	if st, _ := seller.raw("GET", fmt.Sprintf("/invoices/%d/xml-preview", inv.ID), nil); st != http.StatusForbidden {
+		t.Fatalf("seller preview: %d", st)
+	}
+	// Começar do número em que o sistema antigo parou; nunca para trás do já usado.
+	var st0 struct {
+		Version       int32 `json:"version"`
+		NfeNextNumber int32 `json:"nfeNextNumber"`
+	}
+	admin.expect(http.StatusOK, "GET", "/fiscal/settings", nil, &st0)
+	if st0.NfeNextNumber != 1 {
+		t.Fatalf("next number: %d", st0.NfeNextNumber)
+	}
+	hb := map[string]any{"environment": "homologation", "nfeSeries": 1, "nfceSeries": 1, "operationNature": "Venda de mercadoria",
+		"nfeNextNumber": 500, "techResponsible": map[string]any{"cnpj": "11222333000181", "contact": "Suporte", "email": "suporte@example.com", "phone": "21999990000"},
+		"version": st0.Version}
+	admin.expect(http.StatusOK, "PUT", "/fiscal/settings", hb, &st0)
+	x = previewXML(inv.ID)
+	if !strings.Contains(x, "<nNF>500</nNF>") || !strings.Contains(x, "<infRespTec><CNPJ>11222333000181</CNPJ>") {
+		t.Fatalf("preview with number 500: %s", x)
+	}
+	admin.expect(http.StatusOK, "GET", "/fiscal/settings", nil, &st0)
+	if st0.NfeNextNumber != 500 {
+		t.Fatalf("the preview must not take the number: %d", st0.NfeNextNumber)
+	}
+	if _, err := env.pool.Exec(ctx, "UPDATE invoices SET number = 600 WHERE id = $1", inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	hb["nfeNextNumber"], hb["version"] = 550, st0.Version
+	if st, out := admin.raw("PUT", "/fiscal/settings", hb); st != http.StatusUnprocessableEntity || !strings.Contains(out, "number 600 was already used") {
+		t.Fatalf("number going back: %d %s", st, out)
+	}
+	if _, err := env.pool.Exec(ctx, "UPDATE invoices SET number = NULL WHERE id = $1", inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	admin.expect(http.StatusOK, "GET", "/fiscal/settings", nil, &st0)
+	// A venda mudou depois do rascunho: refazer.
+	if _, err := env.pool.Exec(ctx, "UPDATE sale_installments SET amount = amount - 1 WHERE sale_id = $1", s1); err != nil {
+		t.Fatal(err)
+	}
+	if st, out := admin.raw("GET", fmt.Sprintf("/invoices/%d/xml-preview", inv.ID), nil); st != http.StatusConflict || !strings.Contains(out, "redo the draft") {
+		t.Fatalf("sale changed: %d %s", st, out)
+	}
+	if _, err := env.pool.Exec(ctx, "UPDATE sale_installments SET amount = amount + 1 WHERE sale_id = $1", s1); err != nil {
+		t.Fatal(err)
+	}
+
 	// --- Produção: regra não validada impede; Simples exige CSOSN ------------------------------
 	var settings struct {
 		Version int32 `json:"version"`
 	}
 	admin.expect(http.StatusOK, "GET", "/fiscal/settings", nil, &settings)
+	if st, _ := admin.raw("GET", fmt.Sprintf("/invoices/%d/xml-preview", 999999), nil); st != http.StatusNotFound {
+		t.Fatalf("preview of a missing invoice: %d", st)
+	}
 	sb := map[string]any{"environment": "production", "nfeSeries": 1, "nfceSeries": 1, "operationNature": "Venda de mercadoria", "version": settings.Version}
 	admin.expect(http.StatusOK, "PUT", "/fiscal/settings", sb, &settings)
 	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/sales/%d/invoice", s1), map[string]any{}, &inv)
@@ -245,6 +319,26 @@ func TestIntegrationFiscal(t *testing.T) {
 		t.Fatalf("nfc-e for a company: %d", st)
 	}
 
+	// --- NFC-e pronta em homologação: XML com QR Code ------------------------------------
+	sb["environment"], sb["version"] = "homologation", settings.Version
+	delete(sb, "nfceCscId")
+	delete(sb, "nfceCsc")
+	admin.expect(http.StatusOK, "PUT", "/fiscal/settings", sb, &settings)
+	cb["taxRegime"], cb["version"] = "presumido", company.Version
+	admin.expect(http.StatusOK, "PUT", "/company", cb, &company)
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/sales/%d/invoice", s3), map[string]any{}, &inv)
+	if !inv.Ready {
+		t.Fatalf("nfc-e ready: %+v", inv.Issues)
+	}
+	x = previewXML(inv.ID)
+	if !strings.Contains(x, "<mod>65</mod>") || !strings.Contains(x, "<qrCode>https://") || !strings.Contains(x, "|2|2|1|") ||
+		strings.Contains(x, "<dest>") || !strings.Contains(x, "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO") {
+		t.Fatalf("nfc-e preview: %s", x)
+	}
+	if strings.Contains(x, "ABCD1234EFGH5678") {
+		t.Fatal("the CSC must never be in the XML")
+	}
+
 	// --- Lista, histórico, venda cancelada ------------------------------------------------
 	var list struct {
 		Items []struct {
@@ -271,4 +365,21 @@ func TestIntegrationFiscal(t *testing.T) {
 		t.Fatalf("cancelled sale: %d", st)
 	}
 	seller.expect(http.StatusForbidden, "PUT", "/fiscal/settings", sb, nil)
+}
+
+// validateXSD valida o XML contra o XSD oficial da NF-e (com o xmllint).
+func validateXSD(t *testing.T, xml string) {
+	t.Helper()
+	if _, err := exec.LookPath("xmllint"); err != nil {
+		t.Log("xmllint not installed: XSD not checked")
+		return
+	}
+	file := filepath.Join(t.TempDir(), "nfe.xml")
+	if err := os.WriteFile(file, []byte(xml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("xmllint", "--noout", "--schema", "../fiscal/nfe/testdata/schemas/nfe_v4.00.xsd", file).CombinedOutput()
+	if err != nil {
+		t.Fatalf("XSD: %s", out)
+	}
 }

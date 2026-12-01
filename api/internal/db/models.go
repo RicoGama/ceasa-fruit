@@ -238,6 +238,12 @@ type FiscalSetting struct {
 	AdditionalInfo  *string
 	Version         int32
 	UpdatedAt       time.Time
+	TechCnpj        *string
+	TechContact     *string
+	TechEmail       *string
+	TechPhone       *string
+	NfceQrcodeUrl   string
+	NfceConsultUrl  string
 }
 
 type FleetSync struct {
@@ -318,6 +324,16 @@ type InvoiceItem struct {
 	CofinsValue money.Money
 	IbsCbsCst   *string
 	IbsCbsClass *string
+}
+
+type InvoiceSequence struct {
+	ID          int64
+	SettingsID  int16
+	Environment string
+	Model       int16
+	Series      int16
+	NextNumber  int32
+	UpdatedAt   time.Time
 }
 
 type Lot struct {

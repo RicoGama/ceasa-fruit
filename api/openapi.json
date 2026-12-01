@@ -3622,6 +3622,10 @@
           "hasNfceCsc": {
             "type": "boolean"
           },
+          "nfceConsultUrl": {
+            "description": "NFC-e consultation address printed on the receipt",
+            "type": "string"
+          },
           "nfceCscId": {
             "description": "Id of the NFC-e CSC token (the token itself is never returned)",
             "type": [
@@ -3629,10 +3633,22 @@
               "null"
             ]
           },
+          "nfceNextNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nfceQrcodeUrl": {
+            "description": "NFC-e QR Code address published by the state SEFAZ",
+            "type": "string"
+          },
           "nfceSeries": {
             "format": "int32",
             "maximum": 32767,
             "minimum": -32768,
+            "type": "integer"
+          },
+          "nfeNextNumber": {
+            "format": "int32",
             "type": "integer"
           },
           "nfeSeries": {
@@ -3643,6 +3659,10 @@
           },
           "operationNature": {
             "type": "string"
+          },
+          "techResponsible": {
+            "$ref": "#/components/schemas/TechResponsible",
+            "description": "Who made the system (required on the invoice by some states)"
           },
           "version": {
             "format": "int32",
@@ -3657,6 +3677,11 @@
           "hasNfceCsc",
           "operationNature",
           "additionalInfo",
+          "nfeNextNumber",
+          "nfceNextNumber",
+          "techResponsible",
+          "nfceQrcodeUrl",
+          "nfceConsultUrl",
           "version"
         ],
         "type": "object"
@@ -8817,6 +8842,11 @@
             ],
             "type": "string"
           },
+          "nfceConsultUrl": {
+            "description": "Empty = keep",
+            "maxLength": 200,
+            "type": "string"
+          },
           "nfceCsc": {
             "maxLength": 36,
             "type": "string"
@@ -8825,10 +8855,27 @@
             "maxLength": 6,
             "type": "string"
           },
+          "nfceNextNumber": {
+            "format": "int32",
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "nfceQrcodeUrl": {
+            "description": "Empty = keep",
+            "maxLength": 200,
+            "type": "string"
+          },
           "nfceSeries": {
             "format": "int32",
             "maximum": 999,
             "minimum": 0,
+            "type": "integer"
+          },
+          "nfeNextNumber": {
+            "format": "int32",
+            "maximum": 999999999,
+            "minimum": 1,
             "type": "integer"
           },
           "nfeSeries": {
@@ -8841,6 +8888,10 @@
             "maxLength": 60,
             "minLength": 3,
             "type": "string"
+          },
+          "techResponsible": {
+            "$ref": "#/components/schemas/TechResponsible",
+            "description": "Empty = not informed"
           },
           "version": {
             "format": "int32",
@@ -10249,6 +10300,36 @@
           "pisRate",
           "cofinsCst",
           "cofinsRate"
+        ],
+        "type": "object"
+      },
+      "TechResponsible": {
+        "additionalProperties": false,
+        "properties": {
+          "cnpj": {
+            "pattern": "^[0-9]{14}$",
+            "type": "string"
+          },
+          "contact": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "phone": {
+            "pattern": "^[0-9]{6,14}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cnpj",
+          "contact",
+          "email",
+          "phone"
         ],
         "type": "object"
       },
@@ -14069,6 +14150,69 @@
         ],
         "x-permissions": [
           "invoices.view"
+        ]
+      }
+    },
+    "/invoices/{id}/xml-preview": {
+      "get": {
+        "description": "Builds and signs the invoice with the next number, without taking the number or sending it to SEFAZ.",
+        "operationId": "preview-invoice-xml",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "NF-e XML",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Signed XML of a draft, for checking",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
         ]
       }
     },

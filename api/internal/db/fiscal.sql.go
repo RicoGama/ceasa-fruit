@@ -306,7 +306,7 @@ func (q *Queries) GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Inv
 
 const getFiscalSettings = `-- name: GetFiscalSettings :one
 
-SELECT id, environment, nfe_series, nfce_series, nfce_csc_id, nfce_csc, operation_nature, additional_info, version, updated_at FROM fiscal_settings WHERE id = 1
+SELECT id, environment, nfe_series, nfce_series, nfce_csc_id, nfce_csc, operation_nature, additional_info, version, updated_at, tech_cnpj, tech_contact, tech_email, tech_phone, nfce_qrcode_url, nfce_consult_url FROM fiscal_settings WHERE id = 1
 `
 
 // Configuração fiscal -------------------------------------------------------------
@@ -324,6 +324,12 @@ func (q *Queries) GetFiscalSettings(ctx context.Context) (FiscalSetting, error) 
 		&i.AdditionalInfo,
 		&i.Version,
 		&i.UpdatedAt,
+		&i.TechCnpj,
+		&i.TechContact,
+		&i.TechEmail,
+		&i.TechPhone,
+		&i.NfceQrcodeUrl,
+		&i.NfceConsultUrl,
 	)
 	return i, err
 }
@@ -400,8 +406,9 @@ func (q *Queries) GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, erro
 const getInvoiceCompany = `-- name: GetInvoiceCompany :one
 
 SELECT c.name, c.trade_name, c.document, c.state_registration, c.tax_regime, c.postal_code, c.street, c.number,
-       c.district, c.city_id, ci.name AS city_name, ci.state_code
-FROM company c LEFT JOIN cities ci ON ci.id = c.city_id WHERE c.id = 1
+       c.complement, c.district, c.phone, c.city_id, ci.name AS city_name, ci.state_code, st.ibge_id AS state_ibge
+FROM company c LEFT JOIN cities ci ON ci.id = c.city_id LEFT JOIN states st ON st.code = ci.state_code
+WHERE c.id = 1
 `
 
 type GetInvoiceCompanyRow struct {
@@ -413,10 +420,13 @@ type GetInvoiceCompanyRow struct {
 	PostalCode        *string
 	Street            *string
 	Number            *string
+	Complement        *string
 	District          *string
+	Phone             *string
 	CityID            *int32
 	CityName          *string
 	StateCode         *string
+	StateIbge         *int16
 }
 
 // Nota a partir da venda -------------------------------------------------------------
@@ -432,10 +442,13 @@ func (q *Queries) GetInvoiceCompany(ctx context.Context) (GetInvoiceCompanyRow, 
 		&i.PostalCode,
 		&i.Street,
 		&i.Number,
+		&i.Complement,
 		&i.District,
+		&i.Phone,
 		&i.CityID,
 		&i.CityName,
 		&i.StateCode,
+		&i.StateIbge,
 	)
 	return i, err
 }
@@ -490,6 +503,52 @@ func (q *Queries) GetInvoiceRecipient(ctx context.Context, id int64) (GetInvoice
 		&i.StateCode,
 	)
 	return i, err
+}
+
+const getInvoiceSale = `-- name: GetInvoiceSale :one
+SELECT id, number, channel, delivery_mode, sold_at, total FROM sales WHERE id = $1
+`
+
+type GetInvoiceSaleRow struct {
+	ID           int64
+	Number       int64
+	Channel      string
+	DeliveryMode string
+	SoldAt       time.Time
+	Total        money.Money
+}
+
+func (q *Queries) GetInvoiceSale(ctx context.Context, id int64) (GetInvoiceSaleRow, error) {
+	row := q.db.QueryRow(ctx, getInvoiceSale, id)
+	var i GetInvoiceSaleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Channel,
+		&i.DeliveryMode,
+		&i.SoldAt,
+		&i.Total,
+	)
+	return i, err
+}
+
+const getNextInvoiceNumber = `-- name: GetNextInvoiceNumber :one
+SELECT coalesce((SELECT next_number FROM invoice_sequences
+                 WHERE environment = $1 AND model = $2 AND series = $3), 1)::int AS next_number
+`
+
+type GetNextInvoiceNumberParams struct {
+	Environment string
+	Model       int16
+	Series      int16
+}
+
+// O próximo número (1 se a série ainda não tem sequência).
+func (q *Queries) GetNextInvoiceNumber(ctx context.Context, arg GetNextInvoiceNumberParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getNextInvoiceNumber, arg.Environment, arg.Model, arg.Series)
+	var next_number int32
+	err := row.Scan(&next_number)
+	return next_number, err
 }
 
 const getTaxGroup = `-- name: GetTaxGroup :one
@@ -557,6 +616,61 @@ func (q *Queries) GetTaxRule(ctx context.Context, arg GetTaxRuleParams) (GetTaxR
 		&i.ValidatedAt,
 	)
 	return i, err
+}
+
+const lastInvoiceNumber = `-- name: LastInvoiceNumber :one
+SELECT coalesce(max(number), 0)::int AS last FROM invoices
+WHERE environment = $1 AND model = $2 AND series = $3
+`
+
+type LastInvoiceNumberParams struct {
+	Environment string
+	Model       int16
+	Series      int16
+}
+
+// O maior número já usado (0 = nenhum), para não deixar voltar a numeração.
+func (q *Queries) LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error) {
+	row := q.db.QueryRow(ctx, lastInvoiceNumber, arg.Environment, arg.Model, arg.Series)
+	var last int32
+	err := row.Scan(&last)
+	return last, err
+}
+
+const listInvoiceInstallments = `-- name: ListInvoiceInstallments :many
+SELECT number, due_date, amount, method FROM sale_installments WHERE sale_id = $1 ORDER BY number
+`
+
+type ListInvoiceInstallmentsRow struct {
+	Number  int16
+	DueDate time.Time
+	Amount  money.Money
+	Method  string
+}
+
+func (q *Queries) ListInvoiceInstallments(ctx context.Context, saleID int64) ([]ListInvoiceInstallmentsRow, error) {
+	rows, err := q.db.Query(ctx, listInvoiceInstallments, saleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInvoiceInstallmentsRow
+	for rows.Next() {
+		var i ListInvoiceInstallmentsRow
+		if err := rows.Scan(
+			&i.Number,
+			&i.DueDate,
+			&i.Amount,
+			&i.Method,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listInvoiceItems = `-- name: ListInvoiceItems :many
@@ -856,6 +970,30 @@ func (q *Queries) LockSaleForInvoice(ctx context.Context, id int64) (LockSaleFor
 	return i, err
 }
 
+const setNextInvoiceNumber = `-- name: SetNextInvoiceNumber :exec
+INSERT INTO invoice_sequences (environment, model, series, next_number)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (environment, model, series) DO UPDATE SET next_number = excluded.next_number, updated_at = now()
+WHERE invoice_sequences.next_number <> excluded.next_number
+`
+
+type SetNextInvoiceNumberParams struct {
+	Environment string
+	Model       int16
+	Series      int16
+	NextNumber  int32
+}
+
+func (q *Queries) SetNextInvoiceNumber(ctx context.Context, arg SetNextInvoiceNumberParams) error {
+	_, err := q.db.Exec(ctx, setNextInvoiceNumber,
+		arg.Environment,
+		arg.Model,
+		arg.Series,
+		arg.NextNumber,
+	)
+	return err
+}
+
 const setNfceCsc = `-- name: SetNfceCsc :exec
 UPDATE fiscal_settings SET nfce_csc_id = $1, nfce_csc = $2,
     version = version + 1, updated_at = now()
@@ -869,6 +1007,36 @@ type SetNfceCscParams struct {
 
 func (q *Queries) SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error {
 	_, err := q.db.Exec(ctx, setNfceCsc, arg.NfceCscID, arg.NfceCsc)
+	return err
+}
+
+const updateFiscalExtras = `-- name: UpdateFiscalExtras :exec
+UPDATE fiscal_settings
+SET tech_cnpj = $1, tech_contact = $2, tech_email = $3,
+    tech_phone = $4,
+    nfce_qrcode_url = coalesce($5, nfce_qrcode_url),
+    nfce_consult_url = coalesce($6, nfce_consult_url)
+WHERE id = 1
+`
+
+type UpdateFiscalExtrasParams struct {
+	TechCnpj       *string
+	TechContact    *string
+	TechEmail      *string
+	TechPhone      *string
+	NfceQrcodeUrl  *string
+	NfceConsultUrl *string
+}
+
+func (q *Queries) UpdateFiscalExtras(ctx context.Context, arg UpdateFiscalExtrasParams) error {
+	_, err := q.db.Exec(ctx, updateFiscalExtras,
+		arg.TechCnpj,
+		arg.TechContact,
+		arg.TechEmail,
+		arg.TechPhone,
+		arg.NfceQrcodeUrl,
+		arg.NfceConsultUrl,
+	)
 	return err
 }
 

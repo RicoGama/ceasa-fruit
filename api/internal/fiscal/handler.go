@@ -16,6 +16,7 @@ import (
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal/nfe"
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
@@ -35,7 +36,21 @@ type FiscalSettings struct {
 	HasNfceCsc      bool    `json:"hasNfceCsc"`
 	OperationNature string  `json:"operationNature"`
 	AdditionalInfo  *string `json:"additionalInfo"`
-	Version         int32   `json:"version"`
+	// Próximo número de cada modelo, no ambiente e na série atuais.
+	NfeNextNumber  int32            `json:"nfeNextNumber"`
+	NfceNextNumber int32            `json:"nfceNextNumber"`
+	Tech           *TechResponsible `json:"techResponsible" doc:"Who made the system (required on the invoice by some states)"`
+	NfceQrcodeURL  string           `json:"nfceQrcodeUrl" doc:"NFC-e QR Code address published by the state SEFAZ"`
+	NfceConsultURL string           `json:"nfceConsultUrl" doc:"NFC-e consultation address printed on the receipt"`
+	Version        int32            `json:"version"`
+}
+
+// TechResponsible: o responsável técnico pelo sistema.
+type TechResponsible struct {
+	Cnpj    string `json:"cnpj" pattern:"^[0-9]{14}$"`
+	Contact string `json:"contact" minLength:"2" maxLength:"60"`
+	Email   string `json:"email" format:"email" maxLength:"60"`
+	Phone   string `json:"phone" pattern:"^[0-9]{6,14}$"`
 }
 
 // TaxRule: a regra de imposto de um grupo para um destino.
@@ -170,7 +185,13 @@ type settingsInput struct {
 		// CSC da NFC-e: informar os dois troca; csc vazio ("") apaga; ausente mantém.
 		NfceCscID *string `json:"nfceCscId,omitempty" maxLength:"6"`
 		NfceCsc   *string `json:"nfceCsc,omitempty" maxLength:"36"`
-		Version   int32   `json:"version" minimum:"1"`
+		// Próximo número: só para começar de onde o sistema antigo parou.
+		NfeNextNumber  *int32           `json:"nfeNextNumber,omitempty" minimum:"1" maximum:"999999999"`
+		NfceNextNumber *int32           `json:"nfceNextNumber,omitempty" minimum:"1" maximum:"999999999"`
+		Tech           *TechResponsible `json:"techResponsible,omitempty" doc:"Empty = not informed"`
+		NfceQrcodeURL  string           `json:"nfceQrcodeUrl,omitempty" maxLength:"200" doc:"Empty = keep"`
+		NfceConsultURL string           `json:"nfceConsultUrl,omitempty" maxLength:"200" doc:"Empty = keep"`
+		Version        int32            `json:"version" minimum:"1"`
 	}
 }
 
@@ -292,13 +313,14 @@ func Register(api huma.API, database postgres.DB, box *secrets.Box) {
 		OperationID: "get-invoice", Method: http.MethodGet, Path: "/invoices/{id}",
 		Summary: "An invoice with items and taxes", Tags: tags,
 	}, auth.InvoicesView), h.invoice)
+	registerXML(api, h, tags)
 }
 
 func (h *handler) settings(ctx context.Context, _ *struct{}) (*settingsOutput, error) {
 	var out FiscalSettings
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		s, err := tx.GetFiscalSettings(ctx)
-		out = fromSettings(s)
+		var err error
+		out, err = loadSettings(ctx, tx)
 		return err
 	})
 	if err != nil {
@@ -342,9 +364,44 @@ func (h *handler) updateSettings(ctx context.Context, in *settingsInput) (*setti
 				}
 			}
 		}
-		s, err := tx.GetFiscalSettings(ctx)
-		out = fromSettings(s)
-		return err
+		var tech db.UpdateFiscalExtrasParams
+		if t := b.Tech; t != nil {
+			contact, email := strings.TrimSpace(t.Contact), strings.TrimSpace(t.Email)
+			tech = db.UpdateFiscalExtrasParams{TechCnpj: &t.Cnpj, TechContact: &contact, TechEmail: &email, TechPhone: &t.Phone}
+		}
+		tech.NfceQrcodeUrl, tech.NfceConsultUrl = trim(&b.NfceQrcodeURL), trim(&b.NfceConsultURL)
+		if u := tech.NfceQrcodeUrl; u != nil && !strings.HasPrefix(*u, "http://") && !strings.HasPrefix(*u, "https://") {
+			return fieldError("body.nfceQrcodeUrl", "the address must start with http:// or https://", *u)
+		}
+		if err := tx.UpdateFiscalExtras(ctx, tech); err != nil {
+			return err
+		}
+		// Próximos números: nunca para trás do que já foi usado.
+		for _, n := range []struct {
+			model  int16
+			next   *int32
+			field  string
+			series int16
+		}{{ModelNFe, b.NfeNextNumber, "body.nfeNextNumber", b.NfeSeries}, {ModelNFCe, b.NfceNextNumber, "body.nfceNextNumber", b.NfceSeries}} {
+			if n.next == nil {
+				continue
+			}
+			last, err := tx.LastInvoiceNumber(ctx, db.LastInvoiceNumberParams{Environment: b.Environment, Model: n.model, Series: n.series})
+			if err != nil {
+				return err
+			}
+			if *n.next <= last {
+				return fieldError(n.field, fmt.Sprintf("number %d was already used", last), *n.next)
+			}
+			if err := tx.SetNextInvoiceNumber(ctx, db.SetNextInvoiceNumberParams{
+				Environment: b.Environment, Model: n.model, Series: n.series, NextNumber: *n.next,
+			}); err != nil {
+				return err
+			}
+		}
+		var err2 error
+		out, err2 = loadSettings(ctx, tx)
+		return err2
 	})
 	if err != nil {
 		return nil, err
@@ -642,6 +699,7 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 	var lines []db.CreateInvoiceItemParams
 	var totProducts, totDiscount, icmsBase, icmsValue, pisValue, cofinsValue money.Money
 	notValidated := map[string]bool{}
+	unsupported := map[string]bool{}
 	for _, it := range items {
 		ln := db.CreateInvoiceItemParams{
 			Position: it.Position, ProductID: it.ProductID, Description: productName(it.Name, it.Variety, it.Grade),
@@ -669,9 +727,19 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 				ln.Cfop, ln.IcmsCst, ln.PisCst, ln.CofinsCst = &cfop, &cst, &pis, &cofins
 				ln.IcmsRate, ln.PisRate, ln.CofinsRate = r.IcmsRate, r.PisRate, r.CofinsRate
 				ln.IbsCbsCst, ln.IbsCbsClass = r.IbsCbsCst, r.IbsCbsClass
+				where := fmt.Sprintf("tax_group:%d", *it.TaxGroupID)
 				if regime != "" {
 					if err := CheckCST(regime, r.IcmsCst); err != nil {
-						add(Error, fmt.Sprintf("tax_group:%d", *it.TaxGroupID), fmt.Sprintf("Grupo %s: %s.", deref(it.TaxGroupName), err.Error()))
+						add(Error, where, fmt.Sprintf("Grupo %s: %s.", deref(it.TaxGroupName), err.Error()))
+					}
+				}
+				if !unsupported[where] {
+					if !nfe.SupportedICMS(r.IcmsCst) {
+						unsupported[where] = true
+						add(Error, where, fmt.Sprintf("Grupo %s: o sistema ainda não emite nota com o CST/CSOSN %s do ICMS (com substituição tributária ou redução de base).", deref(it.TaxGroupName), r.IcmsCst))
+					} else if !nfe.SupportedPISCOFINS(r.PisCst) || !nfe.SupportedPISCOFINS(r.CofinsCst) {
+						unsupported[where] = true
+						add(Error, where, fmt.Sprintf("Grupo %s: o sistema ainda não emite PIS/COFINS por quantidade (CST 03).", deref(it.TaxGroupName)))
 					}
 				}
 				icms, err := Compute(it.Total, r.IcmsRate)
@@ -827,11 +895,25 @@ func fromRule(r db.TaxRule) TaxRule {
 	}
 }
 
-func fromSettings(s db.FiscalSetting) FiscalSettings {
-	return FiscalSettings{
-		Environment: s.Environment, NfeSeries: s.NfeSeries, NfceSeries: s.NfceSeries, NfceCscID: s.NfceCscID,
-		HasNfceCsc: s.NfceCsc != nil, OperationNature: s.OperationNature, AdditionalInfo: s.AdditionalInfo, Version: s.Version,
+// loadSettings: a configuração com os próximos números da série atual.
+func loadSettings(ctx context.Context, tx postgres.Tx) (FiscalSettings, error) {
+	s, err := tx.GetFiscalSettings(ctx)
+	if err != nil {
+		return FiscalSettings{}, err
 	}
+	out := FiscalSettings{
+		Environment: s.Environment, NfeSeries: s.NfeSeries, NfceSeries: s.NfceSeries, NfceCscID: s.NfceCscID,
+		HasNfceCsc: s.NfceCsc != nil, OperationNature: s.OperationNature, AdditionalInfo: s.AdditionalInfo,
+		NfceQrcodeURL: s.NfceQrcodeUrl, NfceConsultURL: s.NfceConsultUrl, Version: s.Version,
+	}
+	if s.TechCnpj != nil {
+		out.Tech = &TechResponsible{Cnpj: *s.TechCnpj, Contact: deref(s.TechContact), Email: deref(s.TechEmail), Phone: deref(s.TechPhone)}
+	}
+	if out.NfeNextNumber, err = tx.GetNextInvoiceNumber(ctx, db.GetNextInvoiceNumberParams{Environment: s.Environment, Model: ModelNFe, Series: s.NfeSeries}); err != nil {
+		return out, err
+	}
+	out.NfceNextNumber, err = tx.GetNextInvoiceNumber(ctx, db.GetNextInvoiceNumberParams{Environment: s.Environment, Model: ModelNFCe, Series: s.NfceSeries})
+	return out, err
 }
 
 func productName(name string, variety, grade *string) string {

@@ -201,6 +201,15 @@ const translations: Record<string, string> = {
   'commission over 100': 'A comissão não pode passar de 100%',
   'commission must be between 0 and 100': 'A comissão deve ficar entre 0% e 100%',
   'the sale already has an authorized invoice': 'A venda já tem nota autorizada',
+  'only a draft invoice can be prepared': 'Só dá para montar o XML de um rascunho',
+  'the invoice has pending issues': 'A nota tem pendências: corrija antes de montar o XML',
+  'the sale changed after the draft: redo the draft': 'A venda mudou depois do rascunho: refaça o rascunho',
+  'the company city has no state code': 'O município da empresa está sem estado',
+  'the invoice has a tax situation not supported yet': 'A nota tem um CST que o sistema ainda não emite',
+  'no digital certificate configured': 'Envie o certificado digital A1 da empresa',
+  'the digital certificate expired': 'O certificado digital venceu: envie o novo',
+  'the certificate was stored with another SECRETS_KEY: send it again': 'O certificado foi gravado com outra chave do servidor: envie de novo',
+  'the address must start with http:// or https://': 'O endereço deve começar com http:// ou https://',
   'a tax group with this name already exists': 'Já existe um grupo fiscal com esse nome',
   'CFOP must start with 5 inside the state and 6 for other states': 'O CFOP começa com 5 dentro do estado e com 6 para outro estado',
   'only one rule per destination': 'Só uma regra por destino',
@@ -234,6 +243,7 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/^the sale already has receipts; reverse them before it can be (changed|cancelled)$/, w => `A venda já tem recebimento: estorne antes de ${w === 'changed' ? 'alterar' : 'cancelar'}`],
   [/^the lot has only (\S+) left$/, a => `O lote só tem ${a}`],
   [/^lot (L\d+) is not of this product or has no balance$/, c => `O lote ${c} não é deste produto ou está sem saldo`],
+  [/^number (\d+) was already used$/, n => `O número ${n} já foi usado: escolha um maior`],
   [/^installments add up to (\S+) but the sale total is (\S+)$/, (a, b) => `As parcelas somam ${brl(a)}, mas o total da venda é ${brl(b)}`],
 ]
 
