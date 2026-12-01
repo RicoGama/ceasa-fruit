@@ -24,6 +24,7 @@ type Querier interface {
 	AuditCompanyNames(ctx context.Context, ids []int64) ([]AuditCompanyNamesRow, error)
 	AuditDayColorNames(ctx context.Context, ids []int64) ([]AuditDayColorNamesRow, error)
 	AuditDriverNames(ctx context.Context, ids []int64) ([]AuditDriverNamesRow, error)
+	AuditInvoiceNames(ctx context.Context, ids []int64) ([]AuditInvoiceNamesRow, error)
 	AuditLotNames(ctx context.Context, ids []int64) ([]AuditLotNamesRow, error)
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
 	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
@@ -33,6 +34,7 @@ type Querier interface {
 	AuditSaleNames(ctx context.Context, ids []int64) ([]AuditSaleNamesRow, error)
 	AuditStockEntryNames(ctx context.Context, ids []int64) ([]AuditStockEntryNamesRow, error)
 	AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error)
+	AuditTaxGroupNames(ctx context.Context, ids []int64) ([]AuditTaxGroupNamesRow, error)
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
 	AuditUserNames(ctx context.Context, ids []int64) ([]AuditUserNamesRow, error)
 	AuditVehicleNames(ctx context.Context, ids []int64) ([]AuditVehicleNamesRow, error)
@@ -85,6 +87,8 @@ type Querier interface {
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
 	// Tentativa de login que falhou: já nasce encerrada, com o motivo.
 	CreateFailedLoginLog(ctx context.Context, arg CreateFailedLoginLogParams) error
+	CreateInvoice(ctx context.Context, arg CreateInvoiceParams) (int64, error)
+	CreateInvoiceItem(ctx context.Context, arg CreateInvoiceItemParams) error
 	// Lotes ---------------------------------------------------------------------------
 	CreateLot(ctx context.Context, arg CreateLotParams) (int64, error)
 	// @nome é atalho do sqlc para sqlc.arg('nome'); sqlc.narg = pode ser NULL.
@@ -113,6 +117,8 @@ type Querier interface {
 	CreateStockMovement(ctx context.Context, arg CreateStockMovementParams) error
 	CreateSupplier(ctx context.Context, arg CreateSupplierParams) error
 	CreateSupplierProduct(ctx context.Context, arg CreateSupplierProductParams) error
+	CreateTaxGroup(ctx context.Context, arg CreateTaxGroupParams) (int64, error)
+	CreateTaxRule(ctx context.Context, arg CreateTaxRuleParams) error
 	// Queries de autenticação e senha.
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateVehicle(ctx context.Context, arg CreateVehicleParams) (int64, error)
@@ -131,6 +137,7 @@ type Querier interface {
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
 	DeleteBankAccount(ctx context.Context, id int64) error
 	DeleteDailyPrice(ctx context.Context, arg DeleteDailyPriceParams) error
+	DeleteDraftInvoice(ctx context.Context, id int64) error
 	DeleteOldIdempotencyKeys(ctx context.Context, before time.Time) (int64, error)
 	// Limpeza do histórico antigo (FLEET_RETENTION_DAYS).
 	DeleteOldVehiclePositions(ctx context.Context, before time.Time) (int64, error)
@@ -144,6 +151,7 @@ type Querier interface {
 	DeleteSaleItems(ctx context.Context, saleID int64) error
 	DeleteSaleLots(ctx context.Context, saleID int64) error
 	DeleteSupplierProduct(ctx context.Context, arg DeleteSupplierProductParams) (int64, error)
+	DeleteTaxRules(ctx context.Context, taxGroupID int64) error
 	// Encerra uma sessão: apaga da tabela sessions e fecha a linha no histórico
 	// com o motivo, numa operação só.
 	EndSession(ctx context.Context, arg EndSessionParams) error
@@ -156,6 +164,7 @@ type Querier interface {
 	GetActiveCertificate(ctx context.Context) (GetActiveCertificateRow, error)
 	// O arquivo e a senha (criptografados): só para quem vai assinar.
 	GetActiveCertificateSecret(ctx context.Context) (GetActiveCertificateSecretRow, error)
+	GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Invoice, error)
 	GetCashSession(ctx context.Context, id int64) (GetCashSessionRow, error)
 	GetCheck(ctx context.Context, id int64) (GetCheckRow, error)
 	GetCity(ctx context.Context, id int32) (City, error)
@@ -167,11 +176,17 @@ type Querier interface {
 	GetEntrySupplier(ctx context.Context, id int64) (GetEntrySupplierRow, error)
 	GetFinancialInstitution(ctx context.Context, ispb string) (GetFinancialInstitutionRow, error)
 	GetFinancialInstitutionsSync(ctx context.Context) (GetFinancialInstitutionsSyncRow, error)
+	// Configuração fiscal -------------------------------------------------------------
+	GetFiscalSettings(ctx context.Context) (FiscalSetting, error)
 	GetFleetSync(ctx context.Context) (FleetSync, error)
 	// Idempotência (migration 00014).
 	GetIdempotencyKey(ctx context.Context, key string) (IdempotencyKey, error)
 	// Trava a parcela: dois recebimentos ao mesmo tempo não passam do valor.
 	GetInstallmentForUpdate(ctx context.Context, id int64) (GetInstallmentForUpdateRow, error)
+	GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, error)
+	// Nota a partir da venda -------------------------------------------------------------
+	GetInvoiceCompany(ctx context.Context) (GetInvoiceCompanyRow, error)
+	GetInvoiceRecipient(ctx context.Context, id int64) (GetInvoiceRecipientRow, error)
 	GetLot(ctx context.Context, id int64) (GetLotRow, error)
 	// Caixa do turno -----------------------------------------------------------------
 	GetOpenCashSession(ctx context.Context, userID int64) (CashSession, error)
@@ -200,6 +215,8 @@ type Querier interface {
 	// sqlc.embed devolve as colunas de cada tabela agrupadas (row.Party, row.Supplier).
 	GetSupplier(ctx context.Context, id int64) (GetSupplierRow, error)
 	GetSupplierProduct(ctx context.Context, arg GetSupplierProductParams) (GetSupplierProductRow, error)
+	GetTaxGroup(ctx context.Context, id int64) (TaxGroup, error)
+	GetTaxRule(ctx context.Context, arg GetTaxRuleParams) (GetTaxRuleRow, error)
 	GetUser(ctx context.Context, id int64) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
@@ -244,6 +261,9 @@ type Querier interface {
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	ListInvoiceItems(ctx context.Context, invoiceID int64) ([]InvoiceItem, error)
+	ListInvoiceSaleItems(ctx context.Context, saleID int64) ([]ListInvoiceSaleItemsRow, error)
+	ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]ListInvoicesRow, error)
 	// O último preço de cada produto/forma antes do dia (o "de ontem", ou o
 	// último que houve).
 	ListLatestPricesBefore(ctx context.Context, priceDate time.Time) ([]ListLatestPricesBeforeRow, error)
@@ -289,6 +309,9 @@ type Querier interface {
 	// Fornecedor × produto (ver migration 00008).
 	ListSupplierProducts(ctx context.Context, supplierID int64) ([]ListSupplierProductsRow, error)
 	ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([]ListSuppliersRow, error)
+	// Grupos e regras de imposto ------------------------------------------------------------
+	ListTaxGroups(ctx context.Context) ([]ListTaxGroupsRow, error)
+	ListTaxRules(ctx context.Context, groupIds []int64) ([]TaxRule, error)
 	// ---------------------------------------------------------------------------
 	// Sincronização com o Traccar (internal/fleet/sync.go)
 	// ---------------------------------------------------------------------------
@@ -318,6 +341,7 @@ type Querier interface {
 	// Trava os lotes com saldo de um produto, sempre na ordem do id (assim duas
 	// separações ao mesmo tempo não se travam uma à outra).
 	LockProductLots(ctx context.Context, productID int64) ([]LockProductLotsRow, error)
+	LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error)
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
@@ -350,6 +374,7 @@ type Querier interface {
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
 	SetLotLocation(ctx context.Context, arg SetLotLocationParams) (int64, error)
+	SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error
 	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
@@ -372,6 +397,7 @@ type Querier interface {
 	UpdateDayColor(ctx context.Context, arg UpdateDayColorParams) (int64, error)
 	// Só grava se a versão for a que a tela leu (0 linhas = alterado por outra pessoa).
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
+	UpdateFiscalSettings(ctx context.Context, arg UpdateFiscalSettingsParams) (int64, error)
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)
 	UpdatePartyContact(ctx context.Context, arg UpdatePartyContactParams) error
 	UpdatePaymentTerm(ctx context.Context, arg UpdatePaymentTermParams) (PaymentTerm, error)
@@ -386,6 +412,7 @@ type Querier interface {
 	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateSupplierProduct(ctx context.Context, arg UpdateSupplierProductParams) (int64, error)
+	UpdateTaxGroup(ctx context.Context, arg UpdateTaxGroupParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error

@@ -36,6 +36,8 @@ function emptyState() {
     shelfLifeDays: null as number | null,
     packagings: [] as PackagingRow[],
     ncm: '',
+    taxGroupId: null as number | null,
+    cest: '',
     origin: 0,
     notes: '',
   }
@@ -58,6 +60,8 @@ function fromProduct(p: Product): State {
     shelfLifeDays: p.shelfLifeDays ?? null,
     packagings: p.packagings.map(k => ({ id: k.id, name: k.name, quantity: decimal(k.quantity) })),
     ncm: formatNcm(p.ncm),
+    taxGroupId: p.taxGroupId ?? null,
+    cest: p.cest ?? '',
     origin: p.origin,
     notes: p.notes ?? '',
   }
@@ -78,10 +82,21 @@ const preview = computed(() => [state.name, state.variety, state.grade].map(s =>
 // --- Validação --------------------------------------------------------------------
 const validDecimal = (v: string) => !v.trim() || (parseDecimalInput(v, 3) !== null && Number(parseDecimalInput(v, 3)) > 0)
 
+// Grupos fiscais (regras de imposto, em Administração → Configuração fiscal).
+const { data: taxGroups } = await useAsyncData('tax-groups', async () => {
+  const { data } = await useApi().GET('/fiscal/tax-groups')
+  return data?.items ?? []
+})
+const taxGroupItems = computed(() => [
+  { value: null as number | null, label: 'Sem grupo (não sai na nota)' },
+  ...(taxGroups.value ?? []).map(g => ({ value: g.id as number | null, label: g.validatedAt ? g.name : `${g.name} (a validar)` })),
+])
+
 const schema = z.object({
   name: z.string().trim().min(2, 'Informe o nome do produto'),
   nominalWeightKg: z.string().refine(validDecimal, 'Peso inválido'),
   ncm: z.string().refine(v => !v || onlyDigits(v).length === 8, 'O NCM tem 8 dígitos'),
+  cest: z.string().refine(v => !v || onlyDigits(v).length === 7, 'O CEST tem 7 dígitos'),
   packagings: z.array(z.object({
     name: z.string().trim().min(1, 'Informe o nome'),
     quantity: z.string().refine(validDecimal, 'Quantidade inválida'),
@@ -129,6 +144,8 @@ function toBody(v: State): ProductFields {
       quantity: parseDecimalInput(p.quantity, 3) ?? undefined,
     })),
     ncm: t(v.ncm),
+    taxGroupId: v.taxGroupId ?? undefined,
+    cest: v.cest.trim() ? onlyDigits(v.cest) : undefined,
     origin: v.origin,
     notes: t(v.notes),
   }
@@ -329,6 +346,12 @@ const originOptions = Object.entries(productOriginLabels).map(([value, label]) =
             </UFormField>
             <UFormField label="Origem da mercadoria" name="origin" class="sm:col-span-2">
               <USelect v-model="state.origin" :items="originOptions" class="w-full" />
+            </UFormField>
+            <UFormField label="Grupo fiscal" name="taxGroupId" help="Define CFOP, CST e alíquotas na nota" class="sm:col-span-2">
+              <USelect v-model="state.taxGroupId" :items="taxGroupItems" placeholder="Escolha o grupo" class="w-full" data-testid="tax-group" />
+            </UFormField>
+            <UFormField label="CEST" name="cest" help="Só com substituição tributária">
+              <UInput v-model="state.cest" placeholder="0000000" class="w-full font-mono" />
             </UFormField>
           </div>
         </UPageCard>

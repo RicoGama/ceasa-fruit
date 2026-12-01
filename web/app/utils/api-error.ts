@@ -200,6 +200,16 @@ const translations: Record<string, string> = {
   'invalid length': 'Tamanho inválido',
   'commission over 100': 'A comissão não pode passar de 100%',
   'commission must be between 0 and 100': 'A comissão deve ficar entre 0% e 100%',
+  'the sale already has an authorized invoice': 'A venda já tem nota autorizada',
+  'a tax group with this name already exists': 'Já existe um grupo fiscal com esse nome',
+  'CFOP must start with 5 inside the state and 6 for other states': 'O CFOP começa com 5 dentro do estado e com 6 para outro estado',
+  'only one rule per destination': 'Só uma regra por destino',
+  'rates must be between 0 and 100': 'As alíquotas devem ficar entre 0% e 100%',
+  'inform the CSC id (up to 6 digits)': 'Informe o id do CSC (até 6 dígitos)',
+  'NF-e needs a registered customer': 'A NF-e precisa de um cliente cadastrado',
+  'NFC-e is only for a consumer buying in person, in the same state': 'A NFC-e é só para consumidor comprando no balcão, no mesmo estado',
+  'tax group not found': 'Grupo fiscal não encontrado',
+  'secrets key not configured': 'O servidor está sem a SECRETS_KEY: não dá para guardar o CSC',
 }
 
 // Mensagens de validação automáticas da API (Huma), que trazem números ou
@@ -272,4 +282,10 @@ export function apiFieldErrors(error: unknown): FormError[] {
 
 function brl(s: string) {
   return Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+// Para telas sem UForm (o erro vai num aviso): a mensagem do primeiro campo
+// recusado, que diz mais que "Verifique os campos destacados".
+export function apiErrorSummary(error: unknown): string {
+  return apiFieldErrors(error)[0]?.message ?? apiErrorMessage(error)
 }

@@ -227,6 +227,19 @@ type FinancialInstitutionsSync struct {
 	Institutions  *int32
 }
 
+type FiscalSetting struct {
+	ID              int16
+	Environment     string
+	NfeSeries       int16
+	NfceSeries      int16
+	NfceCscID       *string
+	NfceCsc         []byte
+	OperationNature string
+	AdditionalInfo  *string
+	Version         int32
+	UpdatedAt       time.Time
+}
+
 type FleetSync struct {
 	ID            int16
 	LastAttemptAt *time.Time
@@ -246,6 +259,65 @@ type IdempotencyKey struct {
 	ResponseBody []byte
 	CreatedAt    time.Time
 	CompletedAt  *time.Time
+}
+
+type Invoice struct {
+	ID              int64
+	SaleID          int64
+	Model           int16
+	Environment     string
+	Series          int16
+	Number          *int32
+	Status          string
+	Destination     string
+	OperationNature string
+	Recipient       []byte
+	TotalProducts   money.Money
+	TotalDiscount   money.Money
+	Total           money.Money
+	IcmsBase        money.Money
+	IcmsValue       money.Money
+	PisValue        money.Money
+	CofinsValue     money.Money
+	Issues          []byte
+	AccessKey       *string
+	Protocol        *string
+	StatusReason    *string
+	Xml             *string
+	CreatedBy       *int64
+	Version         int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type InvoiceItem struct {
+	ID          int64
+	InvoiceID   int64
+	Position    int16
+	ProductID   int64
+	Description string
+	Ncm         *string
+	Cest        *string
+	Cfop        *string
+	Origin      int16
+	Unit        string
+	Quantity    quantity.Quantity
+	UnitPrice   money.Money
+	Gross       money.Money
+	Discount    money.Money
+	Total       money.Money
+	IcmsCst     *string
+	IcmsBase    money.Money
+	IcmsRate    money.Percent
+	IcmsValue   money.Money
+	PisCst      *string
+	PisRate     money.Percent
+	PisValue    money.Money
+	CofinsCst   *string
+	CofinsRate  money.Percent
+	CofinsValue money.Money
+	IbsCbsCst   *string
+	IbsCbsClass *string
 }
 
 type Lot struct {
@@ -357,6 +429,8 @@ type Product struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	ShelfLifeDays   *int16
+	TaxGroupID      *int64
+	Cest            *string
 }
 
 type ProductPackaging struct {
@@ -543,6 +617,32 @@ type SupplierProduct struct {
 	Version               int32
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
+}
+
+type TaxGroup struct {
+	ID          int64
+	Name        string
+	Description *string
+	ValidatedBy *string
+	ValidatedAt *time.Time
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type TaxRule struct {
+	ID          int64
+	TaxGroupID  int64
+	Destination string
+	Cfop        string
+	IcmsCst     string
+	IcmsRate    money.Percent
+	PisCst      string
+	PisRate     money.Percent
+	CofinsCst   string
+	CofinsRate  money.Percent
+	IbsCbsCst   *string
+	IbsCbsClass *string
 }
 
 type User struct {

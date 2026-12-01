@@ -186,6 +186,8 @@ var topicPermission = map[string]auth.Permission{
 	"cash":                 auth.CashOperate,
 	"stock":                auth.StockView,
 	"day_colors":           auth.StockView,
+	"fiscal":               auth.ProductsView,
+	"invoices":             auth.InvoicesView,
 	"roles":                auth.UsersManage,
 	// fornecedor × produto: a aba do fornecedor e a lista no produto
 	"supplier_products": auth.SuppliersView,

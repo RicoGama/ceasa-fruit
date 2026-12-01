@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Receipt, SaleDetail } from '~/types'
+import type { Invoice, Receipt, SaleDetail } from '~/types'
 import type { InstallmentToReceive } from '~/components/finance/ReceiveDialog.vue'
 
 // Detalhe de uma venda: itens, pagamento e os botões do que pode acontecer
@@ -13,19 +13,37 @@ const toast = useToast()
 const auth = useAuthStore()
 const sale = ref<SaleDetail | null>(null)
 const receipts = ref<Receipt[]>([])
+const invoice = ref<Invoice | null>(null)
 async function load() {
   if (!props.saleId) return
   const id = props.saleId
-  const [s, r] = await Promise.all([
+  const [s, r, n] = await Promise.all([
     api.GET('/sales/{id}', { params: { path: { id } } }),
     api.GET('/sales/{id}/receipts', { params: { path: { id } } }),
+    auth.can('invoices.view') ? api.GET('/sales/{id}/invoice', { params: { path: { id } } }) : Promise.resolve({ data: undefined }),
   ])
   sale.value = (s.data ?? null) as SaleDetail | null
   receipts.value = (r.data?.items ?? []) as Receipt[]
+  invoice.value = (n.data?.invoice ?? null) as Invoice | null
+}
+
+// --- Nota fiscal ---------------------------------------------------------------------
+const invoiceOpen = ref(false)
+const generating = ref(false)
+async function generateInvoice() {
+  const v = sale.value
+  if (!v) return
+  generating.value = true
+  const { data, error } = await api.POST('/sales/{id}/invoice', { params: { path: { id: v.id } }, body: {} })
+  generating.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  invoice.value = data as Invoice
+  invoiceOpen.value = true
 }
 watch(() => [open.value, props.saleId], () => { if (open.value) load() }, { immediate: true })
 useRealtime('sales', (ev) => { if (open.value && ev.id === props.saleId) load() })
 useRealtime('receivables', (ev) => { if (open.value && ev.id === props.saleId) load() })
+useRealtime('invoices', () => { if (open.value) load() })
 
 // --- Receber e estornar ------------------------------------------------------------------
 const canReceive = computed(() => auth.can('receivables.edit') || auth.can('cash.operate'))
@@ -270,6 +288,29 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
             </li>
           </ul>
         </div>
+        <!-- Nota fiscal -->
+        <div v-if="auth.can('invoices.view') && sale.status !== 'cancelled'" class="rounded-xl border border-default p-3" data-testid="sale-invoice">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm">
+              <p class="font-medium text-highlighted">
+                Nota fiscal
+              </p>
+              <p v-if="invoice" class="text-muted">
+                {{ invoiceModelLabels[invoice.model] }} · {{ invoiceStatusLabels[invoice.status] }}<template v-if="invoice.status === 'draft'">
+                  · {{ invoice.ready ? 'pronta para emitir' : `${invoice.issues.filter(i => i.severity === 'error').length} pendência(s)` }}
+                </template>
+              </p>
+              <p v-else class="text-muted">
+                Ainda não gerada.
+              </p>
+            </div>
+            <div class="flex gap-2">
+              <UButton v-if="invoice" label="Ver nota" size="sm" color="neutral" variant="outline" icon="i-lucide-file-text" data-testid="open-invoice" @click="invoiceOpen = true" />
+              <UButton v-else-if="auth.can('invoices.edit')" label="Gerar nota" size="sm" icon="i-lucide-file-plus" :loading="generating" data-testid="generate-invoice" @click="generateInvoice" />
+            </div>
+          </div>
+        </div>
+
         <!-- Recebimentos -->
         <div v-if="receipts.length">
           <p class="mb-2 text-sm font-medium text-highlighted">
@@ -302,6 +343,7 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
         </div>
       </div>
       <FinanceReceiveDialog v-model:open="receiveOpen" :installment="toReceive" @received="load" />
+      <FiscalInvoicePanel v-model:open="invoiceOpen" :invoice-id="invoice?.id ?? null" @changed="(i) => invoice = i" />
       <SalesSeparateDialog v-model:open="separateOpen" :sale="sale" :action="separateAction" @done="separated" />
     </template>
   </USlideover>

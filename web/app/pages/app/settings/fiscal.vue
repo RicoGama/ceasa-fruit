@@ -1,0 +1,235 @@
+<script setup lang="ts">
+import type { FiscalSettings, TaxGroup } from '~/types'
+
+definePageMeta({ layout: 'dashboard', permission: ['fiscal.edit', 'invoices.view'] })
+useHead({ title: 'Configuração fiscal · CEASA Fruit' })
+
+// Configuração da emissão de notas (api/internal/fiscal): ambiente, séries,
+// CSC da NFC-e e os grupos fiscais com as regras de imposto de cada um.
+// As regras iniciais são só um ponto de partida: o contador confere e
+// valida cada grupo antes de emitir em produção.
+
+const api = useApi()
+const auth = useAuthStore()
+const toast = useToast()
+const route = useRoute()
+const router = useRouter()
+const canEdit = computed(() => auth.can('fiscal.edit'))
+
+const tab = ref(route.query.grupo ? 'rules' : 'emission')
+
+// --- Emissão -----------------------------------------------------------------------------
+const { data: settings, refresh: refreshSettings } = await useAsyncData('fiscal-settings', async () => {
+  const { data } = await api.GET('/fiscal/settings')
+  return (data ?? null) as FiscalSettings | null
+})
+const form = reactive({ environment: 'homologation', nfeSeries: 1, nfceSeries: 1, operationNature: '', additionalInfo: '', cscId: '', csc: '' })
+const changingCsc = ref(false)
+function fill(s?: FiscalSettings | null) {
+  if (!s) return
+  Object.assign(form, {
+    environment: s.environment, nfeSeries: s.nfeSeries, nfceSeries: s.nfceSeries, operationNature: s.operationNature,
+    additionalInfo: s.additionalInfo ?? '', cscId: s.nfceCscId ?? '', csc: '',
+  })
+  changingCsc.value = !s.hasNfceCsc
+}
+watch(settings, s => fill(s), { immediate: true })
+// Outra pessoa salvou: recarrega (o que estava sendo digitado se perde só se não houver alteração local).
+const dirty = ref(false)
+watch(form, () => { dirty.value = true }, { deep: true })
+useLiveRefresh('fiscal', async () => {
+  if (dirty.value) return
+  await refreshSettings()
+  await nextTick()
+  dirty.value = false
+})
+onMounted(() => nextTick(() => { dirty.value = false }))
+
+const savingSettings = ref(false)
+async function saveSettings(clearCsc = false) {
+  const s = settings.value
+  if (!s) return
+  if (form.operationNature.trim().length < 3) return void toast.add({ title: 'Informe a natureza da operação', color: 'error' })
+  const csc = clearCsc ? '' : (changingCsc.value && form.csc.trim() ? form.csc.trim() : undefined)
+  savingSettings.value = true
+  const { data, error } = await api.PUT('/fiscal/settings', {
+    body: {
+      environment: form.environment as 'homologation', nfeSeries: form.nfeSeries, nfceSeries: form.nfceSeries,
+      operationNature: form.operationNature.trim(), additionalInfo: form.additionalInfo.trim() || undefined,
+      nfceCscId: csc ? form.cscId.trim() : undefined, nfceCsc: csc, version: s.version,
+    },
+  })
+  savingSettings.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  settings.value = data as FiscalSettings
+  await nextTick()
+  dirty.value = false
+  toast.add({ title: clearCsc ? 'CSC apagado' : 'Configuração salva', color: 'success' })
+}
+const environmentItems = [
+  { label: 'Homologação (notas de teste, sem valor fiscal)', value: 'homologation' },
+  { label: 'Produção (notas valendo)', value: 'production' },
+]
+
+// --- Grupos fiscais ----------------------------------------------------------------------
+const { data: groups, refresh: refreshGroups } = await useAsyncData('tax-groups', async () => {
+  const { data } = await api.GET('/fiscal/tax-groups')
+  return (data?.items ?? []) as TaxGroup[]
+})
+useLiveRefresh('fiscal', refreshGroups)
+const editing = ref<TaxGroup | null>(null)
+const formOpen = ref(false)
+function edit(g: TaxGroup | null) {
+  editing.value = g
+  formOpen.value = true
+}
+// ?grupo=ID abre o grupo (atalho das pendências da nota e do histórico).
+watch(() => [route.query.grupo, groups.value], () => {
+  const id = Number(route.query.grupo)
+  const g = id ? groups.value?.find(x => x.id === id) : undefined
+  if (g) {
+    tab.value = 'rules'
+    edit(g)
+  }
+}, { immediate: true })
+watch(formOpen, (v) => { if (!v && route.query.grupo) router.replace({ query: { ...route.query, grupo: undefined } }) })
+const unvalidated = computed(() => (groups.value ?? []).filter(g => !g.validatedAt).length)
+const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
+</script>
+
+<template>
+  <UDashboardPanel id="fiscal-settings">
+    <template #header>
+      <AppNavbar />
+    </template>
+
+    <template #body>
+      <div class="mx-auto w-full max-w-4xl space-y-4">
+        <UTabs
+          v-model="tab"
+          :items="[{ label: 'Emissão', value: 'emission', icon: 'i-lucide-send' }, { label: 'Regras de imposto', value: 'rules', icon: 'i-lucide-percent', badge: unvalidated ? { label: String(unvalidated), color: 'warning', variant: 'subtle' } : undefined }]"
+          :content="false"
+          class="w-full sm:w-fit"
+        />
+
+        <!-- Emissão -->
+        <template v-if="tab === 'emission' && settings">
+          <UAlert
+            v-if="settings.environment === 'homologation'"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-flask-conical"
+            title="Em homologação"
+            description="As notas vão para o ambiente de testes da SEFAZ e não têm valor fiscal. Troque para produção só depois do credenciamento e da conferência do contador."
+          />
+          <UPageCard variant="subtle">
+            <form class="grid gap-4 sm:grid-cols-2" data-testid="fiscal-settings-form" @submit.prevent="saveSettings()">
+              <UFormField label="Ambiente" class="sm:col-span-2">
+                <USelect v-model="form.environment" :items="environmentItems" :disabled="!canEdit" class="w-full" data-testid="fiscal-environment" />
+              </UFormField>
+              <UFormField label="Série da NF-e" help="Nota para empresas e entregas">
+                <UInputNumber v-model="form.nfeSeries" :step-snapping="false" :min="0" :max="999" :disabled="!canEdit" class="w-full" />
+              </UFormField>
+              <UFormField label="Série da NFC-e" help="Cupom do consumidor no balcão">
+                <UInputNumber v-model="form.nfceSeries" :step-snapping="false" :min="0" :max="999" :disabled="!canEdit" class="w-full" />
+              </UFormField>
+              <UFormField label="Natureza da operação" class="sm:col-span-2" required>
+                <UInput v-model="form.operationNature" :disabled="!canEdit" class="w-full" placeholder="Venda de mercadoria" data-testid="fiscal-nature" />
+              </UFormField>
+              <UFormField label="Informações complementares" help="Sai em todas as notas (ex.: texto pedido pelo contador)" class="sm:col-span-2">
+                <UTextarea v-model="form.additionalInfo" :disabled="!canEdit" :rows="2" class="w-full" />
+              </UFormField>
+
+              <div class="rounded-xl border border-default p-3 sm:col-span-2" data-testid="fiscal-csc">
+                <p class="text-sm font-medium text-highlighted">
+                  CSC da NFC-e
+                </p>
+                <p class="text-xs text-muted">
+                  Código de segurança do contribuinte, gerado no portal da SEFAZ-RJ. Vai no QR Code do cupom. Fica guardado criptografado e não aparece de novo.
+                </p>
+                <div v-if="settings.hasNfceCsc && !changingCsc" class="mt-2 flex flex-wrap items-center gap-2">
+                  <UBadge color="success" variant="subtle" icon="i-lucide-lock" :label="`Configurado (id ${settings.nfceCscId})`" />
+                  <template v-if="canEdit">
+                    <UButton label="Trocar" size="xs" color="neutral" variant="outline" @click="changingCsc = true" />
+                    <UButton label="Apagar" size="xs" color="error" variant="ghost" @click="saveSettings(true)" />
+                  </template>
+                </div>
+                <div v-else class="mt-2 grid gap-3 sm:grid-cols-[8rem_1fr]">
+                  <UFormField label="Id do CSC">
+                    <UInput v-model="form.cscId" :disabled="!canEdit" inputmode="numeric" maxlength="6" class="w-full" placeholder="000001" data-testid="fiscal-csc-id" />
+                  </UFormField>
+                  <UFormField label="CSC">
+                    <UInput v-model="form.csc" :disabled="!canEdit" type="password" autocomplete="off" maxlength="36" class="w-full" data-testid="fiscal-csc-token" />
+                  </UFormField>
+                </div>
+              </div>
+
+              <div v-if="canEdit" class="flex justify-end gap-2 sm:col-span-2">
+                <AuditHistoryButton entity-type="fiscal_settings" :entity-id="1" title="Configuração fiscal" />
+                <UButton type="submit" label="Salvar" icon="i-lucide-check" :loading="savingSettings" data-testid="save-fiscal-settings" />
+              </div>
+            </form>
+          </UPageCard>
+        </template>
+
+        <!-- Regras de imposto -->
+        <template v-if="tab === 'rules'">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm text-muted">
+              Cada produto pertence a um grupo fiscal (no cadastro do produto). O grupo diz o CFOP, o CST e as alíquotas da nota.
+            </p>
+            <UButton v-if="canEdit" label="Novo grupo" icon="i-lucide-plus" size="sm" data-testid="new-tax-group" @click="edit(null)" />
+          </div>
+          <UAlert
+            v-if="unvalidated"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            :title="unvalidated === 1 ? '1 grupo ainda não validado pelo contador' : `${unvalidated} grupos ainda não validados pelo contador`"
+            description="As regras sugeridas são só um ponto de partida. Em produção, a nota só sai com o grupo validado."
+          />
+          <div class="grid gap-3 md:grid-cols-2">
+            <button
+              v-for="g in groups"
+              :key="g.id"
+              type="button"
+              class="rounded-xl border border-default bg-default p-4 text-left transition hover:bg-elevated/60"
+              data-testid="tax-group-card"
+              @click="edit(g)"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <p class="font-medium text-highlighted">
+                  {{ g.name }}
+                </p>
+                <UBadge v-if="g.validatedAt" color="success" variant="subtle" size="sm" icon="i-lucide-badge-check" label="Validado" />
+                <UBadge v-else color="warning" variant="subtle" size="sm" label="A validar" />
+              </div>
+              <p v-if="g.description" class="mt-0.5 line-clamp-2 text-xs text-muted">
+                {{ g.description }}
+              </p>
+              <p class="mt-2 text-xs text-muted">
+                {{ g.products === 1 ? '1 produto' : `${g.products} produtos` }}
+                <template v-if="g.validatedBy">
+                  · conferido por {{ g.validatedBy }}
+                </template>
+              </p>
+              <ul v-if="g.rules.length" class="mt-2 space-y-0.5 font-mono text-xs">
+                <li v-for="r in g.rules" :key="r.destination">
+                  <span class="font-sans text-muted">{{ destLabel(r.destination) }}:</span>
+                  CFOP {{ r.cfop }} · CST {{ r.icmsCst }}<template v-if="Number(r.icmsRate)">
+                    · ICMS {{ Number(r.icmsRate).toLocaleString('pt-BR') }}%
+                  </template>
+                </li>
+              </ul>
+              <p v-else class="mt-2 text-xs text-error">
+                Sem regras: os produtos deste grupo não saem na nota.
+              </p>
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <FiscalTaxGroupForm v-model:open="formOpen" :group="editing" :can-edit="canEdit" @saved="refreshGroups()" />
+    </template>
+  </UDashboardPanel>
+</template>

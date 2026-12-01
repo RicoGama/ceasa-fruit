@@ -498,6 +498,48 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
 - **Permissões:** `sales.view` e `sales.edit` (gerente e vendedor vendem;
   financeiro e conferente só veem).
 
+## Nota fiscal (etapa 5a: base fiscal)
+
+A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo
+o que a nota precisa; assinar, transmitir e imprimir vêm nas partes seguintes.
+
+- **Configuração** (`fiscal_settings`, uma linha): ambiente (homologação ou
+  produção), séries da NF-e e da NFC-e, natureza da operação, informações
+  complementares e o CSC da NFC-e. O CSC é selado com a `SECRETS_KEY` (como o
+  certificado) e nunca volta na API: só `hasNfceCsc` e o id.
+- **Grupos fiscais** (`tax_groups` + `tax_rules`): cada produto aponta para um
+  grupo (`products.tax_group_id`, mais o CEST). O grupo tem até duas regras,
+  dentro do estado (CFOP 5xxx) e para outro estado (6xxx), com CST/CSOSN do
+  ICMS, PIS, COFINS, alíquotas e os campos do IBS/CBS. As regras semeadas
+  (hortifrúti in natura: 5102/6102, CST 40, PIS/COFINS 06) são só ponto de
+  partida e vêm **não validadas**; o contador confere e o nome dele marca o
+  grupo como validado. Mudar regras sem informar o nome tira a validação. Em
+  produção, grupo não validado impede a nota; em homologação é só aviso.
+- **Modelo** (`fiscal.ChooseModel`): NFC-e (65) para balcão com retirada e sem
+  cliente, ou pessoa física do mesmo estado; NF-e (55) no resto. Dá para
+  forçar o modelo, e a API recusa o que não cabe (`CheckModel`).
+- **A nota nasce da venda** (`POST /sales/{id}/invoice`): monta um rascunho com
+  o destinatário, os itens (cópia com CFOP, CST e impostos calculados) e os
+  totais, e devolve `issues`: o que impede (`error`) ou merece atenção
+  (`warning`), cada um com `where` (`company`, `certificate`, `customer`,
+  `settings`, `product:ID`, `tax_group:ID`) para a tela levar ao lugar de
+  corrigir. Gerar de novo apaga o rascunho e refaz (uma nota ativa por venda).
+  O número só é tomado na transmissão, para não deixar buraco na numeração.
+
+| Rota | Permissão |
+|---|---|
+| `GET /fiscal/settings` | `invoices.view` ou `fiscal.edit` |
+| `PUT /fiscal/settings` | `fiscal.edit` |
+| `GET /fiscal/tax-groups` | qualquer usuário (o cadastro de produto usa) |
+| `POST/PUT /fiscal/tax-groups` | `fiscal.edit` |
+| `GET/POST /sales/{id}/invoice` | `invoices.view` / `invoices.edit` |
+| `GET /invoices`, `GET /invoices/{id}` | `invoices.view` |
+
+Próximas partes: **5b** XML 4.00, chave de acesso e assinatura XMLDSig com o
+A1; **5c** web services da SEFAZ (autorizar, consultar, cancelar, CC-e,
+inutilizar) e QR Code da NFC-e; **5d** DANFE em PDF, envio ao cliente e
+contingência.
+
 ## Estoque por lote (vendas, etapa 4)
 
 `internal/stock` (migration `00025`).

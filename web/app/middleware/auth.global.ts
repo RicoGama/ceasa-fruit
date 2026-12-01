@@ -20,7 +20,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo({ path: '/login', query: { redirect: to.fullPath } })
   }
 
-  if (to.meta.permission && !auth.can(to.meta.permission)) {
+  const needed = to.meta.permission
+  if (needed && !auth.can(...(Array.isArray(needed) ? needed : [needed]))) {
     return navigateTo('/app')
   }
 })

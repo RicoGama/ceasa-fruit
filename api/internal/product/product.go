@@ -60,6 +60,8 @@ type ProductFields struct {
 	NominalWeightKg *quantity.Quantity `json:"nominalWeightKg,omitempty" doc:"Average weight (kg) of one stock unit"`
 	SellsByWeight   bool               `json:"sellsByWeight,omitempty" doc:"Can be sold per kg (uses the average weight)"`
 	ShelfLifeDays   *int16             `json:"shelfLifeDays,omitempty" minimum:"1" maximum:"365" doc:"Days it lasts after arriving (the lot expires after it)"`
+	TaxGroupID      *int64             `json:"taxGroupId,omitempty" minimum:"1" doc:"Tax group (GET /fiscal/tax-groups): which tax rules apply"`
+	Cest            *string            `json:"cest,omitempty" pattern:"^[0-9]{7}$" doc:"CEST, when the product has tax substitution"`
 	Ncm             *string            `json:"ncm,omitempty" maxLength:"10" doc:"NCM code, 8 digits (dots allowed)"`
 	Origin          int16              `json:"origin,omitempty" minimum:"0" maximum:"8" doc:"NF-e goods origin (0 = national)"`
 	Active          *bool              `json:"active,omitempty" doc:"Default true"`
@@ -86,6 +88,8 @@ type Product struct {
 	NominalWeightKg *quantity.Quantity `json:"nominalWeightKg"`
 	SellsByWeight   bool               `json:"sellsByWeight"`
 	ShelfLifeDays   *int16             `json:"shelfLifeDays"`
+	TaxGroupID      *int64             `json:"taxGroupId"`
+	Cest            *string            `json:"cest"`
 	Ncm             *string            `json:"ncm"`
 	Origin          int16              `json:"origin"`
 	Active          bool               `json:"active"`
@@ -353,7 +357,7 @@ func (h *handler) create(ctx context.Context, in *createInput) (*productOutput, 
 		id, err := tx.CreateProduct(ctx, db.CreateProductParams{
 			Code: f.Code, Name: f.Name, Variety: f.Variety, Grade: f.Grade,
 			Category: f.Category, StockUnit: f.StockUnit, NominalWeightKg: f.NominalWeightKg,
-			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays,
+			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays, TaxGroupID: f.TaxGroupID, Cest: f.Cest,
 			Active: *f.Active, Notes: f.Notes,
 		})
 		if err != nil {
@@ -379,7 +383,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*productOutput, 
 			ID: in.ID, Version: f.Version,
 			Code: f.Code, Name: f.Name, Variety: f.Variety, Grade: f.Grade,
 			Category: f.Category, StockUnit: f.StockUnit, NominalWeightKg: f.NominalWeightKg,
-			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays,
+			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays, TaxGroupID: f.TaxGroupID, Cest: f.Cest,
 			Active: *f.Active, Notes: f.Notes,
 		})
 		if err != nil {
@@ -486,7 +490,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (Product, error) {
 		ID: p.ID, Code: p.Code, Name: p.Name, Variety: p.Variety, Grade: p.Grade,
 		DisplayName: DisplayName(p.Name, p.Variety, p.Grade),
 		Category:    p.Category, StockUnit: p.StockUnit, NominalWeightKg: p.NominalWeightKg,
-		SellsByWeight: p.SellsByWeight, Ncm: p.Ncm, Origin: p.Origin, Active: p.Active, ShelfLifeDays: p.ShelfLifeDays,
+		SellsByWeight: p.SellsByWeight, Ncm: p.Ncm, Origin: p.Origin, Active: p.Active, ShelfLifeDays: p.ShelfLifeDays, TaxGroupID: p.TaxGroupID, Cest: p.Cest,
 		Notes: p.Notes, Packagings: packs, Version: p.Version,
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}, nil
@@ -502,6 +506,10 @@ func mapError(err error) error {
 			&huma.ErrorDetail{Location: "body.packagings", Message: "packaging does not belong to this product"})
 	}
 	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23503" && strings.Contains(pgErr.ConstraintName, "tax_group") {
+		return huma.Error422UnprocessableEntity("validation failed",
+			&huma.ErrorDetail{Location: "body.taxGroupId", Message: "tax group not found"})
+	}
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		switch pgErr.ConstraintName {
 		case "products_code_key":

@@ -33,6 +33,7 @@ const financeLinks = computed<NavigationMenuItem[]>(() => {
     ...(auth.can('receivables.view') ? [{ label: 'Contas a receber', icon: 'i-lucide-hand-coins', to: '/app/finance/receivables' }] : []),
     ...(auth.can('cash.operate') ? [{ label: 'Caixa', icon: 'i-lucide-wallet', to: '/app/finance/cash' }] : []),
     ...(auth.can('checks.view') ? [{ label: 'Cheques', icon: 'i-lucide-receipt-text', to: '/app/finance/checks' }] : []),
+    ...(auth.can('invoices.view') ? [{ label: 'Notas fiscais', icon: 'i-lucide-file-text', to: '/app/fiscal/invoices' }] : []),
   ]
   return items.length ? [{ label: 'Financeiro', type: 'label' }, ...items] : []
 })
@@ -82,6 +83,7 @@ const adminLinks = computed<NavigationMenuItem[]>(() => {
   if (auth.can('stock.view')) items.push({ label: 'Cores do dia', icon: 'i-lucide-swatch-book', to: '/app/settings/day-colors' })
   if (auth.can('stock_locations.edit')) items.push({ label: 'Locais de estoque', icon: 'i-lucide-warehouse', to: '/app/settings/stock-locations' })
   if (auth.can('payment_terms.edit')) items.push({ label: 'Condições de pagamento', icon: 'i-lucide-calendar-clock', to: '/app/settings/payment-terms' })
+  if (auth.can('fiscal.edit')) items.push({ label: 'Configuração fiscal', icon: 'i-lucide-scale', to: '/app/settings/fiscal' })
   if (auth.can('certificate.manage')) {
     items.push({
       label: 'Certificado digital', icon: 'i-lucide-file-key-2', to: '/app/settings/certificate',

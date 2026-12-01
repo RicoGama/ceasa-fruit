@@ -33,6 +33,7 @@ var notRealtime = map[string]string{
 	"sale_numbers": "contador da numeração",
 	// cada movimentação muda o saldo do lote na mesma transação, e o lote avisa
 	"stock_movements": "gravadas junto com o saldo do lote, que já avisa",
+	"invoice_items":   "gravados junto com a nota, que já avisa",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.
@@ -146,6 +147,7 @@ var notAudited = map[string]string{
 	"financial_institutions_sync": "situação da sincronização, muda a cada rodada",
 	"sale_numbers":                "contador da numeração",
 	"sale_item_lots":              "de que lote saiu cada item: o histórico do lote já tem a movimentação de venda",
+	"invoice_items":               "cópia dos itens da venda na nota; o histórico fica na nota e na venda",
 }
 
 func TestEveryTableIsAudited(t *testing.T) {

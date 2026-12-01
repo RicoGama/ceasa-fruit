@@ -559,6 +559,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fiscal/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoice issuing settings */
+        get: operations["get-fiscal-settings"];
+        /** Change the invoice issuing settings */
+        put: operations["update-fiscal-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal/tax-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tax groups with their rules */
+        get: operations["list-tax-groups"];
+        put?: never;
+        /** Create a tax group */
+        post: operations["create-tax-group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal/tax-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a tax group and its rules
+         * @description Changing the rules without informing validatedBy clears the accountant's validation.
+         */
+        put: operations["update-tax-group"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fleet/live": {
         parameters: {
             query?: never;
@@ -568,6 +624,40 @@ export interface paths {
         };
         /** Live map: every active vehicle with its last position */
         get: operations["get-fleet-live"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invoices, newest first */
+        get: operations["list-invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An invoice with items and taxes */
+        get: operations["get-invoice"];
         put?: never;
         post?: never;
         delete?: never;
@@ -929,6 +1019,27 @@ export interface paths {
          */
         put: operations["update-sale"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sale's invoice (draft or authorized) */
+        get: operations["get-sale-invoice"];
+        put?: never;
+        /**
+         * Generate (or redo) the invoice draft of a sale
+         * @description Computes taxes from the tax rules and lists what is missing to transmit. Nothing is sent to SEFAZ yet.
+         */
+        post: operations["generate-sale-invoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1428,6 +1539,16 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["CompanyAccountOption"][];
         };
+        ActiveOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ActiveOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description The sale's draft or authorized invoice (empty = none yet) */
+            invoice: components["schemas"]["Invoice"];
+        };
         Address: {
             city: components["schemas"]["City"];
             complement: string | null;
@@ -1466,7 +1587,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2122,7 +2243,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -2634,6 +2755,30 @@ export interface components {
             name: string;
             shortName: string;
         };
+        FiscalSettings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/FiscalSettings.json
+             */
+            readonly $schema?: string;
+            additionalInfo: string | null;
+            /**
+             * @description Homologation = test notes, without fiscal value
+             * @enum {string}
+             */
+            environment: "homologation" | "production";
+            hasNfceCsc: boolean;
+            /** @description Id of the NFC-e CSC token (the token itself is never returned) */
+            nfceCscId: string | null;
+            /** Format: int32 */
+            nfceSeries: number;
+            /** Format: int32 */
+            nfeSeries: number;
+            operationNature: string;
+            /** Format: int32 */
+            version: number;
+        };
         ForgotPasswordInputBody: {
             /**
              * Format: uri
@@ -2642,6 +2787,29 @@ export interface components {
              */
             readonly $schema?: string;
             email: string;
+        };
+        GenerateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/GenerateInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int32
+             * @description Empty = chosen by the sale (NFC-e for a consumer at the counter)
+             * @enum {integer}
+             */
+            model?: 55 | 65;
+        };
+        GroupsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/GroupsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["TaxGroup"][];
         };
         HistoryBody: {
             /**
@@ -2678,6 +2846,224 @@ export interface components {
              * @description 1, 2, 3...
              */
             number: number;
+        };
+        Invoice: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Invoice.json
+             */
+            readonly $schema?: string;
+            accessKey: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            cofinsValue: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            destination: "internal" | "interstate";
+            /** @enum {string} */
+            environment: "homologation" | "production";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            icmsBase: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            icmsValue: string;
+            /** Format: int64 */
+            id: number;
+            /** @description What is missing to transmit (errors block; warnings do not) */
+            issues: components["schemas"]["Issue"][];
+            items: components["schemas"]["InvoiceItem"][];
+            /**
+             * Format: int32
+             * @description 55 = NF-e, 65 = NFC-e
+             * @enum {integer}
+             */
+            model: 55 | 65;
+            /**
+             * Format: int32
+             * @description Given on transmission
+             */
+            number: number | null;
+            operationNature: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            pisValue: string;
+            /** @description No blocking issue */
+            ready: boolean;
+            /** @description Empty = consumer without registration (NFC-e) */
+            recipient: components["schemas"]["InvoiceRecipient"];
+            /** Format: int64 */
+            saleId: number;
+            /** Format: int64 */
+            saleNumber: number;
+            /** Format: int32 */
+            series: number;
+            /** @enum {string} */
+            status: "draft" | "authorized" | "rejected" | "cancelled";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            totalDiscount: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            totalProducts: string;
+            /** Format: int32 */
+            version: number;
+        };
+        InvoiceAddress: {
+            /** Format: int32 */
+            cityId: number | null;
+            cityName: string | null;
+            complement: string | null;
+            district: string | null;
+            number: string | null;
+            postalCode: string | null;
+            state: string | null;
+            street: string | null;
+        };
+        InvoiceItem: {
+            cest: string | null;
+            cfop: string | null;
+            cofinsCst: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            cofinsValue: string;
+            description: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            discount: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            gross: string;
+            ibsCbsClass: string | null;
+            ibsCbsCst: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            icmsBase: string;
+            icmsCst: string | null;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            icmsRate: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            icmsValue: string;
+            ncm: string | null;
+            /** Format: int32 */
+            origin: number;
+            pisCst: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            pisValue: string;
+            /** Format: int32 */
+            position: number;
+            /** Format: int64 */
+            productId: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            unit: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        InvoiceRecipient: {
+            address: components["schemas"]["InvoiceAddress"];
+            document: string | null;
+            email: string | null;
+            name: string;
+            /** Format: int64 */
+            partyId: number;
+            stateRegistration: string | null;
+            /** @enum {string} */
+            taxpayerType: "taxpayer" | "exempt" | "non_taxpayer";
+        };
+        InvoiceSummary: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            environment: "homologation" | "production";
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            issueCount: number;
+            /**
+             * Format: int32
+             * @enum {integer}
+             */
+            model: 55 | 65;
+            /** Format: int32 */
+            number: number | null;
+            recipient: string | null;
+            /** Format: int64 */
+            saleId: number;
+            /** Format: int64 */
+            saleNumber: number;
+            /** Format: int32 */
+            series: number;
+            /** @enum {string} */
+            status: "draft" | "authorized" | "rejected" | "cancelled";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        InvoicesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/InvoicesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["InvoiceSummary"][];
+        };
+        Issue: {
+            message: string;
+            /** @enum {string} */
+            severity: "error" | "warning";
+            /** @example product:12 */
+            where: string;
         };
         ListCustomersOutputBody: {
             /**
@@ -3452,6 +3838,7 @@ export interface components {
             active: boolean;
             /** @enum {string} */
             category: "fruit" | "vegetable" | "leafy" | "egg" | "other";
+            cest: string | null;
             code: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -3476,6 +3863,8 @@ export interface components {
             shelfLifeDays: number | null;
             /** @enum {string} */
             stockUnit: "box" | "kg" | "unit" | "dozen" | "bag" | "bunch" | "tray" | "pack";
+            /** Format: int64 */
+            taxGroupId: number | null;
             /** Format: date-time */
             updatedAt: string;
             variety: string | null;
@@ -3493,6 +3882,8 @@ export interface components {
             active?: boolean;
             /** @enum {string} */
             category: "fruit" | "vegetable" | "leafy" | "egg" | "other";
+            /** @description CEST, when the product has tax substitution */
+            cest?: string;
             /** @description Optional short code typed at the counter */
             code?: string;
             /** @description Classification, e.g. Extra AA */
@@ -3525,6 +3916,11 @@ export interface components {
              * @enum {string}
              */
             stockUnit: "box" | "kg" | "unit" | "dozen" | "bag" | "bunch" | "tray" | "pack";
+            /**
+             * Format: int64
+             * @description Tax group (GET /fiscal/tax-groups): which tax rules apply
+             */
+            taxGroupId?: number;
             /** @description e.g. Italiano */
             variety?: string;
         };
@@ -3622,6 +4018,8 @@ export interface components {
             active?: boolean;
             /** @enum {string} */
             category: "fruit" | "vegetable" | "leafy" | "egg" | "other";
+            /** @description CEST, when the product has tax substitution */
+            cest?: string;
             /** @description Optional short code typed at the counter */
             code?: string;
             /** @description Classification, e.g. Extra AA */
@@ -3654,6 +4052,11 @@ export interface components {
              * @enum {string}
              */
             stockUnit: "box" | "kg" | "unit" | "dozen" | "bag" | "bunch" | "tray" | "pack";
+            /**
+             * Format: int64
+             * @description Tax group (GET /fiscal/tax-groups): which tax rules apply
+             */
+            taxGroupId?: number;
             /** @description e.g. Italiano */
             variety?: string;
             /**
@@ -3872,7 +4275,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -3892,7 +4295,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -3915,7 +4318,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -4210,6 +4613,26 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["CashSession"][];
+        };
+        SettingsInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SettingsInputBody.json
+             */
+            readonly $schema?: string;
+            additionalInfo?: string;
+            /** @enum {string} */
+            environment: "homologation" | "production";
+            nfceCsc?: string;
+            nfceCscId?: string;
+            /** Format: int32 */
+            nfceSeries: number;
+            /** Format: int32 */
+            nfeSeries: number;
+            operationNature: string;
+            /** Format: int32 */
+            version: number;
         };
         StatusInputBody: {
             /**
@@ -4628,6 +5051,67 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PriceTable"][];
         };
+        TaxGroup: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/TaxGroup.json
+             */
+            readonly $schema?: string;
+            description: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            products: number;
+            rules: components["schemas"]["TaxRule"][];
+            /** Format: date-time */
+            validatedAt: string | null;
+            /** @description Who (the accountant) checked the rules */
+            validatedBy: string | null;
+            /** Format: int32 */
+            version: number;
+        };
+        TaxGroupFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/TaxGroupFields.json
+             */
+            readonly $schema?: string;
+            description?: string;
+            name: string;
+            rules: components["schemas"]["TaxRule"][];
+            /** @description Accountant who checked the rules; empty = not validated */
+            validatedBy?: string;
+        };
+        TaxRule: {
+            cfop: string;
+            cofinsCst: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            cofinsRate: string;
+            /** @enum {string} */
+            destination: "internal" | "interstate";
+            /** @description cClassTrib */
+            ibsCbsClass?: string;
+            ibsCbsCst?: string;
+            /** @description CST (2 digits) or CSOSN of the Simples (3 digits) */
+            icmsCst: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            icmsRate: string;
+            pisCst: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            pisRate: string;
+        };
         TermFields: {
             /**
              * Format: uri
@@ -4699,6 +5183,21 @@ export interface components {
              * Format: int32
              * @description The version read; 409 if someone saved in between
              */
+            version: number;
+        };
+        UpdateGroupInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateGroupInputBody.json
+             */
+            readonly $schema?: string;
+            description?: string;
+            name: string;
+            rules: components["schemas"]["TaxRule"][];
+            /** @description Accountant who checked the rules; empty = not validated */
+            validatedBy?: string;
+            /** Format: int32 */
             version: number;
         };
         UpdateInputBody: {
@@ -5063,7 +5562,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "all";
                 before?: number;
             };
             header?: never;
@@ -5100,7 +5599,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice";
                 entityId: number;
             };
             cookie?: never;
@@ -6383,6 +6882,165 @@ export interface operations {
             };
         };
     };
+    "get-fiscal-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-fiscal-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalSettings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-tax-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-tax-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxGroupFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxGroup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-tax-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGroupInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxGroup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-fleet-live": {
         parameters: {
             query?: never;
@@ -6399,6 +7057,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-invoices": {
+        parameters: {
+            query?: {
+                status?: "draft" | "authorized" | "rejected" | "cancelled";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
                 };
             };
             /** @description Error */
@@ -7454,6 +8175,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaleDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-sale-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "generate-sale-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
                 };
             };
             /** @description Error */

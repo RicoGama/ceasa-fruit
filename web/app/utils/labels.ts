@@ -372,3 +372,31 @@ export const stockMovementLabels = {
   loss: 'Perda',
   adjustment: 'Ajuste de contagem',
 } as const
+
+// --- Fiscal ------------------------------------------------------------------------
+
+export const invoiceModelLabels: Record<number, string> = { 55: 'NF-e', 65: 'NFC-e' }
+
+export const invoiceStatusLabels = {
+  draft: 'Rascunho',
+  authorized: 'Autorizada',
+  rejected: 'Rejeitada',
+  cancelled: 'Cancelada',
+} as const
+
+export const invoiceStatusColors = {
+  draft: 'neutral',
+  authorized: 'success',
+  rejected: 'error',
+  cancelled: 'neutral',
+} as const
+
+export const fiscalEnvironmentLabels = {
+  homologation: 'Homologação (teste, sem valor fiscal)',
+  production: 'Produção',
+} as const
+
+export const fiscalDestinationLabels = {
+  internal: 'Dentro do estado',
+  interstate: 'Para outro estado',
+} as const

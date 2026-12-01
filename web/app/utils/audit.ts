@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -27,6 +27,9 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   lot: 'Lote',
   stock_entry: 'Entrada de mercadoria',
   day_color: 'Cor do dia',
+  fiscal_settings: 'Configuração fiscal',
+  tax_group: 'Grupo fiscal',
+  invoice: 'Nota fiscal',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -48,6 +51,9 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'lot': return `/app/stock?lote=${id}`
     case 'stock_entry': return `/app/stock/entries/${id}`
     case 'day_color': return '/app/settings/day-colors'
+    case 'fiscal_settings': return '/app/settings/fiscal'
+    case 'tax_group': return `/app/settings/fiscal?grupo=${id}`
+    case 'invoice': return `/app/fiscal/invoices?nota=${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -86,6 +92,10 @@ export const auditTableLabels: Record<string, string> = {
   stock_entries: 'Entrada de mercadoria',
   stock_movements: 'Movimentação do estoque',
   day_colors: 'Cor do dia',
+  fiscal_settings: 'Configuração fiscal',
+  tax_groups: 'Grupo fiscal',
+  tax_rules: 'Regra de imposto',
+  invoices: 'Nota fiscal',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -261,6 +271,31 @@ const fieldLabels: Record<string, string> = {
   location_id: 'Local',
   entry_id: 'Entrada',
   document_number: 'Nota / romaneio',
+  // fiscal
+  environment: 'Ambiente',
+  nfe_series: 'Série da NF-e',
+  nfce_series: 'Série da NFC-e',
+  nfce_csc_id: 'Id do CSC',
+  operation_nature: 'Natureza da operação',
+  additional_info: 'Informações complementares',
+  validated_by: 'Validado por',
+  validated_at: 'Validado em',
+  destination: 'Destino',
+  cfop: 'CFOP',
+  icms_cst: 'CST/CSOSN do ICMS',
+  icms_rate: 'Alíquota de ICMS',
+  pis_cst: 'CST do PIS',
+  pis_rate: 'Alíquota de PIS',
+  cofins_cst: 'CST da COFINS',
+  cofins_rate: 'Alíquota de COFINS',
+  ibs_cbs_cst: 'CST do IBS/CBS',
+  ibs_cbs_class: 'Classificação tributária (cClassTrib)',
+  tax_group_id: 'Grupo fiscal',
+  cest: 'CEST',
+  model: 'Modelo',
+  series: 'Série',
+  access_key: 'Chave de acesso',
+  protocol: 'Protocolo',
 }
 
 // Campos da própria ligação que não interessam na tela.
@@ -303,6 +338,7 @@ const refKinds: Record<string, string> = {
   check_id: 'check',
   location_id: 'stock_location',
   entry_id: 'stock_entry',
+  tax_group_id: 'tax_group',
 }
 
 const enumLabels: Record<string, Record<string, string>> = {

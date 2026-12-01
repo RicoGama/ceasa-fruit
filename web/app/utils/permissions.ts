@@ -124,6 +124,24 @@ export const permissionGroups = [
     ],
   },
   {
+    label: 'Fiscal',
+    resources: [
+      {
+        label: 'Notas fiscais',
+        description: 'NF-e e NFC-e das vendas: ver; gerar e emitir',
+        actions: [
+          { permission: 'invoices.view', label: 'Ver' },
+          { permission: 'invoices.edit', label: 'Gerar e emitir' },
+        ],
+      },
+      {
+        label: 'Configuração fiscal',
+        description: 'Ambiente, séries, CSC da NFC-e e as regras de imposto de cada grupo fiscal (com a validação do contador)',
+        actions: [{ permission: 'fiscal.edit', label: 'Alterar' }],
+      },
+    ],
+  },
+  {
     label: 'Administração',
     resources: [
       {
@@ -170,6 +188,7 @@ export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'prices.edit': 'sales.view',
   'receivables.edit': 'receivables.view',
   'stock.edit': 'stock.view',
+  'invoices.edit': 'invoices.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
   'products.edit': 'products.view',
