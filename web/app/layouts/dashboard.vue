@@ -136,8 +136,6 @@ const menuUi = {
       class="bg-default"
       :ui="{
         header: 'h-auto flex-col items-stretch gap-4 py-5',
-        // Barra de rolagem fina e discreta, na cor das bordas do tema (claro e escuro).
-        body: '[scrollbar-width:thin] [scrollbar-color:var(--ui-border-accented)_transparent]',
         footer: 'lg:border-t lg:border-default py-3',
       }"
     >

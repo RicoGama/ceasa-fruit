@@ -218,3 +218,14 @@
   background: var(--auth-cream);
   color-scheme: light;
 }
+
+/* Barra de rolagem fina e discreta em todo o sistema (página, menus, listas,
+   tabelas, janelas): na cor das bordas do tema, clara no modo claro e escura
+   no modo escuro, sem a faixa cinza do navegador. Fica na camada base para
+   um componente que precise de outra poder trocar com uma classe. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-accented) transparent;
+  }
+}
