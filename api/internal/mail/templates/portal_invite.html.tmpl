@@ -1,0 +1,8 @@
+{{define "portal_invite.html"}}{{template "layout.header" .}}
+<p>Olá, {{.Data.Name}}!</p>
+<p>A {{.Data.Company}} liberou para você a <strong>área do cliente</strong>: lá você vê os produtos com os preços do dia e o histórico das suas compras.</p>
+<p>Seu login é <strong>{{.Data.Email}}</strong>. Para entrar, crie a sua senha:</p>
+{{template "layout.button" (dict "URL" .Data.ResetURL "Label" "Criar minha senha")}}
+<p style="font-size:13px;color:#52525b;">O link vale por {{.Data.ExpiresInDays}} dias e só pode ser usado uma vez.
+Se ele vencer, peça um novo convite à {{.Data.Company}}. Depois de criar a senha, entre por {{.Data.LoginURL}}.</p>
+{{template "layout.footer" .}}{{end}}

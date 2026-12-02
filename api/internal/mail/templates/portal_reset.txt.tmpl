@@ -1,0 +1,9 @@
+{{define "portal_reset.subject"}}Troca de senha da área do cliente - {{.Company}}{{end}}
+{{define "portal_reset.text"}}Olá, {{.Name}}!
+
+Recebemos um pedido para trocar a senha da sua área do cliente na {{.Company}}. Para criar uma senha nova, use este link:
+{{.ResetURL}}
+
+O link vale por {{.ExpiresInMinutes}} minutos e só pode ser usado uma vez.
+Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.
+{{end}}

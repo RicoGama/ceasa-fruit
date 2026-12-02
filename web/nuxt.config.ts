@@ -64,6 +64,9 @@ export default defineNuxtConfig({
     '/forgot-password': { ssr: false },
     '/reset-password': { ssr: false },
     '/app/**': { ssr: false },
+    // Área do cliente: também só no navegador (sessão por cookie, como o painel).
+    '/portal': { ssr: false },
+    '/portal/**': { ssr: false },
     // /api/** e /admin/queues/** vão para a API em Go, por rotas do servidor do
     // Nuxt (server/routes), e não por "proxy" aqui: assim conseguimos corrigir
     // o cabeçalho X-Forwarded-For antes de repassar (ver server/utils/api-proxy.ts).

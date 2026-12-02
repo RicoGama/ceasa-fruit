@@ -83,11 +83,13 @@ func (q *Queries) CreateSessionLog(ctx context.Context, arg CreateSessionLogPara
 }
 
 const listAccessLog = `-- name: ListAccessLog :many
-SELECT a.id, a.kind, a.user_id, a.email, a.ip, a.user_agent, a.started_at, a.last_seen_at, a.ended_at, a.end_reason, u.name AS user_name,
-       EXISTS (SELECT 1 FROM sessions s
-               WHERE s.access_log_id = a.id AND s.expires_at > now()) AS session_open
+SELECT a.id, a.kind, a.user_id, a.email, a.ip, a.user_agent, a.started_at, a.last_seen_at, a.ended_at, a.end_reason, a.area, a.portal_account_id, u.name AS user_name, pa.name AS portal_name, cp.trade_name AS portal_trade_name, cp.legal_name AS portal_legal_name,
+       (EXISTS (SELECT 1 FROM sessions s WHERE s.access_log_id = a.id AND s.expires_at > now())
+        OR EXISTS (SELECT 1 FROM portal_sessions ps WHERE ps.access_log_id = a.id AND ps.expires_at > now()))::bool AS session_open
 FROM access_log a
 LEFT JOIN users u ON u.id = a.user_id
+LEFT JOIN portal_accounts pa ON pa.id = a.portal_account_id
+LEFT JOIN parties cp ON cp.id = pa.customer_id
 WHERE ($1::bigint IS NULL OR a.user_id = $1)
   AND ($2::text IS NULL OR a.kind = $2)
   AND a.started_at >= $3
@@ -104,18 +106,23 @@ type ListAccessLogParams struct {
 }
 
 type ListAccessLogRow struct {
-	ID          int64
-	Kind        string
-	UserID      *int64
-	Email       string
-	Ip          *string
-	UserAgent   *string
-	StartedAt   time.Time
-	LastSeenAt  time.Time
-	EndedAt     *time.Time
-	EndReason   *string
-	UserName    *string
-	SessionOpen bool
+	ID              int64
+	Kind            string
+	UserID          *int64
+	Email           string
+	Ip              *string
+	UserAgent       *string
+	StartedAt       time.Time
+	LastSeenAt      time.Time
+	EndedAt         *time.Time
+	EndReason       *string
+	Area            string
+	PortalAccountID *int64
+	UserName        *string
+	PortalName      *string
+	PortalTradeName *string
+	PortalLegalName *string
+	SessionOpen     bool
 }
 
 // session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
@@ -145,7 +152,12 @@ func (q *Queries) ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([
 			&i.LastSeenAt,
 			&i.EndedAt,
 			&i.EndReason,
+			&i.Area,
+			&i.PortalAccountID,
 			&i.UserName,
+			&i.PortalName,
+			&i.PortalTradeName,
+			&i.PortalLegalName,
 			&i.SessionOpen,
 		); err != nil {
 			return nil, err

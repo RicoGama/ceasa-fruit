@@ -28,6 +28,7 @@ type Querier interface {
 	AuditLotNames(ctx context.Context, ids []int64) ([]AuditLotNamesRow, error)
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
 	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
+	AuditPortalAccountNames(ctx context.Context, ids []int64) ([]AuditPortalAccountNamesRow, error)
 	AuditPriceTableNames(ctx context.Context, ids []int64) ([]AuditPriceTableNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
@@ -63,9 +64,13 @@ type Querier interface {
 	// Marca o token como usado e devolve o usuário, numa operação só: dois
 	// pedidos simultâneos com o mesmo link não conseguem usá-lo duas vezes.
 	ConsumePasswordResetToken(ctx context.Context, tokenHash []byte) (int64, error)
+	// Uso único: marca como usado e devolve a conta. Vencido ou já usado: nada.
+	ConsumePortalPasswordToken(ctx context.Context, tokenHash []byte) (ConsumePortalPasswordTokenRow, error)
 	CountAccessLog(ctx context.Context, arg CountAccessLogParams) (int64, error)
 	// Usada para impedir que o sistema fique sem nenhum administrador ativo.
 	CountActiveAdmins(ctx context.Context) (int64, error)
+	// O cliente existe e não está inativo (bloqueado por crédito ainda entra).
+	CountActivePortalCustomer(ctx context.Context, customerID int64) (int64, error)
 	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
 	CountChecks(ctx context.Context, arg CountChecksParams) (int64, error)
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
@@ -96,6 +101,12 @@ type Querier interface {
 	CreatePartyContact(ctx context.Context, arg CreatePartyContactParams) error
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) error
 	CreatePaymentTerm(ctx context.Context, arg CreatePaymentTermParams) (PaymentTerm, error)
+	CreatePortalAccount(ctx context.Context, arg CreatePortalAccountParams) (PortalAccount, error)
+	CreatePortalFailedLoginLog(ctx context.Context, arg CreatePortalFailedLoginLogParams) error
+	// Links de senha ------------------------------------------------------------------
+	CreatePortalPasswordToken(ctx context.Context, arg CreatePortalPasswordTokenParams) error
+	CreatePortalSession(ctx context.Context, arg CreatePortalSessionParams) error
+	CreatePortalSessionLog(ctx context.Context, arg CreatePortalSessionLogParams) (int64, error)
 	CreatePriceTable(ctx context.Context, arg CreatePriceTableParams) (int64, error)
 	CreatePriceTableItem(ctx context.Context, arg CreatePriceTableItemParams) error
 	// Cadastro de produtos e suas embalagens.
@@ -152,6 +163,8 @@ type Querier interface {
 	DeleteSaleLots(ctx context.Context, saleID int64) error
 	DeleteSupplierProduct(ctx context.Context, arg DeleteSupplierProductParams) (int64, error)
 	DeleteTaxRules(ctx context.Context, taxGroupID int64) error
+	EndPortalAccountSessions(ctx context.Context, arg EndPortalAccountSessionsParams) error
+	EndPortalSession(ctx context.Context, arg EndPortalSessionParams) error
 	// Encerra uma sessão: apaga da tabela sessions e fecha a linha no histórico
 	// com o motivo, numa operação só.
 	EndSession(ctx context.Context, arg EndSessionParams) error
@@ -197,6 +210,13 @@ type Querier interface {
 	// cliente que já é fornecedor (ou o contrário): aproveita o mesmo cadastro.
 	GetPartyByDocument(ctx context.Context, document *string) (GetPartyByDocumentRow, error)
 	GetPaymentTerm(ctx context.Context, id int64) (PaymentTerm, error)
+	GetPortalAccount(ctx context.Context, id int64) (PortalAccount, error)
+	// Login e sessões -----------------------------------------------------------------
+	GetPortalAccountByEmail(ctx context.Context, email string) (GetPortalAccountByEmailRow, error)
+	// Meus dados ----------------------------------------------------------------------
+	GetPortalProfile(ctx context.Context, id int64) (GetPortalProfileRow, error)
+	// A sessão só vale com a conta ativa, com senha criada e o cliente não inativo.
+	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
 	GetReceiptForUpdate(ctx context.Context, id int64) (GetReceiptForUpdateRow, error)
@@ -228,6 +248,7 @@ type Querier interface {
 	InsertVehiclePosition(ctx context.Context, arg InsertVehiclePositionParams) (int64, error)
 	// Depois de redefinir, os outros links pendentes deixam de valer.
 	InvalidatePasswordResetTokens(ctx context.Context, userID int64) error
+	InvalidatePortalPasswordTokens(ctx context.Context, accountID int64) error
 	IsCompanyBankAccount(ctx context.Context, id int64) (bool, error)
 	IsSupplierParty(ctx context.Context, id int64) (bool, error)
 	// O maior número já usado (0 = nenhum), para não deixar voltar a numeração.
@@ -281,6 +302,9 @@ type Querier interface {
 	ListPartyContacts(ctx context.Context, partyID int64) ([]PartyContact, error)
 	// Ordem: à vista primeiro, depois pelo prazo da última parcela e pelo número de parcelas.
 	ListPaymentTerms(ctx context.Context, includeInactive bool) ([]PaymentTerm, error)
+	// Área do cliente (portal): contas, sessões, links de senha e cadastro.
+	// Contas (tela do cliente, lado do box) ---------------------------------------------
+	ListPortalAccounts(ctx context.Context, customerID int64) ([]ListPortalAccountsRow, error)
 	ListPricePackagings(ctx context.Context, productIds []int64) ([]ListPricePackagingsRow, error)
 	// Preço do dia ----------------------------------------------------------------
 	// Produtos ativos para a grade do preço do dia.
@@ -351,6 +375,7 @@ type Querier interface {
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
+	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
 	ProductAvailability(ctx context.Context, arg ProductAvailabilityParams) (ProductAvailabilityRow, error)
@@ -382,6 +407,7 @@ type Querier interface {
 	SetLotLocation(ctx context.Context, arg SetLotLocationParams) (int64, error)
 	SetNextInvoiceNumber(ctx context.Context, arg SetNextInvoiceNumberParams) error
 	SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error
+	SetPortalPassword(ctx context.Context, arg SetPortalPasswordParams) error
 	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
@@ -392,6 +418,7 @@ type Querier interface {
 	StockByProduct(ctx context.Context, search *string) ([]StockByProductRow, error)
 	// Quanto do cheque já foi usado em recebimentos (um cheque pode pagar várias parcelas).
 	SumCheckActiveReceipts(ctx context.Context, checkID *int64) (money.Money, error)
+	TouchPortalLogin(ctx context.Context, id int64) error
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
 	TouchSessionLog(ctx context.Context, id int64) error
 	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).
@@ -409,6 +436,9 @@ type Querier interface {
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)
 	UpdatePartyContact(ctx context.Context, arg UpdatePartyContactParams) error
 	UpdatePaymentTerm(ctx context.Context, arg UpdatePaymentTermParams) (PaymentTerm, error)
+	UpdatePortalAccount(ctx context.Context, arg UpdatePortalAccountParams) (int64, error)
+	// Só os campos de contato e endereço: documento, razão social e IE ficam com o box.
+	UpdatePortalProfile(ctx context.Context, arg UpdatePortalProfileParams) (int64, error)
 	UpdatePriceTable(ctx context.Context, arg UpdatePriceTableParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateProduct(ctx context.Context, arg UpdateProductParams) (int64, error)

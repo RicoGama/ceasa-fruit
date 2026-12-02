@@ -97,6 +97,7 @@ export const auditTableLabels: Record<string, string> = {
   tax_rules: 'Regra de imposto',
   invoices: 'Nota fiscal',
   invoice_sequences: 'Numeração das notas',
+  portal_accounts: 'Acesso à área do cliente',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const

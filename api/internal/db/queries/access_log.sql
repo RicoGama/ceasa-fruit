@@ -17,11 +17,13 @@ WHERE id = @id AND ended_at IS NULL;
 
 -- session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 -- name: ListAccessLog :many
-SELECT a.*, u.name AS user_name,
-       EXISTS (SELECT 1 FROM sessions s
-               WHERE s.access_log_id = a.id AND s.expires_at > now()) AS session_open
+SELECT a.*, u.name AS user_name, pa.name AS portal_name, cp.trade_name AS portal_trade_name, cp.legal_name AS portal_legal_name,
+       (EXISTS (SELECT 1 FROM sessions s WHERE s.access_log_id = a.id AND s.expires_at > now())
+        OR EXISTS (SELECT 1 FROM portal_sessions ps WHERE ps.access_log_id = a.id AND ps.expires_at > now()))::bool AS session_open
 FROM access_log a
 LEFT JOIN users u ON u.id = a.user_id
+LEFT JOIN portal_accounts pa ON pa.id = a.portal_account_id
+LEFT JOIN parties cp ON cp.id = pa.customer_id
 WHERE (sqlc.narg('user_id')::bigint IS NULL OR a.user_id = sqlc.narg('user_id'))
   AND (sqlc.narg('kind')::text IS NULL OR a.kind = sqlc.narg('kind'))
   AND a.started_at >= @since

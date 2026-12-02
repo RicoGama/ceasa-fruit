@@ -4,6 +4,14 @@
       "AccessEntry": {
         "additionalProperties": false,
         "properties": {
+          "area": {
+            "description": "portal = customer portal login",
+            "enum": [
+              "staff",
+              "portal"
+            ],
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },
@@ -90,6 +98,7 @@
           "kind",
           "userId",
           "userName",
+          "area",
           "email",
           "ip",
           "userAgent",
@@ -108,6 +117,30 @@
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
               "https://example.com/schemas/AccountsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalAccount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AccountsOutputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AccountsOutputBody1.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -272,6 +305,10 @@
             "$ref": "#/components/schemas/AuditRef",
             "description": "null = the system (sync, seed, script)"
           },
+          "byCustomer": {
+            "description": "The actor is a customer login (customer portal), not a user",
+            "type": "boolean"
+          },
           "changes": {
             "items": {
               "$ref": "#/components/schemas/AuditChange"
@@ -324,6 +361,7 @@
           "id",
           "occurredAt",
           "actor",
+          "byCustomer",
           "entityType",
           "entityId",
           "entityName",
@@ -3686,6 +3724,28 @@
         ],
         "type": "object"
       },
+      "ForgotInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ForgotInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "ForgotPasswordInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -6290,6 +6350,302 @@
         ],
         "type": "object"
       },
+      "PortalAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PortalAccount.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "customerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inviteExpiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invitedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invitedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastLoginAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "description": "invited = waiting for the customer to create the password",
+            "enum": [
+              "invited",
+              "invite_expired",
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "customerId",
+          "name",
+          "email",
+          "status",
+          "invitedAt",
+          "invitedBy",
+          "inviteExpiresAt",
+          "lastLoginAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PortalAccountFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PortalAccountFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "PortalAccountRef": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "PortalCustomerRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tradeName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tradeName"
+        ],
+        "type": "object"
+      },
+      "PortalMe": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PortalMe.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "account": {
+            "$ref": "#/components/schemas/PortalAccountRef"
+          },
+          "company": {
+            "description": "Name of the company (the box) shown on the portal",
+            "type": "string"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/PortalCustomerRef"
+          }
+        },
+        "required": [
+          "account",
+          "customer",
+          "company"
+        ],
+        "type": "object"
+      },
+      "PortalProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PortalProfile.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cityId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "cityName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "complement": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "document": {
+            "description": "CPF/CNPJ (read-only)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "legalName": {
+            "description": "Read-only: changed by the company",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "personType": {
+            "enum": [
+              "individual",
+              "company"
+            ],
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "postalCode": {
+            "pattern": "^[0-9]{8}$",
+            "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stateRegistration": {
+            "description": "Read-only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "tradeName": {
+            "description": "Read-only",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "whatsapp": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "personType",
+          "document",
+          "legalName",
+          "tradeName",
+          "stateRegistration",
+          "cityName",
+          "state",
+          "version"
+        ],
+        "type": "object"
+      },
       "PriceQuote": {
         "additionalProperties": false,
         "properties": {
@@ -7269,6 +7625,66 @@
         ],
         "type": "object"
       },
+      "ProfileInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ProfileInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cityId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "complement": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "district": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "postalCode": {
+            "pattern": "^[0-9]{8}$",
+            "type": "string"
+          },
+          "street": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "whatsapp": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "QuoteOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -7684,6 +8100,35 @@
         "required": [
           "amount",
           "method"
+        ],
+        "type": "object"
+      },
+      "ResetInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ResetInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 10,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
         ],
         "type": "object"
       },
@@ -10593,6 +11038,46 @@
             "readOnly": true,
             "type": "string"
           },
+          "active": {
+            "description": "false = the person can no longer log in (open sessions end)",
+            "type": "boolean"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 2,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "version",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "UpdateInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "consignmentCommission": {
             "description": "Required when purchaseMode is consignment",
             "examples": [
@@ -10643,13 +11128,13 @@
         ],
         "type": "object"
       },
-      "UpdateInputBody1": {
+      "UpdateInputBody2": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/UpdateInputBody1.json"
+              "https://example.com/schemas/UpdateInputBody2.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -10686,13 +11171,13 @@
         ],
         "type": "object"
       },
-      "UpdateInputBody2": {
+      "UpdateInputBody3": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/UpdateInputBody2.json"
+              "https://example.com/schemas/UpdateInputBody3.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -10752,13 +11237,13 @@
         ],
         "type": "object"
       },
-      "UpdateInputBody3": {
+      "UpdateInputBody4": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/UpdateInputBody3.json"
+              "https://example.com/schemas/UpdateInputBody4.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -10841,13 +11326,13 @@
         ],
         "type": "object"
       },
-      "UpdateInputBody4": {
+      "UpdateInputBody5": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/UpdateInputBody4.json"
+              "https://example.com/schemas/UpdateInputBody5.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -11360,6 +11845,11 @@
       }
     },
     "securitySchemes": {
+      "portalCookie": {
+        "in": "cookie",
+        "name": "ceasa_portal",
+        "type": "apiKey"
+      },
       "sessionCookie": {
         "in": "cookie",
         "name": "ceasa_session",
@@ -12392,7 +12882,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountsOutputBody"
+                  "$ref": "#/components/schemas/AccountsOutputBody1"
                 }
               }
             },
@@ -12490,7 +12980,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody3"
+                "$ref": "#/components/schemas/UpdateInputBody4"
               }
             }
           },
@@ -13309,6 +13799,115 @@
           "sales.view",
           "customers.view",
           "receivables.view"
+        ]
+      }
+    },
+    "/customers/{id}/portal-accounts": {
+      "get": {
+        "operationId": "list-portal-accounts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Customer portal logins of a customer",
+        "tags": [
+          "Customer portal"
+        ],
+        "x-permissions": [
+          "customers.view"
+        ]
+      },
+      "post": {
+        "description": "Sends the invitation email with a link to create the password (valid for 3 days).",
+        "operationId": "create-portal-account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalAccountFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAccount"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Give a person of the customer access to the portal",
+        "tags": [
+          "Customer portal"
+        ],
+        "x-permissions": [
+          "customers.edit"
         ]
       }
     },
@@ -14543,7 +15142,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody1"
+                "$ref": "#/components/schemas/UpdateInputBody2"
               }
             }
           },
@@ -14582,6 +15181,468 @@
         ],
         "x-permissions": [
           "payment_terms.edit"
+        ]
+      }
+    },
+    "/portal-accounts/{id}": {
+      "put": {
+        "operationId": "update-portal-account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAccount"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change name, email or disable a portal login",
+        "tags": [
+          "Customer portal"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/portal-accounts/{id}/invite": {
+      "post": {
+        "description": "Old links stop working. If the person already has a password, the link lets them create a new one.",
+        "operationId": "resend-portal-invite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAccount"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send the invitation again",
+        "tags": [
+          "Customer portal"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/portal/auth/login": {
+      "post": {
+        "operationId": "portal-login",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "User-Agent",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMe"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Customer logs in to the portal",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/auth/logout": {
+      "post": {
+        "operationId": "portal-logout",
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Customer logs out",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/auth/password/forgot": {
+      "post": {
+        "description": "Always answers 202, whether the email has access or not.",
+        "operationId": "portal-forgot-password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Customer asks for a password link by email",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/auth/password/reset": {
+      "post": {
+        "operationId": "portal-reset-password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Create or change the password with the emailed token",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/cities": {
+      "get": {
+        "operationId": "portal-search-cities",
+        "parameters": [
+          {
+            "description": "Part of the city name (accent-insensitive)",
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "required": true,
+            "schema": {
+              "description": "Part of the city name (accent-insensitive)",
+              "maxLength": 60,
+              "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional state filter, e.g. RJ",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "Optional state filter, e.g. RJ",
+              "pattern": "^[A-Za-z]{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/City"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "Search cities (IBGE)",
+        "tags": [
+          "Reference data"
+        ]
+      }
+    },
+    "/portal/me": {
+      "get": {
+        "operationId": "portal-get-me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMe"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "Logged customer account",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/profile": {
+      "get": {
+        "operationId": "portal-get-profile",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProfile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "The customer's own registration",
+        "tags": [
+          "Customer portal"
+        ]
+      },
+      "put": {
+        "description": "Document, legal name and state registration are changed by the company only.",
+        "operationId": "portal-update-profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProfile"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "Change contact and address",
+        "tags": [
+          "Customer portal"
         ]
       }
     },
@@ -16045,7 +17106,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody4"
+                "$ref": "#/components/schemas/UpdateInputBody5"
               }
             }
           },
@@ -16558,7 +17619,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody2"
+                "$ref": "#/components/schemas/UpdateInputBody3"
               }
             }
           },
@@ -17776,7 +18837,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody"
+                "$ref": "#/components/schemas/UpdateInputBody1"
               }
             }
           },

@@ -150,6 +150,7 @@ const columns: TableColumn<Entry>[] = [
           <div class="min-w-0">
             <p class="truncate font-medium text-highlighted">
               {{ row.original.userName ?? row.original.email }}
+              <UBadge v-if="row.original.area === 'portal'" label="área do cliente" color="info" variant="subtle" size="sm" class="ml-1 align-middle" />
             </p>
             <p v-if="row.original.userName" class="truncate text-xs text-muted">
               {{ row.original.email }}

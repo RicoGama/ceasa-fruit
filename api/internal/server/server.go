@@ -35,6 +35,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
 	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
+	"github.com/RicoGama/ceasa-fruit/api/internal/portal"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/product"
@@ -158,6 +159,21 @@ func build(d Deps) (http.Handler, huma.API) {
 		return row, err
 	}
 	r.Use(auth.LoadSession(loadSession, d.Logger))
+	// Área do cliente: sessão própria (outro cookie), só nas rotas /portal/.
+	r.Use(portal.LoadSession(func(ctx context.Context, tokenHash []byte) (db.GetPortalSessionRow, error) {
+		var row db.GetPortalSessionRow
+		err := database.InReadTx(ctx, func(tx postgres.Tx) error {
+			var err error
+			row, err = tx.GetPortalSession(ctx, tokenHash)
+			return err
+		})
+		if err == nil && row.AccessLogID != nil && (row.LastSeenAt == nil || time.Since(*row.LastSeenAt) > time.Minute) {
+			if err := auth.Touch(ctx, database, *row.AccessLogID); err != nil {
+				d.Logger.Warn("touching portal session", "error", err)
+			}
+		}
+		return row, err
+	}, d.Logger))
 	// Pedido repetido (resposta perdida no Wi-Fi) não grava duas vezes.
 	r.Use(idempotency.Middleware(database, d.Logger))
 
@@ -183,7 +199,8 @@ func build(d Deps) (http.Handler, huma.API) {
 	//   /openapi.json  -> a especificação OpenAPI (usada para gerar o cliente do Nuxt)
 	config := huma.DefaultConfig("CEASA Fruit API", "0.1.0")
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
-		auth.SecuritySchemeName: auth.SecurityScheme,
+		auth.SecuritySchemeName:   auth.SecurityScheme,
+		portal.SecuritySchemeName: portal.SecurityScheme,
 	}
 	api := humachi.New(r, config)
 
@@ -210,6 +227,11 @@ func build(d Deps) (http.Handler, huma.API) {
 		DB: database, Cookies: auth.Cookies{Secure: d.CookieSecure}, Emails: emails, AppURL: d.AppURL,
 	})
 	user.Register(authed, user.Options{DB: database, Emails: emails, AppURL: d.AppURL})
+	// Área do cliente: login separado; o grupo devolvido exige o cliente logado.
+	portalAPI := portal.Register(api, public, authed, portal.Options{
+		DB: database, Emails: emails, AppURL: d.AppURL, CookieSecure: d.CookieSecure,
+	})
+	city.RegisterPortal(portalAPI, database)
 	role.Register(authed, database)
 	access.Register(authed, database)
 	company.Register(authed, database)

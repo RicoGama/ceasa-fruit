@@ -25,6 +25,7 @@ type AccessEntry struct {
 	Kind     string  `json:"kind" enum:"session,failed_login"`
 	UserID   *int64  `json:"userId"`
 	UserName *string `json:"userName" doc:"null when the email does not belong to any user"`
+	Area     string  `json:"area" enum:"staff,portal" doc:"portal = customer portal login"`
 	Email    string  `json:"email"`
 	IP       *string `json:"ip"`
 	// Navegador e sistema, como o aparelho informou (o front resume).
@@ -90,7 +91,7 @@ func Register(api huma.API, database postgres.DB) {
 			out.Body.Items = make([]AccessEntry, 0, len(rows))
 			for _, r := range rows {
 				out.Body.Items = append(out.Body.Items, AccessEntry{
-					ID: r.ID, Kind: r.Kind, UserID: r.UserID, UserName: r.UserName, Email: r.Email,
+					ID: r.ID, Kind: r.Kind, UserID: r.UserID, UserName: displayName(r), Area: r.Area, Email: r.Email,
 					IP: r.Ip, UserAgent: r.UserAgent, StartedAt: r.StartedAt, LastSeenAt: r.LastSeenAt,
 					EndedAt: r.EndedAt, Status: status(r), EndReason: r.EndReason,
 				})
@@ -118,4 +119,20 @@ func status(r db.ListAccessLogRow) string {
 	default:
 		return "idle"
 	}
+}
+
+// displayName: o funcionário, ou o login do cliente com o nome do cliente.
+func displayName(r db.ListAccessLogRow) *string {
+	if r.UserName != nil || r.PortalName == nil {
+		return r.UserName
+	}
+	customer := r.PortalLegalName
+	if r.PortalTradeName != nil {
+		customer = r.PortalTradeName
+	}
+	name := *r.PortalName
+	if customer != nil {
+		name += " (" + *customer + ")"
+	}
+	return &name
 }

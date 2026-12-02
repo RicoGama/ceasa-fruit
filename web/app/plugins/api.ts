@@ -44,8 +44,16 @@ export default defineNuxtPlugin((nuxtApp) => {
   // chamada recebe 401 e mandamos o usuário para o login.
   api.use({
     onResponse({ request, response }) {
-      const isAuthCall = new URL(request.url).pathname.startsWith('/api/auth/')
-      if (isAuthCall) return
+      const path = new URL(request.url).pathname
+      // Login e senha cuidam dos próprios erros; a área do cliente tem a sua
+      // sessão (o store do portal trata o 401 dela).
+      if (path.startsWith('/api/portal/')) {
+        if (response.status === 401 && !path.startsWith('/api/portal/auth/') && path !== '/api/portal/me') {
+          nuxtApp.runWithContext(() => usePortalStore().expired())
+        }
+        return
+      }
+      if (path.startsWith('/api/auth/')) return
 
       // 403: as permissões da pessoa mudaram (o admin mexeu no papel dela).
       // Relê o "quem sou eu" para os menus e botões refletirem na hora.

@@ -160,6 +160,20 @@ func TestEveryRouteHasPermission(t *testing.T) {
 			if len(op.Security) == 0 || anyLoggedUser[op.OperationID] {
 				continue // rota pública (login, senha) ou liberada de propósito
 			}
+			// Área do cliente: outro login (cookie do portal) e sempre em /portal/.
+			// As permissões de papel não se aplicam: o cliente só vê o que é dele.
+			if _, portal := op.Security[0]["portalCookie"]; portal {
+				if !strings.HasPrefix(path, "/portal/") {
+					t.Errorf("%s %s uses the portal login outside /portal/", strings.ToUpper(method), path)
+				}
+				if len(op.Permissions) > 0 {
+					t.Errorf("%s %s mixes portal login with staff permissions", strings.ToUpper(method), path)
+				}
+				continue
+			}
+			if strings.HasPrefix(path, "/portal/") {
+				t.Errorf("%s %s is under /portal/ but uses the staff login", strings.ToUpper(method), path)
+			}
 			checked++
 			if len(op.Permissions) == 0 {
 				t.Errorf("%s %s (%s) requires login but declares no permission; wrap it with auth.Protect",

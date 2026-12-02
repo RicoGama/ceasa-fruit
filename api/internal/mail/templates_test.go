@@ -16,6 +16,11 @@ func TestRenderTemplates(t *testing.T) {
 			"Seu acesso ao CEASA Fruit", []string{"Olá, Rico!", "token=XYZ", "3 dias"}},
 		{"password_reset", map[string]any{"Name": "Ana", "ResetURL": "http://app.test/reset-password?token=ABC", "ExpiresInMinutes": 60},
 			"Redefinição de senha - CEASA Fruit", []string{"Olá, Ana!", "token=ABC", "60 minutos"}},
+		{"portal_invite", map[string]any{"Name": "Jorge", "Email": "jorge@mercado.com", "Company": "Irmãos Faisão",
+			"ResetURL": "http://app.test/portal/criar-senha?token=XYZ", "LoginURL": "http://app.test/portal", "ExpiresInDays": 3},
+			"Seu acesso à área do cliente - Irmãos Faisão", []string{"Olá, Jorge!", "jorge@mercado.com", "token=XYZ", "3 dias"}},
+		{"portal_reset", map[string]any{"Name": "Jorge", "Company": "Irmãos Faisão", "ResetURL": "http://app.test/portal/criar-senha?token=ABC", "ExpiresInMinutes": 60},
+			"Troca de senha da área do cliente - Irmãos Faisão", []string{"Olá, Jorge!", "token=ABC", "60 minutos"}},
 	}
 
 	for _, c := range cases {

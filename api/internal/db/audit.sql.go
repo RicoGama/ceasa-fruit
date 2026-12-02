@@ -422,7 +422,7 @@ func (q *Queries) AuditVehicleNames(ctx context.Context, ids []int64) ([]AuditVe
 }
 
 const listAudit = `-- name: ListAudit :many
-SELECT id, occurred_at, tx_id, actor_user_id, entity_type, entity_id, table_name, row_id, action, changes FROM audit_log
+SELECT id, occurred_at, tx_id, actor_user_id, entity_type, entity_id, table_name, row_id, action, changes, actor_portal_account_id FROM audit_log
 WHERE occurred_at >= $1
   AND ($2::bigint IS NULL OR actor_user_id = $2)
   AND ($3::text IS NULL OR entity_type = $3)
@@ -466,6 +466,7 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLo
 			&i.RowID,
 			&i.Action,
 			&i.Changes,
+			&i.ActorPortalAccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -479,7 +480,7 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLo
 
 const listAuditForEntity = `-- name: ListAuditForEntity :many
 
-SELECT id, occurred_at, tx_id, actor_user_id, entity_type, entity_id, table_name, row_id, action, changes FROM audit_log
+SELECT id, occurred_at, tx_id, actor_user_id, entity_type, entity_id, table_name, row_id, action, changes, actor_portal_account_id FROM audit_log
 WHERE entity_type = $1 AND entity_id = $2
   AND ($3::bigint IS NULL OR id < $3)
 ORDER BY id DESC
@@ -521,6 +522,7 @@ func (q *Queries) ListAuditForEntity(ctx context.Context, arg ListAuditForEntity
 			&i.RowID,
 			&i.Action,
 			&i.Changes,
+			&i.ActorPortalAccountID,
 		); err != nil {
 			return nil, err
 		}

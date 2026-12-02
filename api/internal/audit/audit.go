@@ -117,6 +117,7 @@ type AuditEvent struct {
 	ID         int64         `json:"id" doc:"Id of the newest row of the event (for keys and pagination)"`
 	OccurredAt time.Time     `json:"occurredAt"`
 	Actor      *AuditRef     `json:"actor" doc:"null = the system (sync, seed, script)"`
+	ByCustomer bool          `json:"byCustomer" doc:"The actor is a customer login (customer portal), not a user"`
 	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice"`
 	EntityID   int64         `json:"entityId"`
 	EntityName string        `json:"entityName"`
@@ -293,9 +294,13 @@ func build(ctx context.Context, tx postgres.Tx, rows []db.AuditLog, page int) (h
 			}
 		}
 		ev := AuditEvent{ID: r.ID, OccurredAt: r.OccurredAt, EntityType: r.EntityType, EntityID: r.EntityID, Changes: []AuditChange{ch}, txID: r.TxID}
-		if r.ActorUserID != nil {
+		switch {
+		case r.ActorUserID != nil:
 			ev.Actor = &AuditRef{ID: *r.ActorUserID}
 			want("user", *r.ActorUserID)
+		case r.ActorPortalAccountID != nil: // alteração feita pela área do cliente
+			ev.Actor, ev.ByCustomer = &AuditRef{ID: *r.ActorPortalAccountID}, true
+			want("portal_account", *r.ActorPortalAccountID)
 		}
 		want(r.EntityType, r.EntityID)
 		body.Events = append(body.Events, ev)
@@ -329,7 +334,9 @@ func build(ctx context.Context, tx postgres.Tx, rows []db.AuditLog, page int) (h
 		if ev.EntityName == "" {
 			ev.EntityName = deletedName(ev)
 		}
-		if ev.Actor != nil {
+		if ev.Actor != nil && ev.ByCustomer {
+			ev.Actor.Name = names[key("portal_account", ev.Actor.ID)]
+		} else if ev.Actor != nil {
 			ev.Actor.Name = names[key("user", ev.Actor.ID)]
 		}
 	}
@@ -380,6 +387,8 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCompanyNames(ctx, list))(func(r db.AuditCompanyNamesRow) { add(r.ID, r.Name) })
 		case "certificate":
 			err = collect(tx.AuditCertificateNames(ctx, list))(func(r db.AuditCertificateNamesRow) { add(r.ID, r.Name) })
+		case "portal_account":
+			err = collect(tx.AuditPortalAccountNames(ctx, list))(func(r db.AuditPortalAccountNamesRow) { add(r.ID, r.Name) })
 		case "tax_group":
 			err = collect(tx.AuditTaxGroupNames(ctx, list))(func(r db.AuditTaxGroupNamesRow) { add(r.ID, r.Name) })
 		case "invoice":

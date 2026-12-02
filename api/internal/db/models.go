@@ -13,29 +13,32 @@ import (
 )
 
 type AccessLog struct {
-	ID         int64
-	Kind       string
-	UserID     *int64
-	Email      string
-	Ip         *string
-	UserAgent  *string
-	StartedAt  time.Time
-	LastSeenAt time.Time
-	EndedAt    *time.Time
-	EndReason  *string
+	ID              int64
+	Kind            string
+	UserID          *int64
+	Email           string
+	Ip              *string
+	UserAgent       *string
+	StartedAt       time.Time
+	LastSeenAt      time.Time
+	EndedAt         *time.Time
+	EndReason       *string
+	Area            string
+	PortalAccountID *int64
 }
 
 type AuditLog struct {
-	ID          int64
-	OccurredAt  time.Time
-	TxID        int64
-	ActorUserID *int64
-	EntityType  string
-	EntityID    int64
-	TableName   string
-	RowID       *int64
-	Action      string
-	Changes     []byte
+	ID                   int64
+	OccurredAt           time.Time
+	TxID                 int64
+	ActorUserID          *int64
+	EntityType           string
+	EntityID             int64
+	TableName            string
+	RowID                *int64
+	Action               string
+	Changes              []byte
+	ActorPortalAccountID *int64
 }
 
 type BankAccount struct {
@@ -405,6 +408,38 @@ type PaymentTerm struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type PortalAccount struct {
+	ID           int64
+	CustomerID   int64
+	Name         string
+	Email        string
+	PasswordHash *string
+	Active       bool
+	InvitedAt    *time.Time
+	InvitedBy    *int64
+	LastLoginAt  *time.Time
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type PortalPasswordToken struct {
+	TokenHash []byte
+	AccountID int64
+	Kind      string
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	CreatedAt time.Time
+}
+
+type PortalSession struct {
+	TokenHash   []byte
+	AccountID   int64
+	AccessLogID *int64
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
 }
 
 type PriceTable struct {

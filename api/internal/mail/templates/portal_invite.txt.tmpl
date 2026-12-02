@@ -1,0 +1,11 @@
+{{define "portal_invite.subject"}}Seu acesso à área do cliente - {{.Company}}{{end}}
+{{define "portal_invite.text"}}Olá, {{.Name}}!
+
+A {{.Company}} liberou para você a área do cliente: lá você vê os produtos com os preços do dia e o histórico das suas compras.
+
+Seu login é {{.Email}}. Para entrar, crie a sua senha neste link:
+{{.ResetURL}}
+
+O link vale por {{.ExpiresInDays}} dias e só pode ser usado uma vez.
+Se ele vencer, peça um novo convite à {{.Company}}. Depois de criar a senha, entre por {{.LoginURL}}.
+{{end}}

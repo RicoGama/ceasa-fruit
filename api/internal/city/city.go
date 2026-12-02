@@ -27,10 +27,19 @@ type searchOutput struct {
 // Register adiciona a rota. Municípios são dados públicos, mas a rota fica no
 // grupo de usuários logados para não virar uma API aberta na internet.
 func Register(api huma.API, database postgres.DB) {
+	register(api, database, "search-cities", "/cities")
+}
+
+// RegisterPortal: a mesma busca para a área do cliente (endereço em "Meus dados").
+func RegisterPortal(api huma.API, database postgres.DB) {
+	register(api, database, "portal-search-cities", "/portal/cities")
+}
+
+func register(api huma.API, database postgres.DB, operationID, path string) {
 	huma.Register(api, huma.Operation{
-		OperationID: "search-cities",
+		OperationID: operationID,
 		Method:      http.MethodGet,
-		Path:        "/cities",
+		Path:        path,
 		Summary:     "Search cities (IBGE)",
 		Tags:        []string{"Reference data"},
 	}, func(ctx context.Context, in *searchInput) (*searchOutput, error) {

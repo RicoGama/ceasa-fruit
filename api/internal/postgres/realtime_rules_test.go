@@ -18,12 +18,14 @@ import (
 // gatilho. Se a tabela realmente não precisa (não aparece em tela nenhuma),
 // ponha-a em notRealtime com o motivo.
 var notRealtime = map[string]string{
-	"cities":                "lista fixa do IBGE (migration 00001)",
-	"states":                "lista fixa do IBGE (migration 00001)",
-	"sessions":              "sessões de login; quem vê os acessos é o access_log",
-	"password_reset_tokens": "links de troca de senha, nunca aparecem em tela",
-	"goose_db_version":      "controle das migrations",
-	"idempotency_keys":      "controle de pedidos repetidos, nunca aparece em tela",
+	"cities":                 "lista fixa do IBGE (migration 00001)",
+	"states":                 "lista fixa do IBGE (migration 00001)",
+	"sessions":               "sessões de login; quem vê os acessos é o access_log",
+	"password_reset_tokens":  "links de troca de senha, nunca aparecem em tela",
+	"portal_sessions":        "sessões da área do cliente; o access_log cobre",
+	"portal_password_tokens": "links de senha da área do cliente, nunca aparecem em tela",
+	"goose_db_version":       "controle das migrations",
+	"idempotency_keys":       "controle de pedidos repetidos, nunca aparece em tela",
 	// Lista do Banco Central: atualizada em lote (centenas de linhas de uma vez)
 	// pela sincronização semanal; avisar linha a linha inundaria as telas.
 	"financial_institutions":      "lista do Banco Central, atualizada em lote pela sincronização",
@@ -137,6 +139,8 @@ var notAudited = map[string]string{
 	"states":                      "lista fixa do IBGE",
 	"sessions":                    "sessões de login; o registro de acessos cobre",
 	"password_reset_tokens":       "links de troca de senha",
+	"portal_sessions":             "sessões da área do cliente; o registro de acessos cobre",
+	"portal_password_tokens":      "links de senha da área do cliente",
 	"goose_db_version":            "controle das migrations",
 	"access_log":                  "já é um registro (de acessos)",
 	"vehicle_positions":           "posições do GPS, não são alterações de cadastro",

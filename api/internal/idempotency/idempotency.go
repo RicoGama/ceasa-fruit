@@ -67,7 +67,7 @@ func skip(r *http.Request) bool {
 		return true
 	}
 	p := r.URL.Path
-	return strings.HasPrefix(p, "/auth/") || strings.HasPrefix(p, "/admin/") || p == "/events"
+	return strings.HasPrefix(p, "/auth/") || strings.HasPrefix(p, "/portal/auth/") || strings.HasPrefix(p, "/admin/") || p == "/events"
 }
 
 // Middleware protege os pedidos que mandam Idempotency-Key. Deve ficar depois

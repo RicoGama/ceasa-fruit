@@ -498,6 +498,35 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
 - **Permissões:** `sales.view` e `sales.edit` (gerente e vendedor vendem;
   financeiro e conferente só veem).
 
+## Área do cliente (portal), parte 1: acesso
+
+O cliente entra com login próprio para ver preços do dia e compras (parte 2)
+e cuidar dos dados de contato. O acesso é **separado** do dos funcionários:
+
+- tabelas próprias (`portal_accounts`, `portal_sessions`,
+  `portal_password_tokens`), cookie próprio (`ceasa_portal`) e rotas em
+  `/portal/...` com outro esquema de segurança no OpenAPI (`portalCookie`);
+- a sessão do portal só é lida nas rotas `/portal/` (`portal.LoadSession`), e
+  `portal.Require` barra quem não tem; o `RequireUser` das rotas internas não
+  conhece a sessão do cliente. O teste `TestEveryRouteHasPermission` confere
+  que nada do portal fica fora de `/portal/` e vice-versa;
+- tudo o que o cliente lê e grava usa o cliente **da conta logada**, nunca um
+  id vindo do navegador.
+
+Fluxo: o box dá acesso (`POST /customers/{id}/portal-accounts`, permissão
+`customers.edit`, também direto no cadastro de cliente novo) → e-mail com o
+login e o link `/portal/criar-senha?token=` (vale 3 dias, uso único) → o
+cliente cria a senha e entra. "Esqueci a senha" manda link de 1 hora e
+responde igual exista o e-mail ou não. Login com o mesmo hash (Argon2id) e o
+mesmo limite de tentativas dos funcionários; as entradas vão para o registro
+de acessos com `area = 'portal'`. Desativar a conta (ou inativar o cliente)
+derruba as sessões abertas.
+
+"Meus dados" (`GET/PUT /portal/profile`) muda só contato e endereço; CPF/CNPJ,
+razão social e IE ficam com o box (saem na nota). O histórico registra o
+autor como a conta do cliente (`audit_log.actor_portal_account_id`, lido de
+`app.portal_actor_id`), e a tela mostra "Fulano (área do cliente)".
+
 ## Nota fiscal (etapa 5a: base fiscal)
 
 A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo

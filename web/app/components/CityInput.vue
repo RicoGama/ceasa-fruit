@@ -4,6 +4,8 @@ import type { City } from '~/types'
 // Campo de município com busca na API (lista oficial do IBGE).
 // v-model é o objeto { id, name, state } ou null.
 const model = defineModel<City | null>({ default: null })
+// portal: usa a busca da área do cliente (a do sistema exige login de funcionário).
+const props = defineProps<{ portal?: boolean }>()
 
 const api = useApi()
 const searchTerm = ref('')
@@ -27,7 +29,10 @@ watch(searchTerm, (term) => {
   }
   timer = setTimeout(async () => {
     loading.value = true
-    const { data } = await api.GET('/cities', { params: { query: { search: term.trim(), limit: 20 } } })
+    const query = { search: term.trim(), limit: 20 }
+    const { data } = props.portal
+      ? await api.GET('/portal/cities', { params: { query } })
+      : await api.GET('/cities', { params: { query } })
     results.value = data ?? []
     loading.value = false
   }, 250)

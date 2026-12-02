@@ -37,6 +37,7 @@ const value = (field: string, v: unknown) => auditValue(field, v, props.refs)
       <span class="absolute -left-[7px] top-1.5 size-3 rounded-full border-2 border-default bg-default" />
       <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span class="font-medium text-highlighted">{{ ev.actor?.name ?? 'Sistema' }}</span>
+        <UBadge v-if="ev.byCustomer" label="cliente" color="info" variant="subtle" size="sm" icon="i-lucide-store" />
         <span class="text-muted">{{ formatWhen(ev.occurredAt) }}</span>
       </div>
       <p v-if="showEntity" class="text-sm">

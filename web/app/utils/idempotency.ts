@@ -26,7 +26,7 @@ const writeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 // Login e logout ficam de fora (a resposta traz o cookie da sessão).
 export function needsIdempotencyKey(method: string, url: string) {
-  return writeMethods.has(method.toUpperCase()) && !new URL(url, 'http://x').pathname.startsWith('/api/auth/')
+  return writeMethods.has(method.toUpperCase()) && !new URL(url, 'http://x').pathname.match(/^\/api\/(portal\/)?auth\//)
 }
 
 // Chave para este pedido: a mesma de uma tentativa anterior que ficou sem

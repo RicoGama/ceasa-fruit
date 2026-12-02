@@ -1,0 +1,7 @@
+{{define "portal_reset.html"}}{{template "layout.header" .}}
+<p>Olá, {{.Data.Name}}!</p>
+<p>Recebemos um pedido para trocar a senha da sua área do cliente na {{.Data.Company}}. Para criar uma senha nova:</p>
+{{template "layout.button" (dict "URL" .Data.ResetURL "Label" "Criar nova senha")}}
+<p style="font-size:13px;color:#52525b;">O link vale por {{.Data.ExpiresInMinutes}} minutos e só pode ser usado uma vez.
+Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.</p>
+{{template "layout.footer" .}}{{end}}

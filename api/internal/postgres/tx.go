@@ -84,9 +84,30 @@ func WithActor(ctx context.Context, userID int64) context.Context {
 	return context.WithValue(ctx, actorKey{}, userID)
 }
 
+// WithoutActor tira o usuário do context (rotas da área do cliente: quem
+// grava ali é a conta do cliente, nunca um funcionário logado no mesmo navegador).
+func WithoutActor(ctx context.Context) context.Context {
+	return context.WithValue(ctx, actorKey{}, nil)
+}
+
 // ActorFrom devolve o usuário logado guardado por WithActor.
 func ActorFrom(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(actorKey{}).(int64)
+	return id, ok
+}
+
+// portalActorKey: a conta da área do cliente que está fazendo a requisição.
+type portalActorKey struct{}
+
+// WithPortalActor marca o context com a conta da área do cliente (feito pelo
+// middleware de sessão do portal). O histórico registra a conta como autor.
+func WithPortalActor(ctx context.Context, accountID int64) context.Context {
+	return context.WithValue(ctx, portalActorKey{}, accountID)
+}
+
+// PortalActorFrom devolve a conta guardada por WithPortalActor.
+func PortalActorFrom(ctx context.Context) (int64, bool) {
+	id, ok := ctx.Value(portalActorKey{}).(int64)
 	return id, ok
 }
 
@@ -127,6 +148,7 @@ const maxAttempts = 3
 func (d DB) run(ctx context.Context, opts pgx.TxOptions, fn func(Tx) error) error {
 	var err error
 	actor, hasActor := ActorFrom(ctx)
+	portalActor, hasPortalActor := PortalActorFrom(ctx)
 	claim := IdempotencyFrom(ctx)
 	write := opts.AccessMode != pgx.ReadOnly
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -150,6 +172,11 @@ func (d DB) run(ctx context.Context, opts pgx.TxOptions, fn func(Tx) error) erro
 			// 00013) lê daqui. "true" = só vale nesta transação.
 			if hasActor && write {
 				if _, err := tx.Exec(ctx, "SELECT set_config('app.actor_id', $1, true)", strconv.FormatInt(actor, 10)); err != nil {
+					return err
+				}
+			}
+			if hasPortalActor && write {
+				if _, err := tx.Exec(ctx, "SELECT set_config('app.portal_actor_id', $1, true)", strconv.FormatInt(portalActor, 10)); err != nil {
 					return err
 				}
 			}

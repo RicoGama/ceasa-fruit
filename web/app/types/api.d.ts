@@ -470,6 +470,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customers/{id}/portal-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer portal logins of a customer */
+        get: operations["list-portal-accounts"];
+        put?: never;
+        /**
+         * Give a person of the customer access to the portal
+         * @description Sends the invitation email with a link to create the password (valid for 3 days).
+         */
+        post: operations["create-portal-account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drivers": {
         parameters: {
             query?: never;
@@ -761,6 +782,169 @@ export interface paths {
          * @description Logical delete: it stops being offered, but suppliers and customers that already use it keep it.
          */
         delete: operations["deactivate-payment-term"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change name, email or disable a portal login */
+        put: operations["update-portal-account"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-accounts/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the invitation again
+         * @description Old links stop working. If the person already has a password, the link lets them create a new one.
+         */
+        post: operations["resend-portal-invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer logs in to the portal */
+        post: operations["portal-login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer logs out */
+        post: operations["portal-logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/auth/password/forgot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer asks for a password link by email
+         * @description Always answers 202, whether the email has access or not.
+         */
+        post: operations["portal-forgot-password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/auth/password/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create or change the password with the emailed token */
+        post: operations["portal-reset-password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search cities (IBGE) */
+        get: operations["portal-search-cities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logged customer account */
+        get: operations["portal-get-me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's own registration */
+        get: operations["portal-get-profile"];
+        /**
+         * Change contact and address
+         * @description Document, legal name and state registration are changed by the company only.
+         */
+        put: operations["portal-update-profile"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1528,6 +1712,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AccessEntry: {
+            /**
+             * @description portal = customer portal login
+             * @enum {string}
+             */
+            area: "staff" | "portal";
             email: string;
             /** @enum {string|null} */
             endReason: "logout" | "password_changed" | "deactivated" | "wrong_password" | "unknown_email" | "inactive_user" | "too_many_attempts" | null;
@@ -1555,6 +1744,15 @@ export interface components {
              * Format: uri
              * @description A URL to the JSON Schema for this object.
              * @example https://example.com/schemas/AccountsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PortalAccount"][];
+        };
+        AccountsOutputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AccountsOutputBody1.json
              */
             readonly $schema?: string;
             items: components["schemas"]["CompanyAccountOption"][];
@@ -1602,6 +1800,8 @@ export interface components {
         AuditEvent: {
             /** @description null = the system (sync, seed, script) */
             actor: components["schemas"]["AuditRef"];
+            /** @description The actor is a customer login (customer portal), not a user */
+            byCustomer: boolean;
             changes: components["schemas"]["AuditChange"][];
             /** Format: int64 */
             entityId: number;
@@ -2809,6 +3009,15 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        ForgotInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ForgotInputBody.json
+             */
+            readonly $schema?: string;
+            email: string;
+        };
         ForgotPasswordInputBody: {
             /**
              * Format: uri
@@ -3757,6 +3966,102 @@ export interface components {
             readonly $schema?: string;
             lines: components["schemas"]["PickingLine"][];
         };
+        PortalAccount: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PortalAccount.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            customerId: number;
+            email: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            inviteExpiresAt: string | null;
+            /** Format: date-time */
+            invitedAt: string | null;
+            invitedBy: string | null;
+            /** Format: date-time */
+            lastLoginAt: string | null;
+            name: string;
+            /**
+             * @description invited = waiting for the customer to create the password
+             * @enum {string}
+             */
+            status: "invited" | "invite_expired" | "active" | "disabled";
+            /** Format: int32 */
+            version: number;
+        };
+        PortalAccountFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PortalAccountFields.json
+             */
+            readonly $schema?: string;
+            /** Format: email */
+            email: string;
+            name: string;
+        };
+        PortalAccountRef: {
+            email: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        PortalCustomerRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            tradeName: string | null;
+        };
+        PortalMe: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PortalMe.json
+             */
+            readonly $schema?: string;
+            account: components["schemas"]["PortalAccountRef"];
+            /** @description Name of the company (the box) shown on the portal */
+            company: string;
+            customer: components["schemas"]["PortalCustomerRef"];
+        };
+        PortalProfile: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PortalProfile.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            cityId?: number;
+            cityName: string | null;
+            complement?: string;
+            district?: string;
+            /** @description CPF/CNPJ (read-only) */
+            document: string | null;
+            /** Format: email */
+            email?: string;
+            /** @description Read-only: changed by the company */
+            legalName: string;
+            number?: string;
+            /** @enum {string} */
+            personType: "individual" | "company";
+            phone?: string;
+            postalCode?: string;
+            state: string | null;
+            /** @description Read-only */
+            stateRegistration: string | null;
+            street?: string;
+            /** @description Read-only */
+            tradeName: string | null;
+            /** Format: int32 */
+            version: number;
+            whatsapp?: string;
+        };
         PriceQuote: {
             /**
              * Format: date
@@ -4104,6 +4409,27 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["ProductStock"][];
         };
+        ProfileInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ProfileInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            cityId?: number;
+            complement?: string;
+            district?: string;
+            /** Format: email */
+            email?: string;
+            number?: string;
+            phone?: string;
+            postalCode?: string;
+            street?: string;
+            /** Format: int32 */
+            version: number;
+            whatsapp?: string;
+        };
         QuoteOutputBody: {
             /**
              * Format: uri
@@ -4262,6 +4588,16 @@ export interface components {
              * @description Empty = today
              */
             receivedOn?: string;
+        };
+        ResetInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ResetInputBody.json
+             */
+            readonly $schema?: string;
+            password: string;
+            token: string;
         };
         ResetPasswordInputBody: {
             /**
@@ -5254,6 +5590,21 @@ export interface components {
              * @example https://example.com/schemas/UpdateInputBody.json
              */
             readonly $schema?: string;
+            /** @description false = the person can no longer log in (open sessions end) */
+            active: boolean;
+            /** Format: email */
+            email: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+        };
+        UpdateInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody1.json
+             */
+            readonly $schema?: string;
             /**
              * @description Required when purchaseMode is consignment
              * @example 12.5
@@ -5277,11 +5628,11 @@ export interface components {
              */
             version: number;
         };
-        UpdateInputBody1: {
+        UpdateInputBody2: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody1.json
+             * @example https://example.com/schemas/UpdateInputBody2.json
              */
             readonly $schema?: string;
             active: boolean;
@@ -5292,11 +5643,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody2: {
+        UpdateInputBody3: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody2.json
+             * @example https://example.com/schemas/UpdateInputBody3.json
              */
             readonly $schema?: string;
             active: boolean;
@@ -5318,11 +5669,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody3: {
+        UpdateInputBody4: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody3.json
+             * @example https://example.com/schemas/UpdateInputBody4.json
              */
             readonly $schema?: string;
             /** @description Account with check digit, e.g. 12345-6 */
@@ -5358,11 +5709,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody4: {
+        UpdateInputBody5: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody4.json
+             * @example https://example.com/schemas/UpdateInputBody5.json
              */
             readonly $schema?: string;
             /** @enum {string} */
@@ -6109,7 +6460,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountsOutputBody"];
+                    "application/json": components["schemas"]["AccountsOutputBody1"];
                 };
             };
             /** @description Error */
@@ -6165,7 +6516,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody3"];
+                "application/json": components["schemas"]["UpdateInputBody4"];
             };
         };
         responses: {
@@ -6632,6 +6983,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerCredit"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-portal-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-portal-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalAccountFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAccount"];
                 };
             };
             /** @description Error */
@@ -7387,7 +7804,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody1"];
+                "application/json": components["schemas"]["UpdateInputBody2"];
             };
         };
         responses: {
@@ -7428,6 +7845,324 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-portal-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAccount"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "resend-portal-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAccount"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-login": {
+        parameters: {
+            query?: never;
+            header?: {
+                "User-Agent"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMe"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-search-cities": {
+        parameters: {
+            query: {
+                /** @description Part of the city name (accent-insensitive) */
+                search: string;
+                /** @description Optional state filter, e.g. RJ */
+                state?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["City"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-get-me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMe"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-get-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProfile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-update-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProfile"];
+                };
             };
             /** @description Error */
             default: {
@@ -8244,7 +8979,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody4"];
+                "application/json": components["schemas"]["UpdateInputBody5"];
             };
         };
         responses: {
@@ -8537,7 +9272,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody2"];
+                "application/json": components["schemas"]["UpdateInputBody3"];
             };
         };
         responses: {
@@ -9229,7 +9964,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody"];
+                "application/json": components["schemas"]["UpdateInputBody1"];
             };
         };
         responses: {

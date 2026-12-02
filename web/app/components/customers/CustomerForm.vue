@@ -107,7 +107,32 @@ function toBody(v: State): CustomerFields {
   }
 }
 
+// Cliente novo: já dar acesso à área do cliente (o convite sai ao salvar).
+const portalInvite = reactive({ enabled: false, name: '', email: '' })
+// O e-mail do acesso acompanha o e-mail do cadastro, até a pessoa mudar à mão.
+let lastEmail = ''
+watch(() => state.email, (e) => {
+  if (!portalInvite.email || portalInvite.email === lastEmail) portalInvite.email = e ?? ''
+  lastEmail = e ?? ''
+})
+
+async function sendPortalInvite(customerId: number) {
+  const { error } = await api.POST('/customers/{id}/portal-accounts', {
+    params: { path: { id: customerId } },
+    body: { name: portalInvite.name.trim() || state.tradeName || state.legalName, email: portalInvite.email.trim() },
+  })
+  if (error) {
+    toast.add({ title: 'Cliente salvo, mas o convite da área do cliente não saiu', description: apiErrorSummary(error), color: 'warning', duration: 0 })
+    return
+  }
+  toast.add({ title: 'Convite da área do cliente enviado', description: `${portalInvite.email.trim()} vai receber o link para criar a senha.`, color: 'success' })
+}
+
 async function onSubmit(_event: FormSubmitEvent<z.output<typeof schema>>) {
+  if (!props.customer && portalInvite.enabled && !/^\S+@\S+\.\S+$/.test(portalInvite.email.trim())) {
+    toast.add({ title: 'Informe o e-mail do acesso à área do cliente', color: 'error' })
+    return
+  }
   saving.value = true
   const body = toBody(state)
   const result = props.customer
@@ -145,6 +170,7 @@ async function onSubmit(_event: FormSubmitEvent<z.output<typeof schema>>) {
   Object.assign(state, fromCustomer(saved))
   savedSnapshot.value = JSON.stringify(state)
   toast.add({ title: props.customer ? 'Cliente atualizado' : 'Cliente cadastrado', color: 'success' })
+  if (!props.customer && portalInvite.enabled) await sendPortalInvite(saved.id)
   if (!props.customer) await navigateTo(`/app/customers/${saved.id}`)
 }
 
@@ -263,11 +289,37 @@ const statusOptions = toOptions(supplierStatusLabels)
           notes-placeholder="Horário que costuma comprar, preferências, quem pode retirar mercadoria..."
         />
 
+        <UPageCard
+          v-if="!props.customer && canEdit"
+          title="Área do cliente"
+          description="O cliente vê os preços do dia, as compras e cuida dos dados de contato. Recebe por e-mail o login e o link para criar a senha."
+          variant="subtle"
+          data-testid="new-customer-portal"
+        >
+          <USwitch v-model="portalInvite.enabled" label="Dar acesso à área do cliente ao salvar" data-testid="new-customer-portal-switch" />
+          <div v-if="portalInvite.enabled" class="mt-3 grid gap-3 sm:grid-cols-2">
+            <UFormField label="Nome de quem vai entrar" help="Vazio = nome do cliente">
+              <UInput v-model="portalInvite.name" class="w-full" data-testid="new-customer-portal-name" />
+            </UFormField>
+            <UFormField label="E-mail (será o login)" required>
+              <UInput v-model="portalInvite.email" type="email" class="w-full" data-testid="new-customer-portal-email" />
+            </UFormField>
+          </div>
+        </UPageCard>
+
         <div v-if="canEdit" class="flex justify-end gap-2 pb-6">
           <UButton label="Cancelar" color="neutral" variant="ghost" to="/app/customers" />
           <UButton type="submit" label="Salvar cliente" icon="i-lucide-check" :loading="saving" />
         </div>
       </UForm>
+      <div v-if="props.customer" class="mx-auto w-full pb-6 lg:max-w-4xl">
+        <CustomersPortalAccess
+          :customer-id="props.customer.id"
+          :can-edit="canEdit"
+          :suggested-email="props.customer.email"
+          :suggested-name="props.customer.tradeName ?? props.customer.legalName"
+        />
+      </div>
     </template>
   </UDashboardPanel>
 </template>
