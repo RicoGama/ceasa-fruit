@@ -134,7 +134,12 @@ const menuUi = {
       resizable
       :default-size="17"
       class="bg-default"
-      :ui="{ header: 'h-auto flex-col items-stretch gap-4 py-5', footer: 'lg:border-t lg:border-default py-3' }"
+      :ui="{
+        header: 'h-auto flex-col items-stretch gap-4 py-5',
+        // Barra de rolagem fina e discreta, na cor das bordas do tema (claro e escuro).
+        body: '[scrollbar-width:thin] [scrollbar-color:var(--ui-border-accented)_transparent]',
+        footer: 'lg:border-t lg:border-default py-3',
+      }"
     >
       <template #header="{ collapsed }">
         <!-- No modo escuro o logo (vermelho) ganha uma plaquinha branca para não sumir no fundo. -->
