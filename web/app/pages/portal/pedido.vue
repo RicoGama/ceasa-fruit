@@ -1,0 +1,109 @@
+<script setup lang="ts">
+definePageMeta({ layout: 'portal' })
+useHead({ title: 'Seu pedido · Área do cliente' })
+
+// Fechar o pedido: confere os itens, escolhe retirar ou receber, a data e
+// manda. O box confirma (com os preços e o pagamento) ou responde o motivo.
+const api = useApi()
+const toast = useToast()
+const cart = usePortalCartStore()
+const today = new Date().toLocaleDateString('sv-SE')
+const form = reactive({ deliveryMode: 'pickup' as 'pickup' | 'delivery', desiredDate: today, notes: '' })
+const sending = ref(false)
+const money = (v: number | string) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+async function send() {
+  if (!cart.count) return
+  if (form.desiredDate < today) return void toast.add({ title: 'A data não pode ser no passado', color: 'error' })
+  sending.value = true
+  const { data, error } = await api.POST('/portal/orders', {
+    body: {
+      deliveryMode: form.deliveryMode, desiredDate: form.desiredDate, notes: form.notes.trim() || undefined,
+      items: cart.items.map(i => ({ productId: i.productId, unitKind: i.unitKind, packagingId: i.packagingId ?? undefined, quantity: String(i.quantity) })),
+    },
+  })
+  sending.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  cart.clear()
+  toast.add({ title: `Pedido nº ${data!.id} enviado`, description: 'Você recebe um e-mail quando ele for confirmado.', color: 'success' })
+  await navigateTo(`/portal/pedidos/${data!.id}`)
+}
+</script>
+
+<template>
+  <div class="mx-auto max-w-2xl space-y-5">
+    <h1 class="text-2xl font-bold text-highlighted">
+      Seu pedido
+    </h1>
+
+    <div v-if="!cart.count" class="rounded-xl border border-dashed border-default p-8 text-center text-muted">
+      <p>Nenhum produto no pedido.</p>
+      <UButton label="Ver produtos" to="/portal/produtos" class="mt-3" />
+    </div>
+
+    <template v-else>
+      <UPageCard variant="subtle" title="Itens">
+        <ul class="divide-y divide-default" data-testid="portal-cart-items">
+          <li v-for="i in cart.items" :key="`${i.productId}/${i.unitKind}/${i.packagingId}`" class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+            <div class="min-w-0 basis-full sm:flex-1 sm:basis-auto">
+              <p class="font-medium text-highlighted">
+                {{ i.productName }}
+              </p>
+              <p class="text-xs text-muted">
+                {{ i.unitKind === 'kg' ? 'por kg' : `por ${i.unitLabel}` }} ·
+                <template v-if="i.price">
+                  {{ money(i.price) }}
+                </template>
+                <span v-else class="italic">preço a confirmar</span>
+              </p>
+            </div>
+            <UInputNumber
+              :model-value="i.quantity"
+              :min="0"
+              :step-snapping="false"
+              size="sm"
+              class="w-32"
+              :aria-label="`Quantidade de ${i.productName}`"
+              @update:model-value="(v) => cart.set(i, Number(v ?? 0))"
+            />
+            <span class="ml-auto w-24 text-right text-sm font-medium">{{ i.price ? money(Number(i.price) * i.quantity) : '—' }}</span>
+            <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="`Tirar ${i.productName}`" @click="cart.set(i, 0)" />
+          </li>
+        </ul>
+        <p class="mt-2 text-right text-sm">
+          <span class="text-muted">Total estimado:</span>
+          <span class="ml-1 font-bold text-highlighted">{{ money(cart.estimated) }}</span>
+        </p>
+        <p v-if="cart.unpriced" class="text-right text-xs text-muted">
+          + {{ cart.unpriced === 1 ? '1 item' : `${cart.unpriced} itens` }} com preço a confirmar
+        </p>
+      </UPageCard>
+
+      <UPageCard variant="subtle" title="Entrega">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField label="Como prefere">
+            <URadioGroup v-model="form.deliveryMode" :items="[{ value: 'pickup', label: 'Retiro no box' }, { value: 'delivery', label: 'Entregar no meu endereço' }]" data-testid="portal-order-delivery" />
+          </UFormField>
+          <UFormField :label="form.deliveryMode === 'delivery' ? 'Quando quer receber' : 'Quando vai retirar'">
+            <UInput v-model="form.desiredDate" type="date" :min="today" class="w-full" data-testid="portal-order-date" />
+          </UFormField>
+          <UFormField label="Observação" class="sm:col-span-2">
+            <UTextarea v-model="form.notes" :rows="2" maxlength="500" class="w-full" placeholder="Ex.: tomate mais verde; entregar antes das 7h" data-testid="portal-order-notes" />
+          </UFormField>
+        </div>
+      </UPageCard>
+
+      <UAlert
+        color="info"
+        variant="subtle"
+        icon="i-lucide-info"
+        title="O pedido ainda vai ser confirmado"
+        description="Os preços, o estoque e a forma de pagamento são confirmados pelo box. Você recebe um e-mail com a resposta."
+      />
+      <div class="flex flex-wrap justify-end gap-2 pb-4">
+        <UButton label="Continuar comprando" color="neutral" variant="ghost" to="/portal/produtos" />
+        <UButton label="Enviar pedido" icon="i-lucide-send" size="lg" :loading="sending" data-testid="portal-order-send" @click="send" />
+      </div>
+    </template>
+  </div>
+</template>

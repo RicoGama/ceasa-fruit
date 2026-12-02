@@ -541,6 +541,27 @@ autor como a conta do cliente (`audit_log.actor_portal_account_id`, lido de
 - A tela de produtos se atualiza a cada 2 minutos e ao voltar para a aba (o
   tempo real por SSE é só do sistema interno).
 
+### Parte 3: pedido pelo site (`internal/weborder`)
+
+O pedido do cliente é **separado da venda**: pode ter item com "preço a
+confirmar" e item sem estoque (quem decide é o box), e não mexe no estoque
+nem no contas a receber.
+
+- Cliente: `POST /portal/orders` (itens, retirar/entregar, data desejada,
+  observação). Cada item guarda o preço que o cliente viu (`quoted_price`,
+  vazio = a confirmar). Ele lista, abre e cancela enquanto está aguardando.
+- Box (`sales.view` para ver, `sales.edit` para decidir): `GET /web-orders`
+  (aguardando primeiro, com a contagem para o selo do menu, em tempo real
+  pelo assunto `web_orders`), `GET /web-orders/{id}`,
+  `POST /web-orders/{id}/reject` (motivo para o cliente).
+- **Confirmar = lançar a venda**: a tela abre a venda já preenchida
+  (`/app/sales/new?pedidoSite=ID`) e manda `webOrderId` no `POST /sales`. Na
+  mesma transação, `weborder.Accept` trava o pedido, confere que está
+  aguardando e que a venda é do mesmo cliente, e liga a venda ao pedido. Se
+  algo falha, nem a venda é gravada. Um pedido confirma uma venda só.
+- E-mail ao cliente quando confirma (com o link da compra) ou recusa (com o
+  motivo).
+
 ## Nota fiscal (etapa 5a: base fiscal)
 
 A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo

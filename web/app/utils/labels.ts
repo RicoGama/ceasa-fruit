@@ -400,3 +400,17 @@ export const fiscalDestinationLabels = {
   internal: 'Dentro do estado',
   interstate: 'Para outro estado',
 } as const
+
+export const webOrderStatusLabels = {
+  pending: 'Aguardando confirmação',
+  accepted: 'Confirmado',
+  rejected: 'Não atendido',
+  cancelled: 'Cancelado',
+} as const
+
+export const webOrderStatusColors = {
+  pending: 'warning',
+  accepted: 'success',
+  rejected: 'error',
+  cancelled: 'neutral',
+} as const

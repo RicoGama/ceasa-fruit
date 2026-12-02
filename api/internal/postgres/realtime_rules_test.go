@@ -36,6 +36,7 @@ var notRealtime = map[string]string{
 	// cada movimentação muda o saldo do lote na mesma transação, e o lote avisa
 	"stock_movements": "gravadas junto com o saldo do lote, que já avisa",
 	"invoice_items":   "gravados junto com a nota, que já avisa",
+	"web_order_items": "gravados junto com o pedido do site, que já avisa",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.

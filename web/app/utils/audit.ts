@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -30,6 +30,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   fiscal_settings: 'Configuração fiscal',
   tax_group: 'Grupo fiscal',
   invoice: 'Nota fiscal',
+  web_order: 'Pedido do site',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -54,6 +55,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'fiscal_settings': return '/app/settings/fiscal'
     case 'tax_group': return `/app/settings/fiscal?grupo=${id}`
     case 'invoice': return `/app/fiscal/invoices?nota=${id}`
+    case 'web_order': return `/app/sales/web-orders?pedido=${id}`
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -98,6 +100,8 @@ export const auditTableLabels: Record<string, string> = {
   invoices: 'Nota fiscal',
   invoice_sequences: 'Numeração das notas',
   portal_accounts: 'Acesso à área do cliente',
+  web_orders: 'Pedido do site',
+  web_order_items: 'Item do pedido do site',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -280,6 +284,11 @@ const fieldLabels: Record<string, string> = {
   nfce_csc_id: 'Id do CSC',
   operation_nature: 'Natureza da operação',
   next_number: 'Próximo número',
+  desired_date: 'Data desejada',
+  quoted_price: 'Preço que o cliente viu',
+  reject_reason: 'Motivo da recusa',
+  decided_at: 'Decidido em',
+  decided_by: 'Decidido por',
   tech_cnpj: 'CNPJ do responsável técnico',
   tech_contact: 'Contato do responsável técnico',
   tech_email: 'E-mail do responsável técnico',

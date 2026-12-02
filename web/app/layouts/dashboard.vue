@@ -11,12 +11,17 @@ const open = ref(false)
 // construídos aparecem desabilitados com "em breve".
 const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as const, variant: 'outline' as const, size: 'sm' as const } }
 
+const webOrdersPending = useWebOrdersPending()
 const commercialLinks = computed<NavigationMenuItem[]>(() => [
   { label: 'Gestão comercial', type: 'label' },
   { label: 'Visão geral', icon: 'i-lucide-layout-grid', to: '/app', exact: true },
   ...(auth.can('sales.view')
     ? [
         { label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales', exact: true },
+        {
+          label: 'Pedidos do site', icon: 'i-lucide-globe', to: '/app/sales/web-orders',
+          badge: webOrdersPending.value ? { label: String(webOrdersPending.value), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
+        },
         { label: 'Preço do dia', icon: 'i-lucide-tags', to: '/app/sales/prices' },
         { label: 'Tabelas de preço', icon: 'i-lucide-book-open', to: '/app/sales/price-tables' },
       ]

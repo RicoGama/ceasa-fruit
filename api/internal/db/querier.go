@@ -12,6 +12,7 @@ import (
 )
 
 type Querier interface {
+	AcceptWebOrder(ctx context.Context, arg AcceptWebOrderParams) error
 	AddInstallmentPaid(ctx context.Context, arg AddInstallmentPaidParams) error
 	AddLotBalance(ctx context.Context, arg AddLotBalanceParams) error
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
@@ -39,9 +40,11 @@ type Querier interface {
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
 	AuditUserNames(ctx context.Context, ids []int64) ([]AuditUserNamesRow, error)
 	AuditVehicleNames(ctx context.Context, ids []int64) ([]AuditVehicleNamesRow, error)
+	AuditWebOrderNames(ctx context.Context, ids []int64) ([]AuditWebOrderNamesRow, error)
 	// Soma 1 na versão sem conferir (ações que não vêm de um formulário, como
 	// inativar): quem estiver com a tela aberta recebe 409 ao salvar.
 	BumpPartyVersion(ctx context.Context, id int64) error
+	CancelWebOrder(ctx context.Context, arg CancelWebOrderParams) (int64, error)
 	CashSessionMovementTotals(ctx context.Context, sessionID int64) (CashSessionMovementTotalsRow, error)
 	// Recebido no turno por forma de pagamento (sem os estornados).
 	CashSessionReceiptTotals(ctx context.Context, sessionID *int64) ([]CashSessionReceiptTotalsRow, error)
@@ -76,6 +79,7 @@ type Querier interface {
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
+	CountPendingWebOrders(ctx context.Context) (int64, error)
 	CountPortalPurchases(ctx context.Context, arg CountPortalPurchasesParams) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
 	CountReceivables(ctx context.Context, arg CountReceivablesParams) (int64, error)
@@ -134,6 +138,9 @@ type Querier interface {
 	// Queries de autenticação e senha.
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	CreateVehicle(ctx context.Context, arg CreateVehicleParams) (int64, error)
+	// Pedidos do site (área do cliente, parte 3).
+	CreateWebOrder(ctx context.Context, arg CreateWebOrderParams) (int64, error)
+	CreateWebOrderItem(ctx context.Context, arg CreateWebOrderItemParams) error
 	// Crédito ----------------------------------------------------------------------
 	// Limite, quanto o cliente deve (parcelas em aberto das vendas não
 	// canceladas, menos a venda que está sendo alterada) e quanto está vencido.
@@ -247,6 +254,7 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
 	GetVehicle(ctx context.Context, id int64) (GetVehicleRow, error)
+	GetWebOrder(ctx context.Context, id int64) (GetWebOrderRow, error)
 	InsertCertificate(ctx context.Context, arg InsertCertificateParams) (int64, error)
 	InsertVehiclePosition(ctx context.Context, arg InsertVehiclePositionParams) (int64, error)
 	// Depois de redefinir, os outros links pendentes deixam de valer.
@@ -361,6 +369,9 @@ type Querier interface {
 	// Veículos
 	// ---------------------------------------------------------------------------
 	ListVehicles(ctx context.Context, arg ListVehiclesParams) ([]ListVehiclesRow, error)
+	ListWebOrderItems(ctx context.Context, orderID int64) ([]ListWebOrderItemsRow, error)
+	// Lista (box: todos; portal: só os do cliente).
+	ListWebOrders(ctx context.Context, arg ListWebOrdersParams) ([]ListWebOrdersRow, error)
 	// Trava as linhas dos administradores ativos até o fim da transação.
 	// Quem chegar depois ESPERA, e só então enxerga o que mudou. Ordenado por id
 	// para todas as transações travarem na mesma ordem (evita deadlock).
@@ -380,6 +391,7 @@ type Querier interface {
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
+	LockWebOrder(ctx context.Context, id int64) (LockWebOrderRow, error)
 	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
@@ -394,6 +406,7 @@ type Querier interface {
 	// Falhas recentes vindas deste IP (com qualquer e-mail).
 	RecentIPFailures(ctx context.Context, arg RecentIPFailuresParams) ([]time.Time, error)
 	RecordFinancialInstitutionsSync(ctx context.Context, arg RecordFinancialInstitutionsSyncParams) error
+	RejectWebOrder(ctx context.Context, arg RejectWebOrderParams) (int64, error)
 	// O Banco Central passou este código para outra instituição: a antiga fica sem.
 	ReleaseFinancialInstitutionCode(ctx context.Context, arg ReleaseFinancialInstitutionCodeParams) error
 	// Deixa o papel com exatamente estas permissões, mexendo só no que mudou

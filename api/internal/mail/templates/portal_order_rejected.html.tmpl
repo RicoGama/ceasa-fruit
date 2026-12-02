@@ -1,0 +1,6 @@
+{{define "portal_order_rejected.html"}}{{template "layout.header" .}}
+<p>Olá, {{.Data.Name}}!</p>
+<p>A {{.Data.Company}} não pôde atender o seu pedido nº {{.Data.Order}}.</p>
+<p><strong>Motivo:</strong> {{.Data.Reason}}</p>
+{{template "layout.button" (dict "URL" .Data.URL "Label" "Ver o pedido")}}
+{{template "layout.footer" .}}{{end}}

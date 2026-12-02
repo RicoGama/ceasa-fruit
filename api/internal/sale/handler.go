@@ -217,7 +217,8 @@ func (f *SaleFields) Resolve(huma.Context) []error {
 type createInput struct {
 	Body struct {
 		SaleFields
-		DeliverNow bool `json:"deliverNow,omitempty" doc:"Counter sale: the customer takes the goods now (created as delivered)"`
+		DeliverNow bool   `json:"deliverNow,omitempty" doc:"Counter sale: the customer takes the goods now (created as delivered)"`
+		WebOrderID *int64 `json:"webOrderId,omitempty" minimum:"1" doc:"The customer's web order this sale confirms"`
 	}
 }
 
@@ -273,11 +274,18 @@ type detailOutput struct{ Body SaleDetail }
 // Rotas
 // ---------------------------------------------------------------------------
 
-type handler struct{ db postgres.DB }
+type handler struct {
+	db       postgres.DB
+	webOrder WebOrderAccepter
+}
+
+// WebOrderAccepter liga a venda ao pedido do site que ela confirma (pacote
+// weborder), na mesma transação.
+type WebOrderAccepter func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error
 
 // Register adiciona as rotas: ver exige sales.view; vender e mudar a situação, sales.edit.
-func Register(api huma.API, database postgres.DB) {
-	h := &handler{db: database}
+func Register(api huma.API, database postgres.DB, webOrder WebOrderAccepter) {
+	h := &handler{db: database, webOrder: webOrder}
 	tags := []string{"Sales"}
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
@@ -410,6 +418,14 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 		}
 		if err := tx.SetSaleCreditOverride(ctx, db.SetSaleCreditOverrideParams{ID: id, CreditOverrideBy: p.creditOverrideBy}); err != nil {
 			return err
+		}
+		if in.Body.WebOrderID != nil {
+			if h.webOrder == nil {
+				return huma.Error503ServiceUnavailable("web orders are not enabled")
+			}
+			if err := h.webOrder(ctx, tx, *in.Body.WebOrderID, f.CustomerID, id); err != nil {
+				return err
+			}
 		}
 		if status == StatusDelivered { // balcão: o cliente leva agora, o estoque sai agora
 			if _, err := stock.Allocate(ctx, tx, id, nil, actor(ctx)); err != nil {

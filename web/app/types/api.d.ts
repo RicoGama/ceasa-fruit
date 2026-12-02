@@ -929,6 +929,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's orders */
+        get: operations["portal-list-orders"];
+        put?: never;
+        /**
+         * Customer sends an order
+         * @description Items without a price today or without stock are accepted: the company decides when confirming.
+         */
+        post: operations["portal-create-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the customer's orders */
+        get: operations["portal-get-order"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer cancels an order not confirmed yet */
+        post: operations["portal-cancel-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal/products": {
         parameters: {
             query?: never;
@@ -1761,6 +1816,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/web-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders sent by customers on the portal (pending first) */
+        get: operations["list-web-orders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A web order with items */
+        get: operations["get-web-order"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/web-orders/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a web order
+         * @description To confirm, create the sale with webOrderId (POST /sales).
+         */
+        post: operations["reject-web-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1861,7 +1970,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2487,6 +2596,28 @@ export interface components {
              * @description Empty = the logged user
              */
             salespersonId?: number;
+            /**
+             * Format: int64
+             * @description The customer's web order this sale confirms
+             */
+            webOrderId?: number;
+        };
+        CreateInputBody3: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateInputBody3.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /**
+             * Format: date
+             * @description Empty = today
+             */
+            desiredDate?: string;
+            items: components["schemas"]["WebOrderItemInput"][];
+            notes?: string;
         };
         CreateUserInputBody: {
             /**
@@ -4832,6 +4963,16 @@ export interface components {
              */
             receivedOn?: string;
         };
+        RejectInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RejectInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Shown to the customer */
+            reason: string;
+        };
         ResetInputBody: {
             /**
              * Format: uri
@@ -6150,6 +6291,100 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        WebOrder: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/WebOrder.json
+             */
+            readonly $schema?: string;
+            /** @description Who of the customer sent it */
+            accountName: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            customerId: number;
+            customerName: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedBy: string | null;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** Format: date */
+            desiredDate: string;
+            /**
+             * @description Sum of the items with a price
+             * @example 1234.56
+             */
+            estimatedTotal: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemCount: number;
+            items?: components["schemas"]["WebOrderItem"][];
+            notes: string | null;
+            rejectReason: string | null;
+            /** Format: int64 */
+            saleId: number | null;
+            /** Format: int64 */
+            saleNumber: number | null;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected" | "cancelled";
+            /**
+             * Format: int32
+             * @description Items with the price to be confirmed
+             */
+            unpricedCount: number;
+            /** Format: int32 */
+            version: number;
+        };
+        WebOrderItem: {
+            /** Format: int64 */
+            packagingId: number | null;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Price the customer saw; empty = to be confirmed
+             * @example 1234.56
+             */
+            quotedPrice: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            unitLabel: string;
+        };
+        WebOrderItemInput: {
+            /** Format: int64 */
+            packagingId?: number;
+            /** Format: int64 */
+            productId: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+        };
+        WebOrdersOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/WebOrdersOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["WebOrder"][];
+            /**
+             * Format: int64
+             * @description Orders waiting for the company (staff list only)
+             */
+            pending: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -6203,7 +6438,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "all";
                 before?: number;
             };
             header?: never;
@@ -6240,7 +6475,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order";
                 entityId: number;
             };
             cookie?: never;
@@ -8343,6 +8578,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalMe"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-list-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrdersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-create-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInputBody3"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-get-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-cancel-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrder"];
                 };
             };
             /** @description Error */
@@ -10666,6 +11025,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-web-orders": {
+        parameters: {
+            query?: {
+                status?: "pending" | "accepted" | "rejected" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrdersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-web-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reject-web-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebOrder"];
                 };
             };
             /** @description Error */

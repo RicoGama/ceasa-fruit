@@ -748,3 +748,32 @@ type VehiclePosition struct {
 	Valid             *bool
 	Attributes        []byte
 }
+
+type WebOrder struct {
+	ID           int64
+	CustomerID   int64
+	AccountID    *int64
+	Status       string
+	DeliveryMode string
+	DesiredDate  time.Time
+	Notes        *string
+	SaleID       *int64
+	RejectReason *string
+	DecidedAt    *time.Time
+	DecidedBy    *int64
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type WebOrderItem struct {
+	ID          int64
+	OrderID     int64
+	Position    int16
+	ProductID   int64
+	UnitKind    string
+	PackagingID *int64
+	UnitLabel   string
+	Quantity    quantity.Quantity
+	QuotedPrice *money.Money
+}

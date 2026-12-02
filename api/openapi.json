@@ -343,7 +343,8 @@
               "day_color",
               "fiscal_settings",
               "tax_group",
-              "invoice"
+              "invoice",
+              "web_order"
             ],
             "type": "string"
           },
@@ -2108,10 +2109,59 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "webOrderId": {
+            "description": "The customer's web order this sale confirms",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
           "channel",
+          "deliveryMode",
+          "items"
+        ],
+        "type": "object"
+      },
+      "CreateInputBody3": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateInputBody3.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "desiredDate": {
+            "description": "Empty = today",
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebOrderItemInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
           "deliveryMode",
           "items"
         ],
@@ -8590,6 +8640,30 @@
         ],
         "type": "object"
       },
+      "RejectInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RejectInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Shown to the customer",
+            "maxLength": 300,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "ResetInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -12329,6 +12403,272 @@
           "plate"
         ],
         "type": "object"
+      },
+      "WebOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/WebOrder.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "accountName": {
+            "description": "Who of the customer sent it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "desiredDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "estimatedTotal": {
+            "description": "Sum of the items with a price",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "itemCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebOrderItem"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejectReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saleId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "unpricedCount": {
+            "description": "Items with the price to be confirmed",
+            "format": "int32",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "customerId",
+          "customerName",
+          "accountName",
+          "status",
+          "deliveryMode",
+          "desiredDate",
+          "notes",
+          "rejectReason",
+          "decidedAt",
+          "decidedBy",
+          "saleId",
+          "saleNumber",
+          "itemCount",
+          "unpricedCount",
+          "estimatedTotal",
+          "createdAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WebOrderItem": {
+        "additionalProperties": false,
+        "properties": {
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "quotedPrice": {
+            "description": "Price the customer saw; empty = to be confirmed",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "quantity",
+          "quotedPrice"
+        ],
+        "type": "object"
+      },
+      "WebOrderItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "packagingId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "unitKind",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "WebOrdersOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/WebOrdersOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WebOrder"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "description": "Orders waiting for the company (staff list only)",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "pending"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -12509,6 +12849,7 @@
                 "fiscal_settings",
                 "tax_group",
                 "invoice",
+                "web_order",
                 "all"
               ],
               "type": "string"
@@ -12591,7 +12932,8 @@
                 "day_color",
                 "fiscal_settings",
                 "tax_group",
-                "invoice"
+                "invoice",
+                "web_order"
               ],
               "type": "string"
             }
@@ -16049,6 +16391,181 @@
         "summary": "Logged customer account",
         "tags": [
           "Customer portal"
+        ]
+      }
+    },
+    "/portal/orders": {
+      "get": {
+        "operationId": "portal-list-orders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrdersOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "The customer's orders",
+        "tags": [
+          "Web orders"
+        ]
+      },
+      "post": {
+        "description": "Items without a price today or without stock are accepted: the company decides when confirming.",
+        "operationId": "portal-create-order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody3"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrder"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "Customer sends an order",
+        "tags": [
+          "Web orders"
+        ]
+      }
+    },
+    "/portal/orders/{id}": {
+      "get": {
+        "operationId": "portal-get-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "One of the customer's orders",
+        "tags": [
+          "Web orders"
+        ]
+      }
+    },
+    "/portal/orders/{id}/cancel": {
+      "post": {
+        "operationId": "portal-cancel-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "Customer cancels an order not confirmed yet",
+        "tags": [
+          "Web orders"
         ]
       }
     },
@@ -20065,6 +20582,172 @@
         ],
         "x-permissions": [
           "fleet.view"
+        ]
+      }
+    },
+    "/web-orders": {
+      "get": {
+        "operationId": "list-web-orders",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "pending",
+                "accepted",
+                "rejected",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrdersOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Orders sent by customers on the portal (pending first)",
+        "tags": [
+          "Web orders"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      }
+    },
+    "/web-orders/{id}": {
+      "get": {
+        "operationId": "get-web-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A web order with items",
+        "tags": [
+          "Web orders"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      }
+    },
+    "/web-orders/{id}/reject": {
+      "post": {
+        "description": "To confirm, create the sale with webOrderId (POST /sales).",
+        "operationId": "reject-web-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Refuse a web order",
+        "tags": [
+          "Web orders"
+        ],
+        "x-permissions": [
+          "sales.edit"
         ]
       }
     }

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { PickedProduct } from '~/components/ProductPicker.vue'
 import type { CustomerCredit, PriceQuote, SaleDetail } from '~/types'
+import type { components } from '~/types/api'
 import type { ProductUnits } from '~/composables/useProductUnits'
 
 // Nova venda / pedido, ou alteração de um pedido ainda confirmado.
 //   <SalesSaleForm :sale="null" />   (nova)
 //   <SalesSaleForm :sale="venda" />  (alterar)
 // Os totais aqui são só para conferência: quem calcula de verdade é a API.
-const props = defineProps<{ sale: SaleDetail | null }>()
+// webOrder: confirmar um pedido do site (a venda nasce preenchida com ele).
+const props = defineProps<{ sale: SaleDetail | null, webOrder?: components['schemas']['WebOrder'] | null }>()
 
 const api = useApi()
 const toast = useToast()
@@ -43,6 +45,31 @@ const form = reactive({
   notes: s?.notes ?? '',
 })
 const rows = ref<Row[]>([emptyRow()])
+
+// --- Pedido do site: cliente, entrega, observação e itens já vêm do pedido ----------------
+const wo = props.webOrder
+if (wo) {
+  Object.assign(form, {
+    channel: 'website', customerId: wo.customerId, deliveryMode: wo.deliveryMode, deliveryDate: wo.desiredDate,
+    notes: wo.notes ?? '', deliverNow: false,
+  })
+  rows.value = (wo.items ?? []).map(it => ({
+    ...emptyRow(),
+    product: { id: it.productId, displayName: it.productName },
+    unit: it.unitKind === 'packaging' ? `pk:${it.packagingId}` : it.unitKind,
+    quantity: Number(it.quantity),
+    // O preço que o cliente viu vale; "a confirmar" fica com o sugerido de hoje.
+    unitPrice: it.quotedPrice != null ? Number(it.quotedPrice) : null,
+    priceTouched: it.quotedPrice != null,
+  }))
+  onMounted(async () => {
+    for (const r of rows.value) {
+      r.info = await productInfo(r.product!.id)
+      await Promise.all([loadQuotes(r), loadAvailability(r)])
+    }
+  })
+}
+const unpricedFromOrder = (row: Row) => !!wo && !row.priceTouched && (wo.items ?? []).some(it => it.productId === row.product?.id && it.quotedPrice == null)
 const saving = ref(false)
 const error = ref('')
 
@@ -289,14 +316,18 @@ async function save() {
   }
   const res = props.sale
     ? await api.PUT('/sales/{id}', { params: { path: { id: props.sale.id } }, body: { ...body, version: props.sale.version } })
-    : await api.POST('/sales', { body: { ...body, deliverNow: canDeliverNow.value && form.deliverNow } })
+    : await api.POST('/sales', { body: { ...body, deliverNow: canDeliverNow.value && form.deliverNow, webOrderId: wo?.id } })
   saving.value = false
   if (res.error) {
     error.value = apiErrorMessage(res.error)
     return
   }
   dirtyGuard = false
-  toast.add({ title: props.sale ? 'Venda alterada' : `Venda nº ${res.data.number} registrada`, color: 'success' })
+  toast.add({
+    title: props.sale ? 'Venda alterada' : `Venda nº ${res.data.number} registrada`,
+    description: wo ? `Pedido do site nº ${wo.id} confirmado: o cliente recebe um e-mail.` : undefined,
+    color: 'success',
+  })
   await navigateTo(`/app/sales?venda=${res.data.id}`)
 }
 
@@ -307,7 +338,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
 <template>
   <UDashboardPanel id="sale-form">
     <template #header>
-      <AppNavbar :title="sale ? `Alterar venda nº ${sale.number}` : 'Nova venda'">
+      <AppNavbar :title="sale ? `Alterar venda nº ${sale.number}` : wo ? `Confirmar pedido do site nº ${wo.id}` : 'Nova venda'">
         <template #right>
           <UButton type="submit" form="sale-form" :label="sale ? 'Salvar' : 'Registrar venda'" icon="i-lucide-check" :loading="saving" />
         </template>
@@ -316,6 +347,15 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
 
     <template #body>
       <form id="sale-form" class="mx-auto w-full max-w-5xl space-y-5" @submit.prevent="save">
+        <UAlert
+          v-if="wo"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-globe"
+          :title="`Pedido do site nº ${wo.id} de ${wo.customerName}`"
+          :description="`Confira os itens e os preços${wo.unpricedCount ? ' (os que estavam a confirmar já vêm com o preço de hoje)' : ''} e escolha a forma de pagamento. Ao registrar, o pedido fica confirmado e o cliente recebe um e-mail.`"
+          data-testid="sale-from-web-order"
+        />
         <!-- Cliente e entrega -->
         <UPageCard variant="subtle">
           <div class="grid grid-cols-6 gap-3">
@@ -323,7 +363,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
               <USelect v-model="form.channel" :items="Object.entries(saleChannelLabels).map(([value, label]) => ({ value, label }))" class="w-full" data-testid="sale-channel" />
             </UFormField>
             <UFormField label="Cliente" :help="isCounter ? 'Vazio = consumidor no balcão' : undefined" class="col-span-6 sm:col-span-4">
-              <PartySelect v-model="form.customerId" source="customers" :current="sale?.customer" placeholder="Buscar cliente" data-testid="sale-customer" />
+              <PartySelect v-model="form.customerId" source="customers" :current="sale?.customer ?? (wo ? { id: wo.customerId, name: wo.customerName } : null)" placeholder="Buscar cliente" data-testid="sale-customer" />
             </UFormField>
             <div v-if="credit && (credit.creditLimit != null || Number(credit.openBalance))" class="col-span-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="sale-customer-credit">
               <span class="text-muted">Deve:</span>
@@ -406,6 +446,9 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
                     {{ priceHint(row) }}<template v-if="belowList(row)">
                       · abaixo: conta como desconto
                     </template>
+                  </p>
+                  <p v-if="unpricedFromOrder(row)" class="font-medium text-info" data-testid="web-order-unpriced">
+                    O cliente pediu com preço a confirmar: confira o preço.
                   </p>
                 </div>
                 <div class="flex items-center gap-2">

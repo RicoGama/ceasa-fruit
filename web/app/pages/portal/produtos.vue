@@ -11,6 +11,12 @@ type Product = components['schemas']['PortalProduct']
 // longo do dia: a lista se atualiza sozinha a cada 2 minutos e ao voltar
 // para a aba.
 const api = useApi()
+const cart = usePortalCartStore()
+type Offer = Product['prices'][number]
+const cartItem = (p: Product, f: Offer) => ({
+  productId: p.id, productName: p.name, unitKind: f.unitKind, packagingId: f.packagingId ?? null, unitLabel: f.unitLabel, price: f.price ?? null,
+})
+const inCart = (p: Product, f: Offer) => cart.quantityOf({ productId: p.id, unitKind: f.unitKind, packagingId: f.packagingId ?? null })
 const search = ref('')
 const debounced = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -96,10 +102,34 @@ const today = computed(() => data.value?.date ? formatDate(`${data.value.date}T1
           />
         </div>
         <ul class="mt-3 space-y-1">
-          <li v-for="f in p.prices" :key="`${f.unitKind}-${f.packagingId}`" class="flex items-baseline justify-between gap-2 text-sm" data-testid="portal-product-price">
+          <li v-for="f in p.prices" :key="`${f.unitKind}-${f.packagingId}`" class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm" data-testid="portal-product-price">
             <span class="text-muted">{{ f.unitKind === 'kg' ? 'Quilo' : `Por ${f.unitLabel}` }}</span>
-            <span v-if="f.price" class="text-base font-semibold text-highlighted">{{ money(f.price) }}</span>
-            <span v-else class="italic text-muted">preço a confirmar</span>
+            <span class="ml-auto flex items-center gap-2">
+              <span v-if="f.price" class="text-base font-semibold text-highlighted">{{ money(f.price) }}</span>
+              <span v-else class="italic text-muted">preço a confirmar</span>
+              <UInputNumber
+                v-if="inCart(p, f)"
+                :model-value="inCart(p, f)"
+                :min="0"
+                :step="1"
+                :step-snapping="false"
+                size="xs"
+                class="w-28"
+                :aria-label="`Quantidade de ${p.name} (${f.unitLabel})`"
+                data-testid="portal-cart-qty"
+                @update:model-value="(v) => cart.set(cartItem(p, f), Number(v ?? 0))"
+              />
+              <UButton
+                v-else
+                icon="i-lucide-plus"
+                size="xs"
+                color="neutral"
+                variant="outline"
+                :aria-label="`Adicionar ${p.name} (${f.unitLabel}) ao pedido`"
+                data-testid="portal-add-to-cart"
+                @click="cart.set(cartItem(p, f), 1)"
+              />
+            </span>
           </li>
         </ul>
       </div>

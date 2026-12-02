@@ -25,7 +25,7 @@ const customer = computed(() => portal.me?.customer.tradeName || portal.me?.cust
           Produtos e preços do dia
         </p>
         <p class="text-sm text-muted">
-          Com as condições do seu cadastro.
+          Veja os preços de hoje e monte o seu pedido.
         </p>
       </NuxtLink>
       <NuxtLink to="/portal/compras" class="rounded-xl border border-default p-4 transition hover:bg-elevated/60" data-testid="portal-card-purchases">

@@ -19,6 +19,10 @@ func TestRenderTemplates(t *testing.T) {
 		{"portal_invite", map[string]any{"Name": "Jorge", "Email": "jorge@mercado.com", "Company": "Irmãos Faisão",
 			"ResetURL": "http://app.test/portal/criar-senha?token=XYZ", "LoginURL": "http://app.test/portal", "ExpiresInDays": 3},
 			"Seu acesso à área do cliente - Irmãos Faisão", []string{"Olá, Jorge!", "jorge@mercado.com", "token=XYZ", "3 dias"}},
+		{"portal_order_accepted", map[string]any{"Name": "Ana", "Company": "Irmãos Faisão", "Order": int64(7), "Sale": int64(120), "URL": "http://app.test/portal/compras/9"},
+			"Pedido nº 7 confirmado - Irmãos Faisão", []string{"Olá, Ana!", "venda nº 120", "/portal/compras/9"}},
+		{"portal_order_rejected", map[string]any{"Name": "Ana", "Company": "Irmãos Faisão", "Order": int64(8), "Reason": "Sem manga hoje", "URL": "http://app.test/portal/pedidos/8"},
+			"Pedido nº 8 não confirmado - Irmãos Faisão", []string{"Sem manga hoje", "/portal/pedidos/8"}},
 		{"portal_reset", map[string]any{"Name": "Jorge", "Company": "Irmãos Faisão", "ResetURL": "http://app.test/portal/criar-senha?token=ABC", "ExpiresInMinutes": 60},
 			"Troca de senha da área do cliente - Irmãos Faisão", []string{"Olá, Jorge!", "token=ABC", "60 minutos"}},
 	}

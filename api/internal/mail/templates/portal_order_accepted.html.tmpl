@@ -1,0 +1,5 @@
+{{define "portal_order_accepted.html"}}{{template "layout.header" .}}
+<p>Olá, {{.Data.Name}}!</p>
+<p>A {{.Data.Company}} confirmou o seu pedido nº {{.Data.Order}}. Ele virou a venda nº {{.Data.Sale}}, com os preços e o pagamento combinados.</p>
+{{template "layout.button" (dict "URL" .Data.URL "Label" "Ver a compra")}}
+{{template "layout.footer" .}}{{end}}

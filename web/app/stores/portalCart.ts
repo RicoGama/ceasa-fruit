@@ -1,0 +1,60 @@
+import { defineStore } from 'pinia'
+
+// Carrinho do pedido na área do cliente. Fica guardado no aparelho (por
+// conta), para não perder se a pessoa fechar o navegador no meio.
+export interface CartItem {
+  productId: number
+  productName: string
+  unitKind: 'stock' | 'kg' | 'packaging'
+  packagingId: number | null
+  unitLabel: string
+  price: string | null // o preço visto agora; null = a confirmar
+  quantity: number
+}
+
+const keyOf = (i: Pick<CartItem, 'productId' | 'unitKind' | 'packagingId'>) => `${i.productId}/${i.unitKind}/${i.packagingId ?? 0}`
+
+export const usePortalCartStore = defineStore('portalCart', () => {
+  const items = ref<CartItem[]>([])
+  const portal = usePortalStore()
+  const storageKey = computed(() => portal.me ? `ceasa-portal-cart-${portal.me.account.id}` : '')
+
+  function restore() {
+    if (!import.meta.client || !storageKey.value) return
+    try {
+      items.value = JSON.parse(localStorage.getItem(storageKey.value) ?? '[]')
+    }
+    catch {
+      items.value = []
+    }
+  }
+  watch(storageKey, restore, { immediate: true })
+  watch(items, (v) => {
+    if (!import.meta.client || !storageKey.value) return
+    try {
+      localStorage.setItem(storageKey.value, JSON.stringify(v))
+    }
+    catch { /* aparelho sem espaço ou modo privado: segue sem guardar */ }
+  }, { deep: true })
+
+  const count = computed(() => items.value.length)
+  const estimated = computed(() => items.value.reduce((s, i) => s + (i.price ? Number(i.price) * i.quantity : 0), 0))
+  const unpriced = computed(() => items.value.filter(i => !i.price).length)
+
+  function quantityOf(i: Pick<CartItem, 'productId' | 'unitKind' | 'packagingId'>) {
+    return items.value.find(x => keyOf(x) === keyOf(i))?.quantity ?? 0
+  }
+  function set(item: Omit<CartItem, 'quantity'>, quantity: number) {
+    const idx = items.value.findIndex(x => keyOf(x) === keyOf(item))
+    if (quantity <= 0) {
+      if (idx >= 0) items.value.splice(idx, 1)
+      return
+    }
+    if (idx >= 0) items.value[idx]!.quantity = quantity
+    else items.value.push({ ...item, quantity })
+  }
+  function clear() {
+    items.value = []
+  }
+  return { items, count, estimated, unpriced, quantityOf, set, clear }
+})
