@@ -76,6 +76,7 @@ type Querier interface {
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
+	CountPortalPurchases(ctx context.Context, arg CountPortalPurchasesParams) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
 	CountReceivables(ctx context.Context, arg CountReceivablesParams) (int64, error)
 	CountSaleActiveReceipts(ctx context.Context, saleID int64) (int64, error)
@@ -213,8 +214,10 @@ type Querier interface {
 	GetPortalAccount(ctx context.Context, id int64) (PortalAccount, error)
 	// Login e sessões -----------------------------------------------------------------
 	GetPortalAccountByEmail(ctx context.Context, email string) (GetPortalAccountByEmailRow, error)
+	GetPortalPriceTableID(ctx context.Context, customerID int64) (*int64, error)
 	// Meus dados ----------------------------------------------------------------------
 	GetPortalProfile(ctx context.Context, id int64) (GetPortalProfileRow, error)
+	GetPortalPurchase(ctx context.Context, arg GetPortalPurchaseParams) (GetPortalPurchaseRow, error)
 	// A sessão só vale com a conta ativa, com senha criada e o cliente não inativo.
 	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
@@ -305,6 +308,8 @@ type Querier interface {
 	// Área do cliente (portal): contas, sessões, links de senha e cadastro.
 	// Contas (tela do cliente, lado do box) ---------------------------------------------
 	ListPortalAccounts(ctx context.Context, customerID int64) ([]ListPortalAccountsRow, error)
+	// Minhas compras (sempre do cliente da conta logada) ------------------------------
+	ListPortalPurchases(ctx context.Context, arg ListPortalPurchasesParams) ([]ListPortalPurchasesRow, error)
 	ListPricePackagings(ctx context.Context, productIds []int64) ([]ListPricePackagingsRow, error)
 	// Preço do dia ----------------------------------------------------------------
 	// Produtos ativos para a grade do preço do dia.
@@ -378,6 +383,8 @@ type Querier interface {
 	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
+	// O que falta pagar e quanto já venceu (vendas não canceladas).
+	PortalOpenTotals(ctx context.Context, arg PortalOpenTotalsParams) (PortalOpenTotalsRow, error)
 	ProductAvailability(ctx context.Context, arg ProductAvailabilityParams) (ProductAvailabilityRow, error)
 	// O que falta receber: vencido, vence hoje, nos próximos 7 dias e o total.
 	ReceivableTotals(ctx context.Context, arg ReceivableTotalsParams) (ReceivableTotalsRow, error)

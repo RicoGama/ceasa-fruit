@@ -527,6 +527,20 @@ razão social e IE ficam com o box (saem na nota). O histórico registra o
 autor como a conta do cliente (`audit_log.actor_portal_account_id`, lido de
 `app.portal_actor_id`), e a tela mostra "Fulano (área do cliente)".
 
+### Parte 2: produtos e compras
+
+- `GET /portal/products`: os produtos ativos com o preço que vale **hoje**
+  para o cliente (`price.Catalog`): o preço próprio da tabela dele; senão o
+  preço do dia publicado **na data**, com o ajuste da tabela; senão vazio
+  ("preço a confirmar"). Diferente da venda no balcão, o preço de um dia
+  anterior não aparece. `available` = tem saldo livre (o que não está
+  prometido em pedidos confirmados); a quantidade não é mostrada.
+- `GET /portal/purchases` e `/portal/purchases/{id}`: as vendas do cliente da
+  conta logada, com itens, parcelas (em aberto, vencida, paga), o que falta
+  pagar e o que já venceu. A compra de outro cliente responde 404.
+- A tela de produtos se atualiza a cada 2 minutos e ao voltar para a aba (o
+  tempo real por SSE é só do sistema interno).
+
 ## Nota fiscal (etapa 5a: base fiscal)
 
 A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo

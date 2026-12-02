@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 )
 
 const auditPortalAccountNames = `-- name: AuditPortalAccountNames :many
@@ -67,6 +69,24 @@ SELECT count(*) FROM customers WHERE party_id = $1 AND status <> 'inactive'
 // O cliente existe e não está inativo (bloqueado por crédito ainda entra).
 func (q *Queries) CountActivePortalCustomer(ctx context.Context, customerID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countActivePortalCustomer, customerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPortalPurchases = `-- name: CountPortalPurchases :one
+SELECT count(*) FROM sales s
+WHERE s.customer_id = $1
+  AND ($2::text IS NULL OR s.status = $2)
+`
+
+type CountPortalPurchasesParams struct {
+	CustomerID *int64
+	Status     *string
+}
+
+func (q *Queries) CountPortalPurchases(ctx context.Context, arg CountPortalPurchasesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPortalPurchases, arg.CustomerID, arg.Status)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -310,6 +330,17 @@ func (q *Queries) GetPortalAccountByEmail(ctx context.Context, email string) (Ge
 	return i, err
 }
 
+const getPortalPriceTableID = `-- name: GetPortalPriceTableID :one
+SELECT price_table_id FROM customers WHERE party_id = $1
+`
+
+func (q *Queries) GetPortalPriceTableID(ctx context.Context, customerID int64) (*int64, error) {
+	row := q.db.QueryRow(ctx, getPortalPriceTableID, customerID)
+	var price_table_id *int64
+	err := row.Scan(&price_table_id)
+	return price_table_id, err
+}
+
 const getPortalProfile = `-- name: GetPortalProfile :one
 
 SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration,
@@ -363,6 +394,55 @@ func (q *Queries) GetPortalProfile(ctx context.Context, id int64) (GetPortalProf
 		&i.CityName,
 		&i.StateCode,
 		&i.Version,
+	)
+	return i, err
+}
+
+const getPortalPurchase = `-- name: GetPortalPurchase :one
+SELECT s.id, s.number, s.status, s.channel, s.delivery_mode, s.delivery_date, s.sold_at, s.subtotal, s.discount, s.total,
+       s.delivered_at, s.cancelled_at, pt.name AS payment_term_name
+FROM sales s LEFT JOIN payment_terms pt ON pt.id = s.payment_term_id
+WHERE s.id = $1 AND s.customer_id = $2
+`
+
+type GetPortalPurchaseParams struct {
+	ID         int64
+	CustomerID *int64
+}
+
+type GetPortalPurchaseRow struct {
+	ID              int64
+	Number          int64
+	Status          string
+	Channel         string
+	DeliveryMode    string
+	DeliveryDate    *time.Time
+	SoldAt          time.Time
+	Subtotal        money.Money
+	Discount        money.Money
+	Total           money.Money
+	DeliveredAt     *time.Time
+	CancelledAt     *time.Time
+	PaymentTermName *string
+}
+
+func (q *Queries) GetPortalPurchase(ctx context.Context, arg GetPortalPurchaseParams) (GetPortalPurchaseRow, error) {
+	row := q.db.QueryRow(ctx, getPortalPurchase, arg.ID, arg.CustomerID)
+	var i GetPortalPurchaseRow
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Status,
+		&i.Channel,
+		&i.DeliveryMode,
+		&i.DeliveryDate,
+		&i.SoldAt,
+		&i.Subtotal,
+		&i.Discount,
+		&i.Total,
+		&i.DeliveredAt,
+		&i.CancelledAt,
+		&i.PaymentTermName,
 	)
 	return i, err
 }
@@ -482,6 +562,81 @@ func (q *Queries) ListPortalAccounts(ctx context.Context, customerID int64) ([]L
 	return items, nil
 }
 
+const listPortalPurchases = `-- name: ListPortalPurchases :many
+
+SELECT s.id, s.number, s.status, s.channel, s.delivery_mode, s.delivery_date, s.sold_at, s.total,
+       (SELECT count(*) FROM sale_items i WHERE i.sale_id = s.id)::int AS item_count,
+       CASE WHEN s.status = 'cancelled' THEN 0
+            ELSE coalesce((SELECT sum(si.amount - si.paid_amount) FROM sale_installments si WHERE si.sale_id = s.id), 0)
+       END::money_amount AS open_amount,
+       coalesce((SELECT min(si.due_date) FROM sale_installments si
+                 WHERE si.sale_id = s.id AND si.paid_at IS NULL AND s.status <> 'cancelled'), '0001-01-01')::date AS next_due
+FROM sales s
+WHERE s.customer_id = $1
+  AND ($2::text IS NULL OR s.status = $2)
+ORDER BY s.sold_at DESC, s.id DESC
+LIMIT $4 OFFSET $3
+`
+
+type ListPortalPurchasesParams struct {
+	CustomerID *int64
+	Status     *string
+	OffsetRows int32
+	LimitRows  int32
+}
+
+type ListPortalPurchasesRow struct {
+	ID           int64
+	Number       int64
+	Status       string
+	Channel      string
+	DeliveryMode string
+	DeliveryDate *time.Time
+	SoldAt       time.Time
+	Total        money.Money
+	ItemCount    int32
+	OpenAmount   money.Money
+	NextDue      time.Time
+}
+
+// Minhas compras (sempre do cliente da conta logada) ------------------------------
+func (q *Queries) ListPortalPurchases(ctx context.Context, arg ListPortalPurchasesParams) ([]ListPortalPurchasesRow, error) {
+	rows, err := q.db.Query(ctx, listPortalPurchases,
+		arg.CustomerID,
+		arg.Status,
+		arg.OffsetRows,
+		arg.LimitRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPortalPurchasesRow
+	for rows.Next() {
+		var i ListPortalPurchasesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Status,
+			&i.Channel,
+			&i.DeliveryMode,
+			&i.DeliveryDate,
+			&i.SoldAt,
+			&i.Total,
+			&i.ItemCount,
+			&i.OpenAmount,
+			&i.NextDue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markPortalInvited = `-- name: MarkPortalInvited :exec
 UPDATE portal_accounts SET invited_at = now(), invited_by = $1 WHERE id = $2
 `
@@ -494,6 +649,31 @@ type MarkPortalInvitedParams struct {
 func (q *Queries) MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error {
 	_, err := q.db.Exec(ctx, markPortalInvited, arg.InvitedBy, arg.ID)
 	return err
+}
+
+const portalOpenTotals = `-- name: PortalOpenTotals :one
+SELECT coalesce(sum(si.amount - si.paid_amount), 0)::money_amount AS open_total,
+       coalesce(sum(si.amount - si.paid_amount) FILTER (WHERE si.due_date < $1::date), 0)::money_amount AS overdue_total
+FROM sale_installments si JOIN sales s ON s.id = si.sale_id
+WHERE s.customer_id = $2 AND s.status <> 'cancelled' AND si.paid_at IS NULL
+`
+
+type PortalOpenTotalsParams struct {
+	Today      time.Time
+	CustomerID *int64
+}
+
+type PortalOpenTotalsRow struct {
+	OpenTotal    money.Money
+	OverdueTotal money.Money
+}
+
+// O que falta pagar e quanto já venceu (vendas não canceladas).
+func (q *Queries) PortalOpenTotals(ctx context.Context, arg PortalOpenTotalsParams) (PortalOpenTotalsRow, error) {
+	row := q.db.QueryRow(ctx, portalOpenTotals, arg.Today, arg.CustomerID)
+	var i PortalOpenTotalsRow
+	err := row.Scan(&i.OpenTotal, &i.OverdueTotal)
+	return i, err
 }
 
 const setPortalPassword = `-- name: SetPortalPassword :exec

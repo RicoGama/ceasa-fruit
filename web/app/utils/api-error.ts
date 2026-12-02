@@ -202,6 +202,7 @@ const translations: Record<string, string> = {
   'commission must be between 0 and 100': 'A comissão deve ficar entre 0% e 100%',
   'the sale already has an authorized invoice': 'A venda já tem nota autorizada',
   'this email already has access to the customer portal': 'Este e-mail já tem acesso à área do cliente',
+  'purchase not found': 'Compra não encontrada',
   'the login is disabled': 'O acesso está desativado: reative antes de reenviar',
   'email sending is not configured': 'O envio de e-mails não está configurado no servidor',
   'only a draft invoice can be prepared': 'Só dá para montar o XML de um rascunho',

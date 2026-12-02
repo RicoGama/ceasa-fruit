@@ -6536,6 +6536,77 @@
         ],
         "type": "object"
       },
+      "PortalPriceOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "Empty = price to be confirmed (not published today)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "price"
+        ],
+        "type": "object"
+      },
+      "PortalProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "Has stock not promised to other orders",
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPriceOffer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "available",
+          "prices"
+        ],
+        "type": "object"
+      },
       "PortalProfile": {
         "additionalProperties": false,
         "properties": {
@@ -6643,6 +6714,345 @@
           "cityName",
           "state",
           "version"
+        ],
+        "type": "object"
+      },
+      "PortalPurchase": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "itemCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextDue": {
+            "description": "Next installment not paid",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openAmount": {
+            "description": "What is left to pay",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "soldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "separated",
+              "delivered",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "channel",
+          "deliveryMode",
+          "deliveryDate",
+          "soldAt",
+          "total",
+          "itemCount",
+          "openAmount",
+          "nextDue"
+        ],
+        "type": "object"
+      },
+      "PortalPurchaseDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PortalPurchaseDetail.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "discount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installments": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPurchaseInstallment"
+            },
+            "type": "array"
+          },
+          "itemCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPurchaseItem"
+            },
+            "type": "array"
+          },
+          "nextDue": {
+            "description": "Next installment not paid",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openAmount": {
+            "description": "What is left to pay",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "paymentTerm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "soldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "separated",
+              "delivered",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subtotal",
+          "discount",
+          "paymentTerm",
+          "deliveredAt",
+          "items",
+          "installments",
+          "id",
+          "number",
+          "status",
+          "channel",
+          "deliveryMode",
+          "deliveryDate",
+          "soldAt",
+          "total",
+          "itemCount",
+          "openAmount",
+          "nextDue"
+        ],
+        "type": "object"
+      },
+      "PortalPurchaseInstallment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "paidAmount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "remaining": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "overdue",
+              "paid",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "dueDate",
+          "amount",
+          "method",
+          "paidAmount",
+          "remaining",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PortalPurchaseItem": {
+        "additionalProperties": false,
+        "properties": {
+          "discount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productName",
+          "unitLabel",
+          "quantity",
+          "unitPrice",
+          "discount",
+          "total"
         ],
         "type": "object"
       },
@@ -7613,6 +8023,36 @@
             "readOnly": true,
             "type": "string"
           },
+          "date": {
+            "description": "Day of the prices",
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalProduct"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "items"
+        ],
+        "type": "object"
+      },
+      "ProductsOutputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ProductsOutputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ProductStock"
@@ -7682,6 +8122,53 @@
         },
         "required": [
           "version"
+        ],
+        "type": "object"
+      },
+      "PurchasesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchasesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPurchase"
+            },
+            "type": "array"
+          },
+          "openTotal": {
+            "description": "What is left to pay, all purchases",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "overdueTotal": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "openTotal",
+          "overdueTotal"
         ],
         "type": "object"
       },
@@ -15565,6 +16052,54 @@
         ]
       }
     },
+    "/portal/products": {
+      "get": {
+        "description": "Own price of the customer's price table, else today's daily price with the table adjustment, else empty (to be confirmed).",
+        "operationId": "portal-list-products",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "Products with today's price for the customer",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
     "/portal/profile": {
       "get": {
         "operationId": "portal-get-profile",
@@ -15641,6 +16176,128 @@
           }
         ],
         "summary": "Change contact and address",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/purchases": {
+      "get": {
+        "operationId": "portal-list-purchases",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "confirmed",
+                "separated",
+                "delivered",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "The customer's purchases, newest first",
+        "tags": [
+          "Customer portal"
+        ]
+      }
+    },
+    "/portal/purchases/{id}": {
+      "get": {
+        "operationId": "portal-get-purchase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalPurchaseDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "portalCookie": []
+          }
+        ],
+        "summary": "A purchase with items and installments",
         "tags": [
           "Customer portal"
         ]
@@ -18250,7 +18907,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProductsOutputBody"
+                  "$ref": "#/components/schemas/ProductsOutputBody1"
                 }
               }
             },

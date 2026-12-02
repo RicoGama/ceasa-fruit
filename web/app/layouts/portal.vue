@@ -9,6 +9,8 @@ const customerName = computed(() => portal.me?.customer.tradeName || portal.me?.
 
 const links = computed<NavigationMenuItem[]>(() => [
   { label: 'Início', icon: 'i-lucide-house', to: '/portal', exact: true },
+  { label: 'Produtos', icon: 'i-lucide-tags', to: '/portal/produtos' },
+  { label: 'Minhas compras', icon: 'i-lucide-receipt', to: '/portal/compras' },
   { label: 'Meus dados', icon: 'i-lucide-id-card', to: '/portal/meus-dados' },
 ])
 const menu = computed<DropdownMenuItem[][]>(() => [

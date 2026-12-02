@@ -119,3 +119,40 @@ WHERE id = @id AND version = @version;
 
 -- name: AuditPortalAccountNames :many
 SELECT a.id, (a.name || ' (área do cliente)')::text AS name FROM portal_accounts a WHERE a.id = ANY (@ids::bigint[]);
+
+-- Minhas compras (sempre do cliente da conta logada) ------------------------------
+
+-- name: ListPortalPurchases :many
+SELECT s.id, s.number, s.status, s.channel, s.delivery_mode, s.delivery_date, s.sold_at, s.total,
+       (SELECT count(*) FROM sale_items i WHERE i.sale_id = s.id)::int AS item_count,
+       CASE WHEN s.status = 'cancelled' THEN 0
+            ELSE coalesce((SELECT sum(si.amount - si.paid_amount) FROM sale_installments si WHERE si.sale_id = s.id), 0)
+       END::money_amount AS open_amount,
+       coalesce((SELECT min(si.due_date) FROM sale_installments si
+                 WHERE si.sale_id = s.id AND si.paid_at IS NULL AND s.status <> 'cancelled'), '0001-01-01')::date AS next_due
+FROM sales s
+WHERE s.customer_id = @customer_id
+  AND (sqlc.narg('status')::text IS NULL OR s.status = sqlc.narg('status'))
+ORDER BY s.sold_at DESC, s.id DESC
+LIMIT @limit_rows OFFSET @offset_rows;
+
+-- name: CountPortalPurchases :one
+SELECT count(*) FROM sales s
+WHERE s.customer_id = @customer_id
+  AND (sqlc.narg('status')::text IS NULL OR s.status = sqlc.narg('status'));
+
+-- O que falta pagar e quanto já venceu (vendas não canceladas).
+-- name: PortalOpenTotals :one
+SELECT coalesce(sum(si.amount - si.paid_amount), 0)::money_amount AS open_total,
+       coalesce(sum(si.amount - si.paid_amount) FILTER (WHERE si.due_date < @today::date), 0)::money_amount AS overdue_total
+FROM sale_installments si JOIN sales s ON s.id = si.sale_id
+WHERE s.customer_id = @customer_id AND s.status <> 'cancelled' AND si.paid_at IS NULL;
+
+-- name: GetPortalPurchase :one
+SELECT s.id, s.number, s.status, s.channel, s.delivery_mode, s.delivery_date, s.sold_at, s.subtotal, s.discount, s.total,
+       s.delivered_at, s.cancelled_at, pt.name AS payment_term_name
+FROM sales s LEFT JOIN payment_terms pt ON pt.id = s.payment_term_id
+WHERE s.id = @id AND s.customer_id = @customer_id;
+
+-- name: GetPortalPriceTableID :one
+SELECT price_table_id FROM customers WHERE party_id = @customer_id;

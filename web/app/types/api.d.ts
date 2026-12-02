@@ -929,6 +929,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products with today's price for the customer
+         * @description Own price of the customer's price table, else today's daily price with the table adjustment, else empty (to be confirmed).
+         */
+        get: operations["portal-list-products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal/profile": {
         parameters: {
             query?: never;
@@ -943,6 +963,40 @@ export interface paths {
          * @description Document, legal name and state registration are changed by the company only.
          */
         put: operations["portal-update-profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's purchases, newest first */
+        get: operations["portal-list-purchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A purchase with items and installments */
+        get: operations["portal-get-purchase"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4029,6 +4083,27 @@ export interface components {
             company: string;
             customer: components["schemas"]["PortalCustomerRef"];
         };
+        PortalPriceOffer: {
+            /** Format: int64 */
+            packagingId: number | null;
+            /**
+             * @description Empty = price to be confirmed (not published today)
+             * @example 1234.56
+             */
+            price: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            unitLabel: string;
+        };
+        PortalProduct: {
+            /** @description Has stock not promised to other orders */
+            available: boolean;
+            category: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            prices: components["schemas"]["PortalPriceOffer"][];
+        };
         PortalProfile: {
             /**
              * Format: uri
@@ -4061,6 +4136,139 @@ export interface components {
             /** Format: int32 */
             version: number;
             whatsapp?: string;
+        };
+        PortalPurchase: {
+            channel: string;
+            /** Format: date */
+            deliveryDate: string | null;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            itemCount: number;
+            /**
+             * Format: date
+             * @description Next installment not paid
+             */
+            nextDue: string | null;
+            /** Format: int64 */
+            number: number;
+            /**
+             * @description What is left to pay
+             * @example 1234.56
+             */
+            openAmount: string;
+            /** Format: date-time */
+            soldAt: string;
+            /** @enum {string} */
+            status: "confirmed" | "separated" | "delivered" | "cancelled";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        PortalPurchaseDetail: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PortalPurchaseDetail.json
+             */
+            readonly $schema?: string;
+            channel: string;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /** Format: date */
+            deliveryDate: string | null;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            discount: string;
+            /** Format: int64 */
+            id: number;
+            installments: components["schemas"]["PortalPurchaseInstallment"][];
+            /** Format: int32 */
+            itemCount: number;
+            items: components["schemas"]["PortalPurchaseItem"][];
+            /**
+             * Format: date
+             * @description Next installment not paid
+             */
+            nextDue: string | null;
+            /** Format: int64 */
+            number: number;
+            /**
+             * @description What is left to pay
+             * @example 1234.56
+             */
+            openAmount: string;
+            paymentTerm: string | null;
+            /** Format: date-time */
+            soldAt: string;
+            /** @enum {string} */
+            status: "confirmed" | "separated" | "delivered" | "cancelled";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            subtotal: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        PortalPurchaseInstallment: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date */
+            dueDate: string;
+            method: string;
+            /** Format: int32 */
+            number: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            paidAmount: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            remaining: string;
+            /** @enum {string} */
+            state: "open" | "overdue" | "paid" | "cancelled";
+        };
+        PortalPurchaseItem: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            discount: string;
+            productName: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            unitLabel: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
         };
         PriceQuote: {
             /**
@@ -4407,6 +4615,20 @@ export interface components {
              * @example https://example.com/schemas/ProductsOutputBody.json
              */
             readonly $schema?: string;
+            /**
+             * Format: date
+             * @description Day of the prices
+             */
+            date: string;
+            items: components["schemas"]["PortalProduct"][];
+        };
+        ProductsOutputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ProductsOutputBody1.json
+             */
+            readonly $schema?: string;
             items: components["schemas"]["ProductStock"][];
         };
         ProfileInputBody: {
@@ -4429,6 +4651,27 @@ export interface components {
             /** Format: int32 */
             version: number;
             whatsapp?: string;
+        };
+        PurchasesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchasesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PortalPurchase"][];
+            /**
+             * @description What is left to pay, all purchases
+             * @example 1234.56
+             */
+            openTotal: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            overdueTotal: string;
+            /** Format: int64 */
+            total: number;
         };
         QuoteOutputBody: {
             /**
@@ -8113,6 +8356,37 @@ export interface operations {
             };
         };
     };
+    "portal-list-products": {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "portal-get-profile": {
         parameters: {
             query?: never;
@@ -8162,6 +8436,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalProfile"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-list-purchases": {
+        parameters: {
+            query?: {
+                status?: "confirmed" | "separated" | "delivered" | "cancelled";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "portal-get-purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPurchaseDetail"];
                 };
             };
             /** @description Error */
@@ -9673,7 +10011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProductsOutputBody"];
+                    "application/json": components["schemas"]["ProductsOutputBody1"];
                 };
             };
             /** @description Error */

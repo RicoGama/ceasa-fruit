@@ -35,5 +35,6 @@ func Register(api huma.API, public, staff huma.API, opts Options) huma.API {
 	portal.UseSimpleModifier(requireSecurity)
 	h.registerAccounts(staff)
 	h.registerPortal(public, portal)
+	h.registerShop(portal)
 	return portal
 }

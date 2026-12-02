@@ -19,24 +19,24 @@ const customer = computed(() => portal.me?.customer.tradeName || portal.me?.cust
     </div>
 
     <div class="grid gap-3 sm:grid-cols-3">
-      <div class="rounded-xl border border-dashed border-default p-4 text-muted">
-        <UIcon name="i-lucide-tags" class="size-6" />
+      <NuxtLink to="/portal/produtos" class="rounded-xl border border-default p-4 transition hover:bg-elevated/60" data-testid="portal-card-products">
+        <UIcon name="i-lucide-tags" class="size-6 text-primary" />
         <p class="mt-2 font-medium text-highlighted">
           Produtos e preços do dia
         </p>
-        <p class="text-sm">
-          Em breve.
+        <p class="text-sm text-muted">
+          Com as condições do seu cadastro.
         </p>
-      </div>
-      <div class="rounded-xl border border-dashed border-default p-4 text-muted">
-        <UIcon name="i-lucide-receipt" class="size-6" />
+      </NuxtLink>
+      <NuxtLink to="/portal/compras" class="rounded-xl border border-default p-4 transition hover:bg-elevated/60" data-testid="portal-card-purchases">
+        <UIcon name="i-lucide-receipt" class="size-6 text-primary" />
         <p class="mt-2 font-medium text-highlighted">
           Minhas compras
         </p>
-        <p class="text-sm">
-          Em breve.
+        <p class="text-sm text-muted">
+          Pedidos, itens e o que falta pagar.
         </p>
-      </div>
+      </NuxtLink>
       <NuxtLink to="/portal/meus-dados" class="rounded-xl border border-default p-4 transition hover:bg-elevated/60" data-testid="portal-card-profile">
         <UIcon name="i-lucide-id-card" class="size-6 text-primary" />
         <p class="mt-2 font-medium text-highlighted">
