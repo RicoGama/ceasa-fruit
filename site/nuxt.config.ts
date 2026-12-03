@@ -35,6 +35,7 @@ export default defineNuxtConfig({
     '/': { prerender: true },
     '/empresa': { prerender: true },
     '/supermercados': { prerender: true },
+    '/conteudos': { prerender: true },
   },
   // Desenvolvimento: aceita o endereço local ceasa-fruit.test (só vale no
   // "npm run dev"; em produção o Vite não roda).
