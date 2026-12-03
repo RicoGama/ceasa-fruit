@@ -127,7 +127,7 @@ const catalog = [
         <p class="mt-5 max-w-md text-sm leading-relaxed text-white/85">
           Conheça a proposta premium: critérios de seleção por produto e uma apresentação pensada para o varejo.
         </p>
-        <SiteLink class="mt-8 inline-flex bg-site-paper px-6 py-4 text-sm font-bold text-site-green" arrow>
+        <SiteLink to="/faisao-select" class="mt-8 inline-flex bg-site-paper px-6 py-4 text-sm font-bold text-site-green" arrow>
           Conhecer a Faisão Select
         </SiteLink>
       </div>

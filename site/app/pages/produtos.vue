@@ -1,14 +1,8 @@
 <script setup lang="ts">
+import type { CatalogItem } from '~/types/catalog'
+
 // Catálogo B2B, conforme o layout do designer. A lista vem do sistema do
 // box (Catálogo do site), que a envia para cá quando muda.
-interface Item {
-  id: number
-  name: string
-  category: 'fruit' | 'exotic' | 'egg'
-  description: string | null
-  selectOption: boolean
-  line: 'faisaozinho' | 'select' | null
-}
 
 const tabs = [
   { slug: 'todos', label: 'Todos', title: 'Produtos', category: null },
@@ -16,7 +10,6 @@ const tabs = [
   { slug: 'exoticas', label: 'Frutas exóticas', title: 'Frutas exóticas', category: 'exotic' },
   { slug: 'ovos', label: 'Ovos', title: 'Ovos', category: 'egg' },
 ] as const
-const categoryLabel = { fruit: 'Frutas', exotic: 'Frutas exóticas', egg: 'Ovos' } as const
 
 const route = useRoute()
 const router = useRouter()
@@ -27,7 +20,7 @@ function setTab(slug: string) {
 const search = ref('')
 const onlySelect = ref(false)
 
-const { data } = await useFetch<{ items: Item[], updatedAt: string | null }>('/api/catalog', { key: 'catalog' })
+const { data } = await useFetch<{ items: CatalogItem[], updatedAt: string | null }>('/api/catalog', { key: 'catalog' })
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const items = computed(() => (data.value?.items ?? [])
   .filter(i => !tab.value.category || i.category === tab.value.category)
@@ -91,59 +84,7 @@ useSeoMeta({
       </p>
 
       <ul v-if="items.length" class="mt-6 divide-y divide-black/10 border-y border-black/10">
-        <li v-for="i in items" :key="i.id" class="flex flex-col gap-4 py-7 sm:flex-row sm:items-center sm:justify-between" data-testid="site-item">
-          <div class="min-w-0">
-            <p class="text-[0.65rem] text-site-rust">
-              {{ categoryLabel[i.category] }}<template v-if="i.selectOption">
-                / Disponível para consulta Select
-              </template>
-            </p>
-            <h2 class="mt-1 font-display text-xl font-extrabold tracking-tight sm:text-2xl">
-              {{ i.name }}
-            </h2>
-            <p v-if="i.description" class="mt-1 text-sm text-site-ink/65">
-              {{ i.description }}
-            </p>
-          </div>
-          <div class="flex shrink-0 flex-wrap items-center gap-3">
-            <SiteLink v-if="i.line === 'faisaozinho'" to="/#faisaozinho" class="text-xs font-medium text-site-ink/80 hover:text-site-red">
-              Conhecer a linha
-            </SiteLink>
-            <SiteLink v-else-if="i.selectOption" class="text-xs font-medium text-site-ink/80">
-              Ver ficha
-            </SiteLink>
-            <button
-              type="button"
-              class="inline-flex items-center gap-2 border px-4 py-3 text-xs font-medium transition"
-              :class="quote.has(i.id) ? 'border-site-green bg-site-green/5 text-site-green' : 'border-black/15 bg-white text-site-ink hover:border-site-green'"
-              data-testid="site-add"
-              @click="quote.toggle({ id: i.id, name: i.name, select: false })"
-            >
-              <ClientOnly>
-                {{ quote.has(i.id) ? 'Na cotação' : 'Adicionar à cotação' }}
-                <UIcon :name="quote.has(i.id) ? 'i-lucide-check' : 'i-lucide-plus'" class="size-3.5" />
-                <template #fallback>
-                  Adicionar à cotação <UIcon name="i-lucide-plus" class="size-3.5" />
-                </template>
-              </ClientOnly>
-            </button>
-            <button
-              v-if="i.selectOption"
-              type="button"
-              class="inline-flex items-center gap-2 bg-site-green px-4 py-3 text-xs font-medium text-white transition hover:bg-site-ink"
-              data-testid="site-add-select"
-              @click="quote.toggle({ id: i.id, name: i.name, select: true })"
-            >
-              <ClientOnly>
-                {{ quote.has(i.id, true) ? 'Select na cotação' : 'Cotar Faisão Select' }}
-                <UIcon :name="quote.has(i.id, true) ? 'i-lucide-check' : 'i-lucide-plus'" class="size-3.5" />
-                <template #fallback>
-                  Cotar Faisão Select <UIcon name="i-lucide-plus" class="size-3.5" />
-                </template>
-              </ClientOnly>
-            </button>
-          </div>
-        </li>
+        <CatalogRow v-for="i in items" :key="i.id" :item="i" />
       </ul>
       <p v-else class="mt-10 border-y border-black/10 py-12 text-center text-sm text-site-ink/60" data-testid="site-empty">
         {{ data?.items.length ? 'Nenhum item encontrado com esses filtros.' : 'O catálogo está sendo atualizado. Volte em instantes ou fale com o comercial.' }}

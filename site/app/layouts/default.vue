@@ -10,7 +10,7 @@ const quote = useQuote()
 // Itens sem destino ainda (páginas a fazer) aparecem como "em breve".
 const nav: { label: string, to?: string }[] = [
   { label: 'Produtos', to: '/produtos' },
-  { label: 'Faisão Select', to: '/#faisao-select' },
+  { label: 'Faisão Select', to: '/faisao-select' },
   { label: 'Para supermercados', to: '/#supermercados' },
   { label: 'Empresa' },
   { label: 'Conteúdos' },
@@ -75,7 +75,7 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
           <ul class="mt-4 space-y-3 text-sm text-site-ink/80">
             <li><SiteLink to="/produtos" class="hover:text-site-red">Catálogo de produtos</SiteLink></li>
             <li><SiteLink to="/#faisaozinho" class="hover:text-site-red">Maçãs Faisãozinho</SiteLink></li>
-            <li><SiteLink to="/#faisao-select" class="hover:text-site-red">Faisão Select</SiteLink></li>
+            <li><SiteLink to="/faisao-select" class="hover:text-site-red">Faisão Select</SiteLink></li>
             <li><SiteLink>Qualidade e origem</SiteLink></li>
           </ul>
         </div>
