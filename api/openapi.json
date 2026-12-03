@@ -748,6 +748,65 @@
         ],
         "type": "object"
       },
+      "BulkInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BulkInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "category": {
+            "description": "Site category for all (empty = eggs in egg, the rest in fruit)",
+            "enum": [
+              "fruit",
+              "exotic",
+              "egg"
+            ],
+            "type": "string"
+          },
+          "productIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "productIds"
+        ],
+        "type": "object"
+      },
+      "BulkOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BulkOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "added": {
+            "description": "Products put on the site (inactive ones and the ones already there are skipped)",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added"
+        ],
+        "type": "object"
+      },
       "CNPJAddress": {
         "additionalProperties": false,
         "properties": {
@@ -19028,6 +19087,55 @@
           }
         ],
         "summary": "Add an item to the site catalog",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
+        ]
+      }
+    },
+    "/site/items-bulk": {
+      "post": {
+        "operationId": "add-products-to-site",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Put several products on the site at once",
         "tags": [
           "Site"
         ],

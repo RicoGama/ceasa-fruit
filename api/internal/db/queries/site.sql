@@ -5,14 +5,14 @@
 SELECT s.*, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
        coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
 FROM site_items s JOIN products p ON p.id = s.product_id
-ORDER BY s.position, lower(coalesce(s.name, p.name));
+ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu";
 
 -- Só o que aparece no site: item visível e produto ativo.
 -- name: ListActiveSiteItems :many
 SELECT s.*, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
 FROM site_items s JOIN products p ON p.id = s.product_id
 WHERE s.active AND p.active
-ORDER BY s.position, lower(coalesce(s.name, p.name));
+ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu";
 
 -- name: GetSiteItem :one
 SELECT s.*, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
@@ -25,7 +25,7 @@ WHERE s.id = @id;
 SELECT p.id, concat_ws(' ', p.name, p.variety, p.grade)::text AS name, p.category
 FROM products p
 WHERE p.active AND NOT EXISTS (SELECT 1 FROM site_items s WHERE s.product_id = p.id)
-ORDER BY lower(p.name), lower(coalesce(p.variety, '')), lower(coalesce(p.grade, ''));
+ORDER BY concat_ws(' ', p.name, p.variety, p.grade) COLLATE "pt-BR-x-icu";
 
 -- name: CreateSiteItem :one
 INSERT INTO site_items (product_id, name, category, description, select_option, line, position, active)
@@ -55,3 +55,16 @@ UPDATE site_sync SET last_attempt_at = now(), last_error = @last_error, last_err
 SELECT s.id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS name
 FROM site_items s JOIN products p ON p.id = s.product_id
 WHERE s.id = ANY (@ids::bigint[]);
+
+-- Põe vários produtos no site de uma vez (no fim da lista, em ordem
+-- alfabética do português: "Maçã" antes de "Manga"). Categoria no site: a informada ou, sem ela, ovos em Ovos e o
+-- resto em Frutas. Ignora produtos inativos e os que já estão no site.
+-- name: AddProductsToSite :execrows
+INSERT INTO site_items (product_id, category, position)
+SELECT p.id,
+       coalesce(sqlc.narg('category')::text, CASE WHEN p.category = 'egg' THEN 'egg' ELSE 'fruit' END),
+       (SELECT coalesce(max(position), 0) FROM site_items)
+           + 10 * row_number() OVER (ORDER BY concat_ws(' ', p.name, p.variety, p.grade) COLLATE "pt-BR-x-icu")
+FROM products p
+WHERE p.id = ANY (@product_ids::bigint[]) AND p.active
+  AND NOT EXISTS (SELECT 1 FROM site_items s WHERE s.product_id = p.id);

@@ -519,7 +519,9 @@ recebe conexões da internet para isso: é ele que **envia** o catálogo.
   a tela mostra; o erro é gravado numa transação própria para não se perder.
 - Rotas (permissão `site.edit`, do gerente): `GET /site/items` (itens, os
   produtos ativos que ainda não estão no site e a situação do envio),
-  `POST /site/items` (com `productId`), `PUT /site/items/{id}` (com
+  `POST /site/items` (com `productId`), `POST /site/items-bulk` (vários
+  produtos de uma vez, no fim da lista em ordem alfabética; categoria no site
+  única ou automática: ovos em Ovos, o resto em Frutas), `PUT /site/items/{id}` (com
   `version`), `PUT /site/items-order` (todos os ids na nova ordem) e
   `POST /site/push` (envia já; 409 se não configurado, 502 com o motivo se o
   site não respondeu).

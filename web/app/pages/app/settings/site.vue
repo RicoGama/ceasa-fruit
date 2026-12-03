@@ -83,11 +83,79 @@ async function move(item: SiteItem, dir: -1 | 1) {
   await refresh()
 }
 
-// --- Formulário ------------------------------------------------------------------------
+// --- Pôr produtos no site (vários de uma vez) -------------------------------------------
+// Lista os produtos ativos fora do site com caixas de marcar. Os detalhes de
+// cada um (descrição, opção Select, nome próprio) se ajustam depois em Editar.
+const bulkOpen = ref(false)
+const bulkSearch = ref('')
+const bulkProductCategory = ref<'all' | OffSiteProduct['category']>('all')
+const bulkSiteCategory = ref<'auto' | SiteItem['category']>('auto')
+const bulkSelected = ref(new Set<number>())
+const bulkSaving = ref(false)
+const bulkProductCategoryOptions = computed(() => [
+  { label: 'Todas as categorias', value: 'all' },
+  ...toOptions(productCategoryLabels).filter(o => offSite.value.some(p => p.category === o.value)),
+])
+const bulkSiteCategoryOptions = [
+  { label: 'Automática (ovos em Ovos, o resto em Frutas)', value: 'auto' },
+  ...toOptions(siteCategoryLabels),
+]
+const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const bulkShown = computed(() => offSite.value
+  .filter(p => bulkProductCategory.value === 'all' || p.category === bulkProductCategory.value)
+  .filter(p => !bulkSearch.value.trim() || norm(p.name).includes(norm(bulkSearch.value.trim())))
+  .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')))
+const bulkAllShownSelected = computed(() => bulkShown.value.length > 0 && bulkShown.value.every(p => bulkSelected.value.has(p.id)))
+
+function startBulk() {
+  bulkSearch.value = ''
+  bulkProductCategory.value = 'all'
+  bulkSiteCategory.value = 'auto'
+  bulkSelected.value = new Set()
+  bulkOpen.value = true
+}
+function toggleBulk(id: number, on: boolean) {
+  const next = new Set(bulkSelected.value)
+  if (on) next.add(id)
+  else next.delete(id)
+  bulkSelected.value = next
+}
+function toggleAllShown(on: boolean) {
+  const next = new Set(bulkSelected.value)
+  for (const p of bulkShown.value) {
+    if (on) next.add(p.id)
+    else next.delete(p.id)
+  }
+  bulkSelected.value = next
+}
+async function saveBulk() {
+  if (!bulkSelected.value.size) return
+  bulkSaving.value = true
+  const { data: res, error } = await api.POST('/site/items-bulk', {
+    body: {
+      productIds: [...bulkSelected.value],
+      category: bulkSiteCategory.value === 'auto' ? undefined : bulkSiteCategory.value,
+    },
+  })
+  bulkSaving.value = false
+  if (error) {
+    toast.add({ title: apiErrorMessage(error), color: 'error' })
+    return
+  }
+  const n = res?.added ?? 0
+  toast.add({
+    title: n === 1 ? '1 produto incluído no site' : `${n} produtos incluídos no site`,
+    description: 'Vão para o site em até um minuto. Ajuste descrição e opção Select em Editar.',
+    color: 'success',
+  })
+  bulkOpen.value = false
+  await refresh()
+}
+
+// --- Formulário (editar um item) -----------------------------------------------------------
 const open = ref(false)
 const editing = ref<SiteItem | null>(null)
 const form = reactive({
-  productId: undefined as number | undefined,
   name: '',
   category: 'fruit' as SiteItem['category'],
   description: '',
@@ -97,34 +165,14 @@ const form = reactive({
 })
 const lineOptions = [{ label: 'Não (produto avulso)', value: 'none' }, ...toOptions(siteLineLabels)]
 const categoryOptions = toOptions(siteCategoryLabels)
-const productOptions = computed(() => offSite.value.map(p => ({ label: p.name, value: p.id })))
 const saving = ref(false)
 const formError = ref('')
 
-// Produto escolhido: a categoria do site acompanha a do cadastro (ovos → Ovos).
-watch(() => form.productId, (id) => {
-  if (editing.value || !id) return
-  const p = offSite.value.find(x => x.id === id)
-  if (p) form.category = p.category === 'egg' ? 'egg' : categoryFilter.value === 'exotic' ? 'exotic' : 'fruit'
-})
-const productName = computed(() => editing.value?.productName ?? offSite.value.find(p => p.id === form.productId)?.name ?? '')
-
-function startNew() {
-  editing.value = null
-  Object.assign(form, {
-    productId: undefined,
-    name: '',
-    category: categoryFilter.value === 'all' ? 'fruit' : categoryFilter.value,
-    description: '', selectOption: false, line: 'none', active: true,
-  })
-  formError.value = ''
-  open.value = true
-}
 
 function startEdit(i: SiteItem) {
   editing.value = i
   Object.assign(form, {
-    productId: i.productId, name: i.name ?? '', category: i.category, description: i.description ?? '',
+    name: i.name ?? '', category: i.category, description: i.description ?? '',
     selectOption: i.selectOption, line: i.line ?? 'none', active: i.active,
   })
   formError.value = ''
@@ -133,10 +181,8 @@ function startEdit(i: SiteItem) {
 
 async function save() {
   formError.value = ''
-  if (!editing.value && !form.productId) {
-    formError.value = 'Escolha o produto'
-    return
-  }
+  const it = editing.value
+  if (!it) return
   saving.value = true
   const body = {
     name: form.name.trim() || undefined,
@@ -146,16 +192,13 @@ async function save() {
     line: form.line === 'none' ? undefined : form.line,
     active: form.active,
   }
-  const it = editing.value
-  const { error } = it
-    ? await api.PUT('/site/items/{id}', { params: { path: { id: it.id } }, body: { ...body, version: it.version } })
-    : await api.POST('/site/items', { body: { ...body, productId: form.productId! } })
+  const { error } = await api.PUT('/site/items/{id}', { params: { path: { id: it.id } }, body: { ...body, version: it.version } })
   saving.value = false
   if (error) {
     formError.value = apiErrorMessage(error)
     return
   }
-  toast.add({ title: it ? 'Item atualizado' : 'Produto incluído no site', description: 'Vai para o site em até um minuto.', color: 'success' })
+  toast.add({ title: 'Item atualizado', description: 'Vai para o site em até um minuto.', color: 'success' })
   open.value = false
   await refresh()
 }
@@ -180,7 +223,7 @@ async function toggleActive(i: SiteItem) {
     <template #header>
       <AppNavbar>
         <template #right>
-          <UButton label="Pôr produto no site" icon="i-lucide-plus" :disabled="!offSite.length" @click="startNew" />
+          <UButton label="Pôr produtos no site" icon="i-lucide-plus" :disabled="!offSite.length" data-testid="site-bulk-open" @click="startBulk" />
         </template>
       </AppNavbar>
     </template>
@@ -265,7 +308,7 @@ async function toggleActive(i: SiteItem) {
               Nenhum produto nesta categoria do site.
             </template>
             <template v-else-if="offSite.length">
-              Nenhum produto no site ainda. Use <strong>Pôr produto no site</strong> para escolher os produtos do cadastro que aparecem lá.
+              Nenhum produto no site ainda. Use <strong>Pôr produtos no site</strong> para escolher, de uma vez, os produtos do cadastro que aparecem lá.
             </template>
             <template v-else>
               O site mostra produtos do cadastro.
@@ -275,23 +318,65 @@ async function toggleActive(i: SiteItem) {
         </UPageCard>
       </div>
 
-      <UModal v-model:open="open" :title="editing ? `Editar “${editing.displayName}” no site` : 'Pôr produto no site'">
+      <UModal v-model:open="bulkOpen" title="Pôr produtos no site" :description="`${offSite.length} ${offSite.length === 1 ? 'produto ativo ainda não está' : 'produtos ativos ainda não estão'} no site`" :ui="{ content: 'sm:max-w-2xl' }">
+        <template #body>
+          <div class="space-y-4">
+            <div class="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <UInput v-model="bulkSearch" icon="i-lucide-search" placeholder="Buscar produto" class="w-full" data-testid="site-bulk-search" />
+              <USelect v-model="bulkProductCategory" :items="bulkProductCategoryOptions" class="w-full sm:w-52" aria-label="Categoria do produto" />
+            </div>
+            <div class="rounded-lg border border-default">
+              <div class="flex items-center justify-between gap-3 border-b border-default px-3 py-2">
+                <UCheckbox
+                  :model-value="bulkAllShownSelected"
+                  :disabled="!bulkShown.length"
+                  :label="`Marcar todos os ${bulkShown.length} da lista`"
+                  data-testid="site-bulk-all"
+                  @update:model-value="v => toggleAllShown(!!v)"
+                />
+                <span class="text-sm text-muted">{{ bulkSelected.size }} {{ bulkSelected.size === 1 ? 'marcado' : 'marcados' }}</span>
+              </div>
+              <ul class="max-h-80 divide-y divide-default overflow-y-auto">
+                <li v-for="p in bulkShown" :key="p.id" class="px-3 py-2">
+                  <UCheckbox
+                    :model-value="bulkSelected.has(p.id)"
+                    :label="p.name"
+                    :description="productCategoryLabels[p.category as keyof typeof productCategoryLabels]"
+                    data-testid="site-bulk-product"
+                    @update:model-value="v => toggleBulk(p.id, !!v)"
+                  />
+                </li>
+                <li v-if="!bulkShown.length" class="px-3 py-6 text-center text-sm text-muted">
+                  Nenhum produto com esse filtro.
+                </li>
+              </ul>
+            </div>
+            <UFormField label="Categoria no site">
+              <USelect v-model="bulkSiteCategory" :items="bulkSiteCategoryOptions" class="w-full" />
+            </UFormField>
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton label="Cancelar" color="neutral" variant="ghost" @click="bulkOpen = false" />
+            <UButton
+              :label="bulkSelected.size ? `Pôr ${bulkSelected.size} no site` : 'Pôr no site'"
+              icon="i-lucide-check"
+              :disabled="!bulkSelected.size"
+              :loading="bulkSaving"
+              data-testid="site-bulk-save"
+              @click="saveBulk"
+            />
+          </div>
+        </template>
+      </UModal>
+
+      <UModal v-model:open="open" :title="editing ? `Editar “${editing.displayName}” no site` : ''">
         <template #body>
           <form id="site-item-form" class="space-y-4" @submit.prevent="save">
-            <UFormField v-if="!editing" label="Produto" required>
-              <USelectMenu
-                v-model="form.productId"
-                :items="productOptions"
-                value-key="value"
-                placeholder="Escolha um produto do cadastro"
-                :search-input="{ placeholder: 'Buscar produto' }"
-                class="w-full"
-                data-testid="site-product"
-              />
-            </UFormField>
             <div class="grid gap-4 sm:grid-cols-2">
               <UFormField label="Nome no site" hint="Opcional" :description="editing ? `Produto: ${editing.productName}` : undefined">
-                <UInput v-model="form.name" :placeholder="productName || 'O nome do produto'" class="w-full" />
+                <UInput v-model="form.name" :placeholder="editing?.productName" class="w-full" />
               </UFormField>
               <UFormField label="Categoria no site">
                 <USelect v-model="form.category" :items="categoryOptions" class="w-full" />

@@ -186,6 +186,29 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 		t.Fatalf("after recovery: %+v %+v", list.Sync, vps.catalog.Items)
 	}
 
+	// --- Vários de uma vez: pula o que já está no site e os inativos ------------------------
+	var pera, uva product
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Pera", "category": "fruit", "stockUnit": "box"}, &pera)
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Uva", "category": "fruit", "stockUnit": "box"}, &uva)
+	var manga product
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Manga", "category": "fruit", "stockUnit": "box"}, &manga)
+	var bulk struct {
+		Added int `json:"added"`
+	}
+	admin.expect(http.StatusOK, "POST", "/site/items-bulk", map[string]any{
+		"productIds": []int64{uva.ID, manga.ID, pera.ID, gala.ID, ovos.ID, alface.ID},
+	}, &bulk)
+	if bulk.Added != 4 { // Uva, Manga, Pera, Alface (Maçã já está; Ovos está inativo)
+		t.Fatalf("bulk added %d", bulk.Added)
+	}
+	admin.expect(http.StatusOK, "GET", "/site/items", nil, &list)
+	n := len(list.Items)
+	// Ordem do português: Alface, Manga, Pera, Uva
+	if n != 6 || list.Items[n-4].DisplayName != "Alface" || list.Items[n-3].DisplayName != "Manga" || list.Items[n-1].DisplayName != "Uva" || len(list.Products) != 0 {
+		t.Fatalf("bulk order: %+v", list.Items)
+	}
+	admin.expect(http.StatusUnprocessableEntity, "POST", "/site/items-bulk", map[string]any{"productIds": []int64{}}, nil)
+
 	// Sem a permissão: nada.
 	admin.expect(http.StatusCreated, "POST", "/users", map[string]any{
 		"name": "Vendedor", "email": "v@test.com", "roleId": roleID(t, env.pool, "seller"), "password": "senha-vend-123",

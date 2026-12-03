@@ -15,6 +15,10 @@ type Querier interface {
 	AcceptWebOrder(ctx context.Context, arg AcceptWebOrderParams) error
 	AddInstallmentPaid(ctx context.Context, arg AddInstallmentPaidParams) error
 	AddLotBalance(ctx context.Context, arg AddLotBalanceParams) error
+	// Põe vários produtos no site de uma vez (no fim da lista, em ordem
+	// alfabética do português: "Maçã" antes de "Manga"). Categoria no site: a informada ou, sem ela, ovos em Ovos e o
+	// resto em Frutas. Ignora produtos inativos e os que já estão no site.
+	AddProductsToSite(ctx context.Context, arg AddProductsToSiteParams) (int64, error)
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)

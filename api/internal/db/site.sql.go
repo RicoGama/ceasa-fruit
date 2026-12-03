@@ -10,6 +10,33 @@ import (
 	"time"
 )
 
+const addProductsToSite = `-- name: AddProductsToSite :execrows
+INSERT INTO site_items (product_id, category, position)
+SELECT p.id,
+       coalesce($1::text, CASE WHEN p.category = 'egg' THEN 'egg' ELSE 'fruit' END),
+       (SELECT coalesce(max(position), 0) FROM site_items)
+           + 10 * row_number() OVER (ORDER BY concat_ws(' ', p.name, p.variety, p.grade) COLLATE "pt-BR-x-icu")
+FROM products p
+WHERE p.id = ANY ($2::bigint[]) AND p.active
+  AND NOT EXISTS (SELECT 1 FROM site_items s WHERE s.product_id = p.id)
+`
+
+type AddProductsToSiteParams struct {
+	Category   *string
+	ProductIds []int64
+}
+
+// Põe vários produtos no site de uma vez (no fim da lista, em ordem
+// alfabética do português: "Maçã" antes de "Manga"). Categoria no site: a informada ou, sem ela, ovos em Ovos e o
+// resto em Frutas. Ignora produtos inativos e os que já estão no site.
+func (q *Queries) AddProductsToSite(ctx context.Context, arg AddProductsToSiteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addProductsToSite, arg.Category, arg.ProductIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const auditSiteItemNames = `-- name: AuditSiteItemNames :many
 SELECT s.id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS name
 FROM site_items s JOIN products p ON p.id = s.product_id
@@ -143,7 +170,7 @@ const listActiveSiteItems = `-- name: ListActiveSiteItems :many
 SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
 FROM site_items s JOIN products p ON p.id = s.product_id
 WHERE s.active AND p.active
-ORDER BY s.position, lower(coalesce(s.name, p.name))
+ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu"
 `
 
 type ListActiveSiteItemsRow struct {
@@ -201,7 +228,7 @@ const listProductsOffSite = `-- name: ListProductsOffSite :many
 SELECT p.id, concat_ws(' ', p.name, p.variety, p.grade)::text AS name, p.category
 FROM products p
 WHERE p.active AND NOT EXISTS (SELECT 1 FROM site_items s WHERE s.product_id = p.id)
-ORDER BY lower(p.name), lower(coalesce(p.variety, '')), lower(coalesce(p.grade, ''))
+ORDER BY concat_ws(' ', p.name, p.variety, p.grade) COLLATE "pt-BR-x-icu"
 `
 
 type ListProductsOffSiteRow struct {
@@ -236,7 +263,7 @@ const listSiteItems = `-- name: ListSiteItems :many
 SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
        coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
 FROM site_items s JOIN products p ON p.id = s.product_id
-ORDER BY s.position, lower(coalesce(s.name, p.name))
+ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu"
 `
 
 type ListSiteItemsRow struct {

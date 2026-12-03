@@ -43,13 +43,13 @@ type SiteItem struct {
 	ProductActive bool    `json:"productActive" doc:"An inactive product is not shown on the site"`
 	Name          *string `json:"name" doc:"Own name on the site (null = the product name)"`
 	DisplayName   string  `json:"displayName" doc:"The name shown on the site"`
-	Category     string  `json:"category" enum:"fruit,exotic,egg"`
-	Description  *string `json:"description"`
-	SelectOption bool    `json:"selectOption" doc:"Can be quoted in the Faisão Select line"`
-	Line         *string `json:"line" enum:"faisaozinho,select" doc:"The item is a product line (\"Conhecer a linha\")"`
-	Position     int32   `json:"position"`
-	Active       bool    `json:"active" doc:"Shown on the site"`
-	Version      int32   `json:"version"`
+	Category      string  `json:"category" enum:"fruit,exotic,egg"`
+	Description   *string `json:"description"`
+	SelectOption  bool    `json:"selectOption" doc:"Can be quoted in the Faisão Select line"`
+	Line          *string `json:"line" enum:"faisaozinho,select" doc:"The item is a product line (\"Conhecer a linha\")"`
+	Position      int32   `json:"position"`
+	Active        bool    `json:"active" doc:"Shown on the site"`
+	Version       int32   `json:"version"`
 }
 
 // SiteItemFields: o que se edita.
@@ -105,6 +105,19 @@ type updateInput struct {
 	}
 }
 
+type bulkInput struct {
+	Body struct {
+		ProductIDs []int64 `json:"productIds" minItems:"1" maxItems:"5000"`
+		Category   *string `json:"category,omitempty" enum:"fruit,exotic,egg" doc:"Site category for all (empty = eggs in egg, the rest in fruit)"`
+	}
+}
+
+type bulkOutput struct {
+	Body struct {
+		Added int64 `json:"added" doc:"Products put on the site (inactive ones and the ones already there are skipped)"`
+	}
+}
+
 type orderInput struct {
 	Body struct {
 		IDs []int64 `json:"ids" minItems:"1" maxItems:"500" doc:"All item ids in the new order"`
@@ -132,6 +145,10 @@ func Register(api huma.API, database postgres.DB, pusher *Pusher) {
 		OperationID: "create-site-item", Method: http.MethodPost, Path: "/site/items",
 		Summary: "Add an item to the site catalog", Tags: tags, DefaultStatus: http.StatusCreated,
 	}, auth.SiteEdit), h.create)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "add-products-to-site", Method: http.MethodPost, Path: "/site/items-bulk",
+		Summary: "Put several products on the site at once", Tags: tags,
+	}, auth.SiteEdit), h.bulk)
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "update-site-item", Method: http.MethodPut, Path: "/site/items/{id}",
 		Summary: "Change an item of the site catalog", Tags: tags,
@@ -193,6 +210,20 @@ func (h *handler) create(ctx context.Context, in *createInput) (*itemOutput, err
 	}
 	h.pusher.Kick()
 	return &itemOutput{Body: out}, nil
+}
+
+func (h *handler) bulk(ctx context.Context, in *bulkInput) (*bulkOutput, error) {
+	out := &bulkOutput{}
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		n, err := tx.AddProductsToSite(ctx, db.AddProductsToSiteParams{ProductIds: in.Body.ProductIDs, Category: in.Body.Category})
+		out.Body.Added = n
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	h.pusher.Kick()
+	return out, nil
 }
 
 func (h *handler) update(ctx context.Context, in *updateInput) (*itemOutput, error) {

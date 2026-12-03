@@ -1434,6 +1434,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/items-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put several products on the site at once */
+        post: operations["add-products-to-site"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site/items-order": {
         parameters: {
             query?: never;
@@ -2177,6 +2194,33 @@ export interface components {
             code: string | null;
             ispb: string;
             shortName: string;
+        };
+        BulkInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BulkInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Site category for all (empty = eggs in egg, the rest in fruit)
+             * @enum {string}
+             */
+            category?: "fruit" | "exotic" | "egg";
+            productIds: number[];
+        };
+        BulkOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BulkOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Products put on the site (inactive ones and the ones already there are skipped)
+             */
+            added: number;
         };
         CNPJAddress: {
             city: components["schemas"]["City"];
@@ -10100,6 +10144,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteItem"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-products-to-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOutputBody"];
                 };
             };
             /** @description Error */
