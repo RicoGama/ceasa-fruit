@@ -41,7 +41,7 @@ const catalog = [
             Explorar produtos
             <UIcon name="i-lucide-arrow-up-right" class="size-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </NuxtLink>
-          <SiteLink to="/#supermercados" arrow class="text-sm font-bold text-site-green hover:text-site-red">
+          <SiteLink to="/supermercados" arrow class="text-sm font-bold text-site-green hover:text-site-red">
             Para supermercados
           </SiteLink>
         </div>
@@ -145,7 +145,7 @@ const catalog = [
         <p class="mt-6 max-w-md text-sm leading-relaxed text-site-ink/65">
           Produtos, padrão, volume, embalagem e condição comercial precisam fazer sentido juntos.
         </p>
-        <SiteLink to="/cotacao" arrow class="mt-8 text-sm font-bold text-site-green hover:text-site-red">
+        <SiteLink to="/supermercados" arrow class="mt-8 text-sm font-bold text-site-green hover:text-site-red">
           Ver como funciona
         </SiteLink>
       </div>

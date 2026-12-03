@@ -11,7 +11,7 @@ const quote = useQuote()
 const nav: { label: string, to?: string }[] = [
   { label: 'Produtos', to: '/produtos' },
   { label: 'Faisão Select', to: '/faisao-select' },
-  { label: 'Para supermercados', to: '/#supermercados' },
+  { label: 'Para supermercados', to: '/supermercados' },
   { label: 'Empresa', to: '/empresa' },
   { label: 'Conteúdos' },
 ]
@@ -84,7 +84,7 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
             Converse
           </p>
           <ul class="mt-4 space-y-3 text-sm text-site-ink/80">
-            <li><SiteLink to="/#supermercados" class="hover:text-site-red">Fornecimento para supermercados</SiteLink></li>
+            <li><SiteLink to="/supermercados" class="hover:text-site-red">Fornecimento para supermercados</SiteLink></li>
             <li><SiteLink to="/cotacao" class="hover:text-site-red">Preparar uma cotação</SiteLink></li>
             <li><a :href="portalUrl" class="hover:text-site-red">Área do cliente</a></li>
             <li><SiteLink>Instagram</SiteLink></li>
