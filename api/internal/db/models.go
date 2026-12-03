@@ -599,8 +599,9 @@ type Session struct {
 }
 
 type SiteItem struct {
-	ID           int64
-	Name         string
+	ID int64
+	// Nome no site; vazio = o nome do produto (nome, variedade e classificação)
+	Name         *string
 	Category     string
 	Description  *string
 	SelectOption bool
@@ -610,6 +611,7 @@ type SiteItem struct {
 	Version      int32
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	ProductID    int64
 }
 
 type SiteSync struct {

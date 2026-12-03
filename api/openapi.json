@@ -2168,6 +2168,60 @@
         ],
         "type": "object"
       },
+      "CreateInputBody4": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateInputBody4.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Shown on the site (empty = true)",
+            "type": "boolean"
+          },
+          "category": {
+            "enum": [
+              "fruit",
+              "exotic",
+              "egg"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "faisaozinho",
+              "select"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Own name on the site (empty = the product name)",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "selectOption": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "productId",
+          "category"
+        ],
+        "type": "object"
+      },
       "CreateUserInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4598,12 +4652,20 @@
             },
             "type": "array"
           },
+          "products": {
+            "description": "Active products not on the site yet",
+            "items": {
+              "$ref": "#/components/schemas/OffSiteProduct"
+            },
+            "type": "array"
+          },
           "sync": {
             "$ref": "#/components/schemas/SiteSync"
           }
         },
         "required": [
           "items",
+          "products",
           "sync"
         ],
         "type": "object"
@@ -5887,6 +5949,28 @@
           "kind",
           "amount",
           "reason"
+        ],
+        "type": "object"
+      },
+      "OffSiteProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "Product category (fruit, vegetable, leafy, egg, other)",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category"
         ],
         "type": "object"
       },
@@ -10005,6 +10089,10 @@
               "null"
             ]
           },
+          "displayName": {
+            "description": "The name shown on the site",
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -10021,11 +10109,27 @@
             ]
           },
           "name": {
-            "type": "string"
+            "description": "Own name on the site (null = the product name)",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "position": {
             "format": "int32",
             "type": "integer"
+          },
+          "productActive": {
+            "description": "An inactive product is not shown on the site",
+            "type": "boolean"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "description": "Name, variety and grade of the product",
+            "type": "string"
           },
           "selectOption": {
             "description": "Can be quoted in the Faisão Select line",
@@ -10038,7 +10142,11 @@
         },
         "required": [
           "id",
+          "productId",
+          "productName",
+          "productActive",
           "name",
+          "displayName",
           "category",
           "description",
           "selectOption",
@@ -10046,56 +10154,6 @@
           "position",
           "active",
           "version"
-        ],
-        "type": "object"
-      },
-      "SiteItemFields": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "examples": [
-              "https://example.com/schemas/SiteItemFields.json"
-            ],
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "active": {
-            "description": "Shown on the site (empty = true)",
-            "type": "boolean"
-          },
-          "category": {
-            "enum": [
-              "fruit",
-              "exotic",
-              "egg"
-            ],
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 200,
-            "type": "string"
-          },
-          "line": {
-            "enum": [
-              "faisaozinho",
-              "select"
-            ],
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 60,
-            "minLength": 2,
-            "type": "string"
-          },
-          "selectOption": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "name",
-          "category"
         ],
         "type": "object"
       },
@@ -12259,8 +12317,8 @@
             "type": "string"
           },
           "name": {
+            "description": "Own name on the site (empty = the product name)",
             "maxLength": 60,
-            "minLength": 2,
             "type": "string"
           },
           "selectOption": {
@@ -12274,7 +12332,6 @@
         },
         "required": [
           "version",
-          "name",
           "category"
         ],
         "type": "object"
@@ -18937,7 +18994,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SiteItemFields"
+                "$ref": "#/components/schemas/CreateInputBody4"
               }
             }
           },

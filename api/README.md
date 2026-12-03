@@ -503,19 +503,23 @@ receber e a tabela de preços do dia vêm nas próximas etapas.
 O site institucional roda numa **VPS** (app `site/`), fora do box. O box não
 recebe conexões da internet para isso: é ele que **envia** o catálogo.
 
-- `site_items`: o que aparece em `/produtos` no site (nome, categoria
-  frutas/exóticas/ovos, descrição curta, se tem opção Faisão Select, se é uma
-  linha própria, ordem, visível ou não). **Não é** o cadastro de produtos do
-  sistema: o site mostra a vitrine comercial (sem preço nem estoque); os
-  nomes podem ser mais genéricos ("Uva") que os do estoque.
+- `site_items`: quais **produtos do cadastro** aparecem em `/produtos` no
+  site (um item por produto, `product_id` único) e o que só o site precisa:
+  categoria no site (frutas/exóticas/ovos), descrição curta, opção Faisão
+  Select, linha própria, ordem e visível ou não. O nome é o do produto
+  (nome, variedade e classificação) e acompanha o cadastro; `name` é um nome
+  próprio opcional para o site ("Maçã" em vez de "Maçã Gala Extra"). Produto
+  inativo sai do site sozinho. O `id` enviado ao site é o do **produto**.
 - `Pusher` (sobe com a API quando `SITE_URL` e `SITE_TOKEN` estão
-  configurados): a cada minuto calcula o hash dos itens visíveis e, se mudou
+  configurados): a cada minuto calcula o hash dos itens visíveis (por isso
+  renomear ou inativar um produto chega ao site em até um minuto) e, se mudou
   (ou passaram 30 min), faz `PUT {SITE_URL}/api/catalog` com
   `Authorization: Bearer SITE_TOKEN`. Salvar um item chama `Kick()` e envia
   logo. Resultado em `site_sync` (uma linha: último envio, último erro), que
   a tela mostra; o erro é gravado numa transação própria para não se perder.
-- Rotas (permissão `site.edit`, do gerente): `GET /site/items` (itens +
-  situação do envio), `POST /site/items`, `PUT /site/items/{id}` (com
+- Rotas (permissão `site.edit`, do gerente): `GET /site/items` (itens, os
+  produtos ativos que ainda não estão no site e a situação do envio),
+  `POST /site/items` (com `productId`), `PUT /site/items/{id}` (com
   `version`), `PUT /site/items-order` (todos os ids na nova ordem) e
   `POST /site/push` (envia já; 409 se não configurado, 502 com o motivo se o
   site não respondeu).

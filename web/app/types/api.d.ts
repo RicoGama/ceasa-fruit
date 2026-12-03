@@ -2688,6 +2688,26 @@ export interface components {
             items: components["schemas"]["WebOrderItemInput"][];
             notes?: string;
         };
+        CreateInputBody4: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateInputBody4.json
+             */
+            readonly $schema?: string;
+            /** @description Shown on the site (empty = true) */
+            active?: boolean;
+            /** @enum {string} */
+            category: "fruit" | "exotic" | "egg";
+            description?: string;
+            /** @enum {string} */
+            line?: "faisaozinho" | "select";
+            /** @description Own name on the site (empty = the product name) */
+            name?: string;
+            /** Format: int64 */
+            productId: number;
+            selectOption?: boolean;
+        };
         CreateUserInputBody: {
             /**
              * Format: uri
@@ -3566,6 +3586,8 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["SiteItem"][];
+            /** @description Active products not on the site yet */
+            products: components["schemas"]["OffSiteProduct"][];
             sync: components["schemas"]["SiteSync"];
         };
         ListCustomersOutputBody: {
@@ -4051,6 +4073,13 @@ export interface components {
             /** @enum {string} */
             kind: "supply" | "withdrawal";
             reason: string;
+        };
+        OffSiteProduct: {
+            /** @description Product category (fruit, vegetable, leafy, egg, other) */
+            category: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         OpenInputBody: {
             /**
@@ -5495,6 +5524,8 @@ export interface components {
             /** @enum {string} */
             category: "fruit" | "exotic" | "egg";
             description: string | null;
+            /** @description The name shown on the site */
+            displayName: string;
             /** Format: int64 */
             id: number;
             /**
@@ -5502,30 +5533,20 @@ export interface components {
              * @enum {string|null}
              */
             line: "faisaozinho" | "select" | null;
-            name: string;
+            /** @description Own name on the site (null = the product name) */
+            name: string | null;
             /** Format: int32 */
             position: number;
+            /** @description An inactive product is not shown on the site */
+            productActive: boolean;
+            /** Format: int64 */
+            productId: number;
+            /** @description Name, variety and grade of the product */
+            productName: string;
             /** @description Can be quoted in the Faisão Select line */
             selectOption: boolean;
             /** Format: int32 */
             version: number;
-        };
-        SiteItemFields: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/SiteItemFields.json
-             */
-            readonly $schema?: string;
-            /** @description Shown on the site (empty = true) */
-            active?: boolean;
-            /** @enum {string} */
-            category: "fruit" | "exotic" | "egg";
-            description?: string;
-            /** @enum {string} */
-            line?: "faisaozinho" | "select";
-            name: string;
-            selectOption?: boolean;
         };
         SiteSync: {
             /** @description SITE_URL and SITE_TOKEN are set */
@@ -6297,7 +6318,8 @@ export interface components {
             description?: string;
             /** @enum {string} */
             line?: "faisaozinho" | "select";
-            name: string;
+            /** @description Own name on the site (empty = the product name) */
+            name?: string;
             selectOption?: boolean;
             /** Format: int32 */
             version: number;
@@ -10067,7 +10089,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SiteItemFields"];
+                "application/json": components["schemas"]["CreateInputBody4"];
             };
         };
         responses: {

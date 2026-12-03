@@ -49,94 +49,126 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 		pusher = &site.Pusher{DB: postgres.NewDB(d.Pool), URL: vpsSrv.URL, Token: "token-do-site", Logger: slog.New(slog.DiscardHandler)}
 		d.SitePusher = pusher
 	})
-	resetDatabase(t, env.pool)
+	resetDatabase(t, env.pool) // produtos (e itens do site, em cascata) zerados
 	ctx := t.Context()
-	for _, q := range []string{
-		"UPDATE site_sync SET last_hash = NULL, last_success_at = NULL, last_error = NULL",
-		"DELETE FROM site_items WHERE name = 'Ovos brancos'",
-		"UPDATE site_items SET active = true, version = 1, position = CASE name WHEN 'Maçã' THEN 10 WHEN 'Maçãs Faisãozinho' THEN 20 ELSE position END",
-	} {
-		if _, err := env.pool.Exec(ctx, q); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := env.pool.Exec(ctx, "UPDATE site_sync SET last_hash = NULL, last_success_at = NULL, last_error = NULL"); err != nil {
+		t.Fatal(err)
 	}
 	createAdmin(t, env.pool, "admin@test.com", "admin-password")
 	admin := newClient(t, env.srv.URL)
 	admin.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "admin@test.com", "password": "admin-password"}, nil)
 
+	type product struct {
+		ID int64 `json:"id"`
+	}
+	var gala, ovos, alface product
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Maçã", "variety": "Gala", "grade": "Extra", "category": "fruit", "stockUnit": "box"}, &gala)
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Ovos brancos", "category": "egg", "stockUnit": "tray"}, &ovos)
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Alface", "category": "leafy", "stockUnit": "box"}, &alface)
+
 	type item struct {
 		ID           int64   `json:"id"`
-		Name         string  `json:"name"`
+		ProductID    int64   `json:"productId"`
+		Name         *string `json:"name"`
+		DisplayName  string  `json:"displayName"`
 		SelectOption bool    `json:"selectOption"`
-		Line         *string `json:"line"`
 		Active       bool    `json:"active"`
 		Version      int32   `json:"version"`
 	}
 	var list struct {
-		Items []item `json:"items"`
-		Sync  struct {
+		Items    []item `json:"items"`
+		Products []struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		} `json:"products"`
+		Sync struct {
 			Configured bool    `json:"configured"`
 			Pending    bool    `json:"pending"`
 			LastError  *string `json:"lastError"`
 		} `json:"sync"`
 	}
+	// Catálogo vazio; os produtos ativos aparecem para escolher.
 	admin.expect(http.StatusOK, "GET", "/site/items", nil, &list)
-	// Vem com os itens do layout do designer.
-	if len(list.Items) < 27 || list.Items[0].Name != "Maçã" || !list.Items[0].SelectOption || list.Items[1].Line == nil ||
-		!list.Sync.Configured || !list.Sync.Pending {
-		t.Fatalf("seed: %d items, %+v", len(list.Items), list.Sync)
+	if len(list.Items) != 0 || len(list.Products) != 3 || list.Products[2].Name != "Ovos brancos" || !list.Sync.Configured {
+		t.Fatalf("start: %+v", list)
 	}
 
-	// --- Envio para a VPS ------------------------------------------------------------
+	// --- Pôr produtos no site --------------------------------------------------------
+	var maca, ovo item
+	admin.expect(http.StatusCreated, "POST", "/site/items", map[string]any{
+		"productId": gala.ID, "category": "fruit", "description": "Gala e Fuji.", "selectOption": true,
+	}, &maca)
+	if maca.DisplayName != "Maçã Gala Extra" || maca.Name != nil || maca.ProductID != gala.ID {
+		t.Fatalf("created: %+v", maca)
+	}
+	admin.expect(http.StatusCreated, "POST", "/site/items", map[string]any{"productId": ovos.ID, "name": "  ", "category": "egg"}, &ovo)
+	admin.expect(http.StatusConflict, "POST", "/site/items", map[string]any{"productId": gala.ID, "category": "fruit"}, nil)
+	admin.expect(http.StatusUnprocessableEntity, "POST", "/site/items", map[string]any{"productId": 999999, "category": "fruit"}, nil)
+	admin.expect(http.StatusOK, "GET", "/site/items", nil, &list)
+	if len(list.Items) != 2 || len(list.Products) != 1 || list.Products[0].ID != alface.ID || !list.Sync.Pending {
+		t.Fatalf("after adding: %d items, %+v", len(list.Items), list.Products)
+	}
+
+	// --- Envio para a VPS: o id é o do produto -------------------------------------------
 	if err := pusher.PushOnce(ctx, false); err != nil {
 		t.Fatal(err)
 	}
-	if vps.calls != 1 || len(vps.catalog.Items) != len(list.Items) || vps.catalog.Hash == "" {
-		t.Fatalf("push: %d calls, %d items", vps.calls, len(vps.catalog.Items))
+	if vps.calls != 1 || len(vps.catalog.Items) != 2 || vps.catalog.Items[0].ID != gala.ID || vps.catalog.Items[0].Name != "Maçã Gala Extra" {
+		t.Fatalf("push: %d calls, %+v", vps.calls, vps.catalog.Items)
 	}
 	// Sem mudança, não reenvia.
 	if err := pusher.PushOnce(ctx, false); err != nil || vps.calls != 1 {
 		t.Fatalf("unchanged catalog sent again: %d %v", vps.calls, err)
 	}
 
-	// --- Alterar: inativo sai do site; o envio fica pendente ----------------------------
-	first := list.Items[0]
+	// --- Nome próprio no site; versão velha recusada ----------------------------------------
 	var upd item
-	admin.expect(http.StatusOK, "PUT", fmt.Sprintf("/site/items/%d", first.ID), map[string]any{
-		"name": "Maçã", "category": "fruit", "description": "Gala e Fuji.", "selectOption": true, "active": false, "version": first.Version,
+	admin.expect(http.StatusOK, "PUT", fmt.Sprintf("/site/items/%d", maca.ID), map[string]any{
+		"name": "Maçã", "category": "fruit", "selectOption": true, "version": maca.Version,
 	}, &upd)
-	admin.expect(http.StatusConflict, "PUT", fmt.Sprintf("/site/items/%d", first.ID), map[string]any{
-		"name": "Maçã", "category": "fruit", "selectOption": true, "active": true, "version": first.Version,
+	if upd.DisplayName != "Maçã" {
+		t.Fatalf("own name: %+v", upd)
+	}
+	admin.expect(http.StatusConflict, "PUT", fmt.Sprintf("/site/items/%d", maca.ID), map[string]any{
+		"category": "fruit", "version": maca.Version,
 	}, nil)
-	var created item
-	admin.expect(http.StatusCreated, "POST", "/site/items", map[string]any{"name": "Ovos brancos", "category": "egg"}, &created)
-	admin.expect(http.StatusConflict, "POST", "/site/items", map[string]any{"name": "ovos BRANCOS", "category": "egg", "active": true}, nil)
-	admin.expect(http.StatusOK, "GET", "/site/items", nil, &list)
-	if !list.Sync.Pending {
-		t.Fatal("changes must leave the push pending")
+
+	// --- Renomear o produto muda o site (quando não tem nome próprio) ----------------------
+	if _, err := env.pool.Exec(ctx, "UPDATE products SET name = 'Ovos vermelhos' WHERE id = $1", ovos.ID); err != nil {
+		t.Fatal(err)
 	}
 	if err := pusher.PushOnce(ctx, false); err != nil {
 		t.Fatal(err)
 	}
-	names := []string{}
-	for _, it := range vps.catalog.Items {
-		names = append(names, it.Name)
-	}
-	joined := strings.Join(names, "|")
-	if vps.calls != 2 || strings.Contains(joined, "Maçã|") || !strings.Contains(joined, "Ovos brancos") {
-		t.Fatalf("second push: %d calls, %s", vps.calls, joined)
+	if vps.calls != 2 || vps.catalog.Items[0].Name != "Maçã" || vps.catalog.Items[1].Name != "Ovos vermelhos" {
+		t.Fatalf("rename: %+v", vps.catalog.Items)
 	}
 
-	// --- Reordenar --------------------------------------------------------------------
-	ids := []int64{created.ID}
-	for _, it := range list.Items {
-		if it.ID != created.ID {
-			ids = append(ids, it.ID)
-		}
+	// --- Produto inativado sai do site; item tirado do site também ---------------------------
+	admin.expect(http.StatusNoContent, "DELETE", fmt.Sprintf("/products/%d", ovos.ID), nil, nil)
+	if err := pusher.PushOnce(ctx, false); err != nil {
+		t.Fatal(err)
 	}
-	admin.expect(http.StatusOK, "PUT", "/site/items-order", map[string]any{"ids": ids}, &list)
-	if list.Items[0].ID != created.ID {
-		t.Fatalf("order: %+v", list.Items[0])
+	if len(vps.catalog.Items) != 1 || vps.catalog.Items[0].ID != gala.ID {
+		t.Fatalf("inactive product still on the site: %+v", vps.catalog.Items)
+	}
+	admin.expect(http.StatusOK, "PUT", fmt.Sprintf("/site/items/%d", maca.ID), map[string]any{
+		"category": "fruit", "active": false, "version": upd.Version,
+	}, &upd)
+	if err := pusher.PushOnce(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(vps.catalog.Items) != 0 {
+		t.Fatalf("hidden item still on the site: %+v", vps.catalog.Items)
+	}
+	admin.expect(http.StatusOK, "PUT", fmt.Sprintf("/site/items/%d", maca.ID), map[string]any{
+		"category": "fruit", "version": upd.Version,
+	}, &upd)
+
+	// --- Reordenar --------------------------------------------------------------------
+	admin.expect(http.StatusOK, "PUT", "/site/items-order", map[string]any{"ids": []int64{ovo.ID, maca.ID}}, &list)
+	if list.Items[0].ID != ovo.ID {
+		t.Fatalf("order: %+v", list.Items)
 	}
 
 	// --- Site fora do ar: o erro aparece na tela, e o botão "enviar agora" avisa -----------
@@ -150,8 +182,8 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 	}
 	vps.fail = false
 	admin.expect(http.StatusOK, "POST", "/site/push", nil, &list)
-	if list.Sync.LastError != nil || list.Sync.Pending || vps.catalog.Items[0].Name != "Ovos brancos" {
-		t.Fatalf("after recovery: %+v", list.Sync)
+	if list.Sync.LastError != nil || list.Sync.Pending || len(vps.catalog.Items) != 1 || vps.catalog.Items[0].Name != "Maçã Gala Extra" {
+		t.Fatalf("after recovery: %+v %+v", list.Sync, vps.catalog.Items)
 	}
 
 	// Sem a permissão: nada.

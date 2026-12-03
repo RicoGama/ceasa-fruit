@@ -244,7 +244,7 @@ type Querier interface {
 	// Carrega o que uma requisição autenticada precisa numa consulta só,
 	// inclusive as permissões do papel: mudar um papel vale na próxima requisição.
 	GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error)
-	GetSiteItem(ctx context.Context, id int64) (SiteItem, error)
+	GetSiteItem(ctx context.Context, id int64) (GetSiteItemRow, error)
 	GetSiteSync(ctx context.Context) (SiteSync, error)
 	GetStockEntry(ctx context.Context, id int64) (GetStockEntryRow, error)
 	GetStockLocation(ctx context.Context, id int64) (StockLocation, error)
@@ -270,7 +270,8 @@ type Querier interface {
 	LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error)
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
-	ListActiveSiteItems(ctx context.Context) ([]SiteItem, error)
+	// Só o que aparece no site: item visível e produto ativo.
+	ListActiveSiteItems(ctx context.Context) ([]ListActiveSiteItemsRow, error)
 	// Histórico geral (tela do administrador), com filtros.
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	// Histórico de alterações (migration 00013).
@@ -336,6 +337,8 @@ type Querier interface {
 	// Quem fornece este produto (preferidos primeiro).
 	ListProductSuppliers(ctx context.Context, productID int64) ([]ListProductSuppliersRow, error)
 	ListProducts(ctx context.Context, arg ListProductsParams) ([]Product, error)
+	// Produtos ativos que ainda não estão no catálogo do site.
+	ListProductsOffSite(ctx context.Context) ([]ListProductsOffSiteRow, error)
 	// Contas a receber ---------------------------------------------------------------
 	// Parcelas das vendas não canceladas. due_state: open (em aberto), overdue
 	// (vencidas), paid (quitadas), vazio = todas.
@@ -351,8 +354,9 @@ type Querier interface {
 	ListSaleStockItems(ctx context.Context, saleID int64) ([]ListSaleStockItemsRow, error)
 	ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error)
 	ListSessionReceipts(ctx context.Context, sessionID *int64) ([]ListSessionReceiptsRow, error)
-	// Catálogo do site institucional.
-	ListSiteItems(ctx context.Context) ([]SiteItem, error)
+	// Catálogo do site institucional: cada item é um produto do cadastro.
+	// display_name: o nome no site (próprio ou o do produto).
+	ListSiteItems(ctx context.Context) ([]ListSiteItemsRow, error)
 	ListStockEntries(ctx context.Context, maxRows int32) ([]ListStockEntriesRow, error)
 	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
 	ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error)

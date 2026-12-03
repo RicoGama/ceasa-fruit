@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import type { SiteItem, SiteSync } from '~/types'
+import type { OffSiteProduct, SiteItem, SiteSync } from '~/types'
 
 definePageMeta({ layout: 'dashboard', permission: 'site.edit' })
 useHead({ title: 'Catálogo do site · CEASA Fruit' })
 
 // O que aparece na página de produtos do site (que fica numa VPS, fora do
-// box). O sistema envia o catálogo para o site sozinho quando algo muda
+// box). Cada item é um produto do cadastro: aqui se escolhe quais aparecem e
+// o que só o site precisa (categoria, descrição, opção Select). O nome vem do
+// produto, a menos que se dê um nome próprio para o site. O sistema envia o catálogo para o site sozinho quando algo muda
 // (api/internal/site); aqui também dá para mandar na hora.
 
 const api = useApi()
@@ -13,10 +15,12 @@ const toast = useToast()
 
 const { data, refresh } = await useAsyncData('site-items', async () => {
   const { data } = await api.GET('/site/items')
-  return data ?? { items: [] as SiteItem[], sync: null as SiteSync | null }
+  return data ?? { items: [] as SiteItem[], products: [] as OffSiteProduct[], sync: null as SiteSync | null }
 })
 useLiveRefresh('site', refresh)
+useLiveRefresh('products', refresh) // nome do produto mudou, produto novo...
 const items = computed(() => data.value?.items ?? [])
+const offSite = computed(() => data.value?.products ?? [])
 const sync = computed(() => data.value?.sync ?? null)
 
 const categoryFilter = ref<'all' | SiteItem['category']>('all')
@@ -25,7 +29,7 @@ const categoryTabs = [
   ...toOptions(siteCategoryLabels),
 ]
 const shown = computed(() => items.value.filter(i => categoryFilter.value === 'all' || i.category === categoryFilter.value))
-const activeCount = computed(() => items.value.filter(i => i.active).length)
+const activeCount = computed(() => items.value.filter(i => i.active && i.productActive).length)
 
 // --- Situação do envio -----------------------------------------------------------------
 const dateTime = (s?: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')
@@ -83,6 +87,7 @@ async function move(item: SiteItem, dir: -1 | 1) {
 const open = ref(false)
 const editing = ref<SiteItem | null>(null)
 const form = reactive({
+  productId: undefined as number | undefined,
   name: '',
   category: 'fruit' as SiteItem['category'],
   description: '',
@@ -92,12 +97,22 @@ const form = reactive({
 })
 const lineOptions = [{ label: 'Não (produto avulso)', value: 'none' }, ...toOptions(siteLineLabels)]
 const categoryOptions = toOptions(siteCategoryLabels)
+const productOptions = computed(() => offSite.value.map(p => ({ label: p.name, value: p.id })))
 const saving = ref(false)
 const formError = ref('')
+
+// Produto escolhido: a categoria do site acompanha a do cadastro (ovos → Ovos).
+watch(() => form.productId, (id) => {
+  if (editing.value || !id) return
+  const p = offSite.value.find(x => x.id === id)
+  if (p) form.category = p.category === 'egg' ? 'egg' : categoryFilter.value === 'exotic' ? 'exotic' : 'fruit'
+})
+const productName = computed(() => editing.value?.productName ?? offSite.value.find(p => p.id === form.productId)?.name ?? '')
 
 function startNew() {
   editing.value = null
   Object.assign(form, {
+    productId: undefined,
     name: '',
     category: categoryFilter.value === 'all' ? 'fruit' : categoryFilter.value,
     description: '', selectOption: false, line: 'none', active: true,
@@ -109,7 +124,7 @@ function startNew() {
 function startEdit(i: SiteItem) {
   editing.value = i
   Object.assign(form, {
-    name: i.name, category: i.category, description: i.description ?? '',
+    productId: i.productId, name: i.name ?? '', category: i.category, description: i.description ?? '',
     selectOption: i.selectOption, line: i.line ?? 'none', active: i.active,
   })
   formError.value = ''
@@ -118,13 +133,13 @@ function startEdit(i: SiteItem) {
 
 async function save() {
   formError.value = ''
-  if (form.name.trim().length < 2) {
-    formError.value = 'Informe o nome do item'
+  if (!editing.value && !form.productId) {
+    formError.value = 'Escolha o produto'
     return
   }
   saving.value = true
   const body = {
-    name: form.name.trim(),
+    name: form.name.trim() || undefined,
     category: form.category,
     description: form.description.trim() || undefined,
     selectOption: form.selectOption,
@@ -134,13 +149,13 @@ async function save() {
   const it = editing.value
   const { error } = it
     ? await api.PUT('/site/items/{id}', { params: { path: { id: it.id } }, body: { ...body, version: it.version } })
-    : await api.POST('/site/items', { body })
+    : await api.POST('/site/items', { body: { ...body, productId: form.productId! } })
   saving.value = false
   if (error) {
     formError.value = apiErrorMessage(error)
     return
   }
-  toast.add({ title: it ? 'Item atualizado' : 'Item incluído no catálogo', description: 'Vai para o site em até um minuto.', color: 'success' })
+  toast.add({ title: it ? 'Item atualizado' : 'Produto incluído no site', description: 'Vai para o site em até um minuto.', color: 'success' })
   open.value = false
   await refresh()
 }
@@ -149,7 +164,7 @@ async function toggleActive(i: SiteItem) {
   const { error } = await api.PUT('/site/items/{id}', {
     params: { path: { id: i.id } },
     body: {
-      name: i.name, category: i.category, description: i.description ?? undefined,
+      name: i.name ?? undefined, category: i.category, description: i.description ?? undefined,
       selectOption: i.selectOption, line: i.line ?? undefined, active: !i.active, version: i.version,
     },
   })
@@ -165,7 +180,7 @@ async function toggleActive(i: SiteItem) {
     <template #header>
       <AppNavbar>
         <template #right>
-          <UButton label="Novo item" icon="i-lucide-plus" @click="startNew" />
+          <UButton label="Pôr produto no site" icon="i-lucide-plus" :disabled="!offSite.length" @click="startNew" />
         </template>
       </AppNavbar>
     </template>
@@ -214,11 +229,15 @@ async function toggleActive(i: SiteItem) {
                 />
               </div>
               <div class="min-w-0 flex-1">
-                <p class="flex flex-wrap items-center gap-2 font-medium" :class="i.active ? 'text-highlighted' : 'text-muted line-through'">
-                  {{ i.name }}
+                <p class="flex flex-wrap items-center gap-2 font-medium" :class="i.active && i.productActive ? 'text-highlighted' : 'text-muted line-through'">
+                  {{ i.displayName }}
                   <UBadge v-if="i.selectOption" label="Opção Select" color="primary" variant="subtle" size="sm" />
                   <UBadge v-if="i.line" :label="`Linha ${siteLineLabels[i.line]}`" color="warning" variant="subtle" size="sm" />
                   <UBadge v-if="!i.active" label="Fora do site" color="neutral" variant="subtle" size="sm" class="no-underline" />
+                  <UBadge v-else-if="!i.productActive" label="Produto inativo" color="neutral" variant="subtle" size="sm" class="no-underline" />
+                </p>
+                <p v-if="i.name" class="text-xs text-dimmed">
+                  Produto: {{ i.productName }}
                 </p>
                 <p class="text-sm text-muted">
                   {{ siteCategoryLabels[i.category] }}<template v-if="i.description">
@@ -227,7 +246,7 @@ async function toggleActive(i: SiteItem) {
                 </p>
               </div>
               <div class="flex basis-full justify-end gap-1 sm:basis-auto">
-                <AuditHistoryButton entity-type="site_item" :entity-id="i.id" :title="i.name" />
+                <AuditHistoryButton entity-type="site_item" :entity-id="i.id" :title="i.displayName" />
                 <UButton label="Editar" size="sm" color="neutral" variant="ghost" icon="i-lucide-pencil" @click="startEdit(i)" />
                 <UButton
                   :label="i.active ? 'Tirar do site' : 'Voltar ao site'"
@@ -241,18 +260,38 @@ async function toggleActive(i: SiteItem) {
               </div>
             </li>
           </ul>
-          <p v-if="!shown.length" class="py-6 text-center text-sm text-muted">
-            Nenhum item nesta categoria ainda.
-          </p>
+          <div v-if="!shown.length" class="py-8 text-center text-sm text-muted" data-testid="site-empty">
+            <template v-if="items.length">
+              Nenhum produto nesta categoria do site.
+            </template>
+            <template v-else-if="offSite.length">
+              Nenhum produto no site ainda. Use <strong>Pôr produto no site</strong> para escolher os produtos do cadastro que aparecem lá.
+            </template>
+            <template v-else>
+              O site mostra produtos do cadastro.
+              <ULink to="/app/products" class="text-primary">Cadastre os produtos</ULink> e depois escolha aqui quais aparecem no site.
+            </template>
+          </div>
         </UPageCard>
       </div>
 
-      <UModal v-model:open="open" :title="editing ? `Editar “${editing.name}”` : 'Novo item do catálogo'">
+      <UModal v-model:open="open" :title="editing ? `Editar “${editing.displayName}” no site` : 'Pôr produto no site'">
         <template #body>
           <form id="site-item-form" class="space-y-4" @submit.prevent="save">
+            <UFormField v-if="!editing" label="Produto" required>
+              <USelectMenu
+                v-model="form.productId"
+                :items="productOptions"
+                value-key="value"
+                placeholder="Escolha um produto do cadastro"
+                :search-input="{ placeholder: 'Buscar produto' }"
+                class="w-full"
+                data-testid="site-product"
+              />
+            </UFormField>
             <div class="grid gap-4 sm:grid-cols-2">
-              <UFormField label="Nome" required>
-                <UInput v-model="form.name" placeholder="Ex.: Pitaya" class="w-full" />
+              <UFormField label="Nome no site" hint="Opcional" :description="editing ? `Produto: ${editing.productName}` : undefined">
+                <UInput v-model="form.name" :placeholder="productName || 'O nome do produto'" class="w-full" />
               </UFormField>
               <UFormField label="Categoria no site">
                 <USelect v-model="form.category" :items="categoryOptions" class="w-full" />
@@ -266,6 +305,9 @@ async function toggleActive(i: SiteItem) {
             </UFormField>
             <UCheckbox v-model="form.selectOption" label="Pode ser cotado na linha Faisão Select" description="Mostra o botão “Cotar Faisão Select”." />
             <UCheckbox v-model="form.active" label="Aparece no site" />
+            <p class="text-xs text-muted">
+              Vazio, o nome no site é o do cadastro e acompanha as mudanças do produto. Use um nome próprio para algo mais simples (ex.: “Maçã” em vez de “Maçã Gala Extra”).
+            </p>
             <UAlert v-if="formError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="formError" />
           </form>
         </template>

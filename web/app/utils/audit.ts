@@ -346,6 +346,7 @@ export function auditFieldLabel(table: string, field: string) {
   if (table === 'check_movements' && field === 'party_id') return 'Fornecedor'
   if (table === 'stock_locations' && field === 'kind') return 'Tipo de local'
   if (table === 'site_items' && field === 'category') return 'Categoria no site'
+  if (table === 'site_items' && field === 'name') return 'Nome no site'
   return fieldLabels[field] ?? field
 }
 

@@ -7,10 +7,13 @@ package db
 
 import (
 	"context"
+	"time"
 )
 
 const auditSiteItemNames = `-- name: AuditSiteItemNames :many
-SELECT id, name FROM site_items WHERE id = ANY ($1::bigint[])
+SELECT s.id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS name
+FROM site_items s JOIN products p ON p.id = s.product_id
+WHERE s.id = ANY ($1::bigint[])
 `
 
 type AuditSiteItemNamesRow struct {
@@ -39,14 +42,15 @@ func (q *Queries) AuditSiteItemNames(ctx context.Context, ids []int64) ([]AuditS
 }
 
 const createSiteItem = `-- name: CreateSiteItem :one
-INSERT INTO site_items (name, category, description, select_option, line, position, active)
-VALUES ($1, $2, $3, $4, $5,
-        coalesce((SELECT max(position) FROM site_items), 0) + 10, $6)
+INSERT INTO site_items (product_id, name, category, description, select_option, line, position, active)
+VALUES ($1, $2, $3, $4, $5, $6,
+        coalesce((SELECT max(position) FROM site_items), 0) + 10, $7)
 RETURNING id
 `
 
 type CreateSiteItemParams struct {
-	Name         string
+	ProductID    int64
+	Name         *string
 	Category     string
 	Description  *string
 	SelectOption bool
@@ -56,6 +60,7 @@ type CreateSiteItemParams struct {
 
 func (q *Queries) CreateSiteItem(ctx context.Context, arg CreateSiteItemParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createSiteItem,
+		arg.ProductID,
 		arg.Name,
 		arg.Category,
 		arg.Description,
@@ -69,12 +74,33 @@ func (q *Queries) CreateSiteItem(ctx context.Context, arg CreateSiteItemParams) 
 }
 
 const getSiteItem = `-- name: GetSiteItem :one
-SELECT id, name, category, description, select_option, line, position, active, version, created_at, updated_at FROM site_items WHERE id = $1
+SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
+       coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
+FROM site_items s JOIN products p ON p.id = s.product_id
+WHERE s.id = $1
 `
 
-func (q *Queries) GetSiteItem(ctx context.Context, id int64) (SiteItem, error) {
+type GetSiteItemRow struct {
+	ID            int64
+	Name          *string
+	Category      string
+	Description   *string
+	SelectOption  bool
+	Line          *string
+	Position      int32
+	Active        bool
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	ProductID     int64
+	ProductName   string
+	ProductActive bool
+	DisplayName   string
+}
+
+func (q *Queries) GetSiteItem(ctx context.Context, id int64) (GetSiteItemRow, error) {
 	row := q.db.QueryRow(ctx, getSiteItem, id)
-	var i SiteItem
+	var i GetSiteItemRow
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
@@ -87,6 +113,10 @@ func (q *Queries) GetSiteItem(ctx context.Context, id int64) (SiteItem, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ProductID,
+		&i.ProductName,
+		&i.ProductActive,
+		&i.DisplayName,
 	)
 	return i, err
 }
@@ -110,18 +140,38 @@ func (q *Queries) GetSiteSync(ctx context.Context) (SiteSync, error) {
 }
 
 const listActiveSiteItems = `-- name: ListActiveSiteItems :many
-SELECT id, name, category, description, select_option, line, position, active, version, created_at, updated_at FROM site_items WHERE active ORDER BY position, lower(name)
+SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
+FROM site_items s JOIN products p ON p.id = s.product_id
+WHERE s.active AND p.active
+ORDER BY s.position, lower(coalesce(s.name, p.name))
 `
 
-func (q *Queries) ListActiveSiteItems(ctx context.Context) ([]SiteItem, error) {
+type ListActiveSiteItemsRow struct {
+	ID           int64
+	Name         *string
+	Category     string
+	Description  *string
+	SelectOption bool
+	Line         *string
+	Position     int32
+	Active       bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ProductID    int64
+	DisplayName  string
+}
+
+// Só o que aparece no site: item visível e produto ativo.
+func (q *Queries) ListActiveSiteItems(ctx context.Context) ([]ListActiveSiteItemsRow, error) {
 	rows, err := q.db.Query(ctx, listActiveSiteItems)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SiteItem
+	var items []ListActiveSiteItemsRow
 	for rows.Next() {
-		var i SiteItem
+		var i ListActiveSiteItemsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -134,7 +184,43 @@ func (q *Queries) ListActiveSiteItems(ctx context.Context) ([]SiteItem, error) {
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ProductID,
+			&i.DisplayName,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductsOffSite = `-- name: ListProductsOffSite :many
+SELECT p.id, concat_ws(' ', p.name, p.variety, p.grade)::text AS name, p.category
+FROM products p
+WHERE p.active AND NOT EXISTS (SELECT 1 FROM site_items s WHERE s.product_id = p.id)
+ORDER BY lower(p.name), lower(coalesce(p.variety, '')), lower(coalesce(p.grade, ''))
+`
+
+type ListProductsOffSiteRow struct {
+	ID       int64
+	Name     string
+	Category string
+}
+
+// Produtos ativos que ainda não estão no catálogo do site.
+func (q *Queries) ListProductsOffSite(ctx context.Context) ([]ListProductsOffSiteRow, error) {
+	rows, err := q.db.Query(ctx, listProductsOffSite)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProductsOffSiteRow
+	for rows.Next() {
+		var i ListProductsOffSiteRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Category); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -147,19 +233,41 @@ func (q *Queries) ListActiveSiteItems(ctx context.Context) ([]SiteItem, error) {
 
 const listSiteItems = `-- name: ListSiteItems :many
 
-SELECT id, name, category, description, select_option, line, position, active, version, created_at, updated_at FROM site_items ORDER BY position, lower(name)
+SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
+       coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
+FROM site_items s JOIN products p ON p.id = s.product_id
+ORDER BY s.position, lower(coalesce(s.name, p.name))
 `
 
-// Catálogo do site institucional.
-func (q *Queries) ListSiteItems(ctx context.Context) ([]SiteItem, error) {
+type ListSiteItemsRow struct {
+	ID            int64
+	Name          *string
+	Category      string
+	Description   *string
+	SelectOption  bool
+	Line          *string
+	Position      int32
+	Active        bool
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	ProductID     int64
+	ProductName   string
+	ProductActive bool
+	DisplayName   string
+}
+
+// Catálogo do site institucional: cada item é um produto do cadastro.
+// display_name: o nome no site (próprio ou o do produto).
+func (q *Queries) ListSiteItems(ctx context.Context) ([]ListSiteItemsRow, error) {
 	rows, err := q.db.Query(ctx, listSiteItems)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SiteItem
+	var items []ListSiteItemsRow
 	for rows.Next() {
-		var i SiteItem
+		var i ListSiteItemsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
@@ -172,6 +280,10 @@ func (q *Queries) ListSiteItems(ctx context.Context) ([]SiteItem, error) {
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ProductID,
+			&i.ProductName,
+			&i.ProductActive,
+			&i.DisplayName,
 		); err != nil {
 			return nil, err
 		}
@@ -223,7 +335,7 @@ WHERE id = $7 AND version = $8
 `
 
 type UpdateSiteItemParams struct {
-	Name         string
+	Name         *string
 	Category     string
 	Description  *string
 	SelectOption bool

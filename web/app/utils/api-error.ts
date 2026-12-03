@@ -173,7 +173,7 @@ const translations: Record<string, string> = {
   // Locais de estoque
   'stock location not found': 'Local de estoque não encontrado',
   'a location with this name already exists': 'Já existe um local com este nome',
-  'an item with this name already exists': 'Já existe um item com este nome no catálogo',
+  'this product is already on the site': 'Este produto já está no catálogo do site',
   'the site address is not configured (SITE_URL, SITE_TOKEN)': 'O endereço do site não está configurado no servidor (SITE_URL e SITE_TOKEN)',
   'highest temperature must be above the lowest': 'A temperatura máxima precisa ser maior que a mínima',
   'there must always be a default location: mark another one as default first': 'Sempre há um local padrão: marque outro como padrão primeiro',

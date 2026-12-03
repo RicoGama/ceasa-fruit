@@ -34,10 +34,15 @@ import (
 // Tipos
 // ---------------------------------------------------------------------------
 
-// SiteItem: um item do catálogo do site.
+// SiteItem: um item do catálogo do site. Cada item é um produto do
+// cadastro; o nome no site é o do produto, a menos que tenha um próprio.
 type SiteItem struct {
-	ID           int64   `json:"id"`
-	Name         string  `json:"name"`
+	ID            int64   `json:"id"`
+	ProductID     int64   `json:"productId"`
+	ProductName   string  `json:"productName" doc:"Name, variety and grade of the product"`
+	ProductActive bool    `json:"productActive" doc:"An inactive product is not shown on the site"`
+	Name          *string `json:"name" doc:"Own name on the site (null = the product name)"`
+	DisplayName   string  `json:"displayName" doc:"The name shown on the site"`
 	Category     string  `json:"category" enum:"fruit,exotic,egg"`
 	Description  *string `json:"description"`
 	SelectOption bool    `json:"selectOption" doc:"Can be quoted in the Faisão Select line"`
@@ -49,7 +54,7 @@ type SiteItem struct {
 
 // SiteItemFields: o que se edita.
 type SiteItemFields struct {
-	Name         string  `json:"name" minLength:"2" maxLength:"60"`
+	Name         *string `json:"name,omitempty" maxLength:"60" doc:"Own name on the site (empty = the product name)"`
 	Category     string  `json:"category" enum:"fruit,exotic,egg"`
 	Description  *string `json:"description,omitempty" maxLength:"200"`
 	SelectOption bool    `json:"selectOption,omitempty"`
@@ -68,16 +73,29 @@ type SiteSync struct {
 	Pending       bool       `json:"pending" doc:"The catalog changed after the last successful push"`
 }
 
+// OffSiteProduct: produto ativo que ainda não está no site.
+type OffSiteProduct struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category" doc:"Product category (fruit, vegetable, leafy, egg, other)"`
+}
+
 type itemsOutput struct {
 	Body struct {
-		Items []SiteItem `json:"items"`
-		Sync  SiteSync   `json:"sync"`
+		Items    []SiteItem       `json:"items"`
+		Products []OffSiteProduct `json:"products" doc:"Active products not on the site yet"`
+		Sync     SiteSync         `json:"sync"`
 	}
 }
 
 type itemOutput struct{ Body SiteItem }
 
-type createInput struct{ Body SiteItemFields }
+type createInput struct {
+	Body struct {
+		ProductID int64 `json:"productId"`
+		SiteItemFields
+	}
+}
 
 type updateInput struct {
 	ID   int64 `path:"id"`
@@ -139,6 +157,14 @@ func (h *handler) list(ctx context.Context, _ *struct{}) (*itemsOutput, error) {
 		for _, r := range rows {
 			out.Body.Items = append(out.Body.Items, fromRow(r))
 		}
+		off, err := tx.ListProductsOffSite(ctx)
+		if err != nil {
+			return err
+		}
+		out.Body.Products = make([]OffSiteProduct, 0, len(off))
+		for _, p := range off {
+			out.Body.Products = append(out.Body.Products, OffSiteProduct{ID: p.ID, Name: p.Name, Category: p.Category})
+		}
 		out.Body.Sync, err = h.syncStatus(ctx, tx)
 		return err
 	})
@@ -149,17 +175,17 @@ func (h *handler) list(ctx context.Context, _ *struct{}) (*itemsOutput, error) {
 }
 
 func (h *handler) create(ctx context.Context, in *createInput) (*itemOutput, error) {
-	f := clean(in.Body)
+	f := clean(in.Body.SiteItemFields)
 	var out SiteItem
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
 		id, err := tx.CreateSiteItem(ctx, db.CreateSiteItemParams{
-			Name: f.Name, Category: f.Category, Description: f.Description, SelectOption: f.SelectOption, Line: f.Line, Active: f.Active == nil || *f.Active,
+			ProductID: in.Body.ProductID, Name: f.Name, Category: f.Category, Description: f.Description, SelectOption: f.SelectOption, Line: f.Line, Active: f.Active == nil || *f.Active,
 		})
 		if err != nil {
 			return mapError(err)
 		}
 		r, err := tx.GetSiteItem(ctx, id)
-		out = fromRow(r)
+		out = fromRow(db.ListSiteItemsRow(r))
 		return err
 	})
 	if err != nil {
@@ -187,7 +213,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*itemOutput, err
 			return postgres.StaleError()
 		}
 		r, err := tx.GetSiteItem(ctx, in.ID)
-		out = fromRow(r)
+		out = fromRow(db.ListSiteItemsRow(r))
 		return err
 	})
 	if err != nil {
@@ -241,28 +267,38 @@ func (h *handler) syncStatus(ctx context.Context, tx postgres.Tx) (SiteSync, err
 }
 
 func clean(f SiteItemFields) SiteItemFields {
-	f.Name = strings.TrimSpace(f.Name)
-	if f.Description != nil {
-		if d := strings.TrimSpace(*f.Description); d == "" {
-			f.Description = nil
-		} else {
-			f.Description = &d
-		}
-	}
+	f.Name = trimmed(f.Name)
+	f.Description = trimmed(f.Description)
 	return f
 }
 
-func fromRow(r db.SiteItem) SiteItem {
+// trimmed: tira os espaços; texto vazio vira nil.
+func trimmed(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	if t := strings.TrimSpace(*s); t != "" {
+		return &t
+	}
+	return nil
+}
+
+func fromRow(r db.ListSiteItemsRow) SiteItem {
 	return SiteItem{
-		ID: r.ID, Name: r.Name, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption,
+		ID: r.ID, ProductID: r.ProductID, ProductName: r.ProductName, ProductActive: r.ProductActive, Name: r.Name, DisplayName: r.DisplayName, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption,
 		Line: r.Line, Position: r.Position, Active: r.Active, Version: r.Version,
 	}
 }
 
 func mapError(err error) error {
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" {
-		return huma.Error409Conflict("an item with this name already exists")
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23505":
+			return huma.Error409Conflict("this product is already on the site")
+		case "23503":
+			return huma.Error422UnprocessableEntity("product not found")
+		}
 	}
 	return err
 }
@@ -278,7 +314,8 @@ type Catalog struct {
 	Items       []CatalogItem `json:"items"`
 }
 
-// CatalogItem: um item como o site mostra.
+// CatalogItem: um item como o site mostra. ID é o id do PRODUTO (a cotação
+// que vier do site já aponta para o produto do cadastro).
 type CatalogItem struct {
 	ID           int64   `json:"id"`
 	Name         string  `json:"name"`
@@ -296,7 +333,7 @@ func buildCatalog(ctx context.Context, tx postgres.Tx) (Catalog, error) {
 	c := Catalog{Items: make([]CatalogItem, 0, len(rows))}
 	for _, r := range rows {
 		c.Items = append(c.Items, CatalogItem{
-			ID: r.ID, Name: r.Name, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption, Line: r.Line,
+			ID: r.ProductID, Name: r.DisplayName, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption, Line: r.Line,
 		})
 	}
 	b, err := json.Marshal(c.Items)
