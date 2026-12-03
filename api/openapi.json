@@ -4718,11 +4718,22 @@
             },
             "type": "array"
           },
+          "sortMode": {
+            "description": "Order of the products on the site",
+            "enum": [
+              "manual",
+              "name",
+              "price_asc",
+              "price_desc"
+            ],
+            "type": "string"
+          },
           "sync": {
             "$ref": "#/components/schemas/SiteSync"
           }
         },
         "required": [
+          "sortMode",
           "items",
           "products",
           "sync"
@@ -10194,6 +10205,14 @@
             "description": "Can be quoted in the Faisão Select line",
             "type": "boolean"
           },
+          "todayPrice": {
+            "description": "Today's price of the stock unit (null = not published today); used by the price sort",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
           "version": {
             "format": "int32",
             "type": "integer"
@@ -10206,6 +10225,7 @@
           "productActive",
           "name",
           "displayName",
+          "todayPrice",
           "category",
           "description",
           "selectOption",
@@ -10266,6 +10286,33 @@
           "lastError",
           "lastErrorAt",
           "pending"
+        ],
+        "type": "object"
+      },
+      "SortInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SortInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "sortMode": {
+            "enum": [
+              "manual",
+              "name",
+              "price_asc",
+              "price_desc"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "sortMode"
         ],
         "type": "object"
       },
@@ -19284,6 +19331,55 @@
           }
         ],
         "summary": "Send the catalog to the site now",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
+        ]
+      }
+    },
+    "/site/sort": {
+      "put": {
+        "operationId": "set-site-sort",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SortInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Choose the order of the products on the site",
         "tags": [
           "Site"
         ],

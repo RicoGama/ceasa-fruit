@@ -274,8 +274,8 @@ type Querier interface {
 	LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error)
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
-	// Só o que aparece no site: item visível e produto ativo.
-	ListActiveSiteItems(ctx context.Context) ([]ListActiveSiteItemsRow, error)
+	// Só o que aparece no site (item visível e produto ativo), na ordem do site.
+	ListActiveSiteItems(ctx context.Context, today time.Time) ([]ListActiveSiteItemsRow, error)
 	// Histórico geral (tela do administrador), com filtros.
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	// Histórico de alterações (migration 00013).
@@ -360,7 +360,9 @@ type Querier interface {
 	ListSessionReceipts(ctx context.Context, sessionID *int64) ([]ListSessionReceiptsRow, error)
 	// Catálogo do site institucional: cada item é um produto do cadastro.
 	// display_name: o nome no site (próprio ou o do produto).
-	ListSiteItems(ctx context.Context) ([]ListSiteItemsRow, error)
+	// Na ordem do site (sort_mode em site_sync). today_price: o preço do dia da
+	// unidade de estoque (vazio = não publicado hoje).
+	ListSiteItems(ctx context.Context, today time.Time) ([]ListSiteItemsRow, error)
 	ListStockEntries(ctx context.Context, maxRows int32) ([]ListStockEntriesRow, error)
 	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
 	ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error)
@@ -448,6 +450,7 @@ type Querier interface {
 	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
 	SetSiteItemPosition(ctx context.Context, arg SetSiteItemPositionParams) error
+	SetSiteSortMode(ctx context.Context, sortMode string) error
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Resumo por produto ---------------------------------------------------------------

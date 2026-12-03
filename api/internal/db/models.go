@@ -621,6 +621,7 @@ type SiteSync struct {
 	LastAttemptAt *time.Time
 	LastError     *string
 	LastErrorAt   *time.Time
+	SortMode      string
 }
 
 type State struct {

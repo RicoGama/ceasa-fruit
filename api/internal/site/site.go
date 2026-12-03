@@ -27,7 +27,9 @@ import (
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
+	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 )
 
 // ---------------------------------------------------------------------------
@@ -37,19 +39,20 @@ import (
 // SiteItem: um item do catálogo do site. Cada item é um produto do
 // cadastro; o nome no site é o do produto, a menos que tenha um próprio.
 type SiteItem struct {
-	ID            int64   `json:"id"`
-	ProductID     int64   `json:"productId"`
-	ProductName   string  `json:"productName" doc:"Name, variety and grade of the product"`
-	ProductActive bool    `json:"productActive" doc:"An inactive product is not shown on the site"`
-	Name          *string `json:"name" doc:"Own name on the site (null = the product name)"`
-	DisplayName   string  `json:"displayName" doc:"The name shown on the site"`
-	Category      string  `json:"category" enum:"fruit,exotic,egg"`
-	Description   *string `json:"description"`
-	SelectOption  bool    `json:"selectOption" doc:"Can be quoted in the Faisão Select line"`
-	Line          *string `json:"line" enum:"faisaozinho,select" doc:"The item is a product line (\"Conhecer a linha\")"`
-	Position      int32   `json:"position"`
-	Active        bool    `json:"active" doc:"Shown on the site"`
-	Version       int32   `json:"version"`
+	ID            int64        `json:"id"`
+	ProductID     int64        `json:"productId"`
+	ProductName   string       `json:"productName" doc:"Name, variety and grade of the product"`
+	ProductActive bool         `json:"productActive" doc:"An inactive product is not shown on the site"`
+	Name          *string      `json:"name" doc:"Own name on the site (null = the product name)"`
+	DisplayName   string       `json:"displayName" doc:"The name shown on the site"`
+	TodayPrice    *money.Money `json:"todayPrice" doc:"Today's price of the stock unit (null = not published today); used by the price sort"`
+	Category      string       `json:"category" enum:"fruit,exotic,egg"`
+	Description   *string      `json:"description"`
+	SelectOption  bool         `json:"selectOption" doc:"Can be quoted in the Faisão Select line"`
+	Line          *string      `json:"line" enum:"faisaozinho,select" doc:"The item is a product line (\"Conhecer a linha\")"`
+	Position      int32        `json:"position"`
+	Active        bool         `json:"active" doc:"Shown on the site"`
+	Version       int32        `json:"version"`
 }
 
 // SiteItemFields: o que se edita.
@@ -82,6 +85,7 @@ type OffSiteProduct struct {
 
 type itemsOutput struct {
 	Body struct {
+		SortMode string           `json:"sortMode" enum:"manual,name,price_asc,price_desc" doc:"Order of the products on the site"`
 		Items    []SiteItem       `json:"items"`
 		Products []OffSiteProduct `json:"products" doc:"Active products not on the site yet"`
 		Sync     SiteSync         `json:"sync"`
@@ -115,6 +119,12 @@ type bulkInput struct {
 type bulkOutput struct {
 	Body struct {
 		Added int64 `json:"added" doc:"Products put on the site (inactive ones and the ones already there are skipped)"`
+	}
+}
+
+type sortInput struct {
+	Body struct {
+		SortMode string `json:"sortMode" enum:"manual,name,price_asc,price_desc"`
 	}
 }
 
@@ -158,6 +168,10 @@ func Register(api huma.API, database postgres.DB, pusher *Pusher) {
 		Summary: "Reorder the site catalog", Tags: tags,
 	}, auth.SiteEdit), h.order)
 	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "set-site-sort", Method: http.MethodPut, Path: "/site/sort",
+		Summary: "Choose the order of the products on the site", Tags: tags,
+	}, auth.SiteEdit), h.sort)
+	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "push-site-catalog", Method: http.MethodPost, Path: "/site/push",
 		Summary: "Send the catalog to the site now", Tags: tags,
 	}, auth.SiteEdit), h.push)
@@ -166,7 +180,7 @@ func Register(api huma.API, database postgres.DB, pusher *Pusher) {
 func (h *handler) list(ctx context.Context, _ *struct{}) (*itemsOutput, error) {
 	out := &itemsOutput{}
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		rows, err := tx.ListSiteItems(ctx)
+		rows, err := tx.ListSiteItems(ctx, price.Today())
 		if err != nil {
 			return err
 		}
@@ -182,6 +196,11 @@ func (h *handler) list(ctx context.Context, _ *struct{}) (*itemsOutput, error) {
 		for _, p := range off {
 			out.Body.Products = append(out.Body.Products, OffSiteProduct{ID: p.ID, Name: p.Name, Category: p.Category})
 		}
+		st, err := tx.GetSiteSync(ctx)
+		if err != nil {
+			return err
+		}
+		out.Body.SortMode = st.SortMode
 		out.Body.Sync, err = h.syncStatus(ctx, tx)
 		return err
 	})
@@ -202,7 +221,7 @@ func (h *handler) create(ctx context.Context, in *createInput) (*itemOutput, err
 			return mapError(err)
 		}
 		r, err := tx.GetSiteItem(ctx, id)
-		out = fromRow(db.ListSiteItemsRow(r))
+		out = fromGet(r)
 		return err
 	})
 	if err != nil {
@@ -244,7 +263,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*itemOutput, err
 			return postgres.StaleError()
 		}
 		r, err := tx.GetSiteItem(ctx, in.ID)
-		out = fromRow(db.ListSiteItemsRow(r))
+		out = fromGet(r)
 		return err
 	})
 	if err != nil {
@@ -264,6 +283,14 @@ func (h *handler) order(ctx context.Context, in *orderInput) (*itemsOutput, erro
 		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	h.pusher.Kick()
+	return h.list(ctx, nil)
+}
+
+func (h *handler) sort(ctx context.Context, in *sortInput) (*itemsOutput, error) {
+	if err := h.db.InTx(ctx, func(tx postgres.Tx) error { return tx.SetSiteSortMode(ctx, in.Body.SortMode) }); err != nil {
 		return nil, err
 	}
 	h.pusher.Kick()
@@ -314,9 +341,18 @@ func trimmed(s *string) *string {
 	return nil
 }
 
+func fromGet(r db.GetSiteItemRow) SiteItem {
+	return fromRow(db.ListSiteItemsRow{
+		ID: r.ID, Name: r.Name, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption, Line: r.Line,
+		Position: r.Position, Active: r.Active, Version: r.Version, ProductID: r.ProductID, ProductName: r.ProductName,
+		ProductActive: r.ProductActive, DisplayName: r.DisplayName,
+	})
+}
+
 func fromRow(r db.ListSiteItemsRow) SiteItem {
 	return SiteItem{
-		ID: r.ID, ProductID: r.ProductID, ProductName: r.ProductName, ProductActive: r.ProductActive, Name: r.Name, DisplayName: r.DisplayName, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption,
+		ID: r.ID, ProductID: r.ProductID, ProductName: r.ProductName, ProductActive: r.ProductActive, Name: r.Name, DisplayName: r.DisplayName,
+		TodayPrice: r.TodayPrice, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption,
 		Line: r.Line, Position: r.Position, Active: r.Active, Version: r.Version,
 	}
 }
@@ -357,7 +393,7 @@ type CatalogItem struct {
 }
 
 func buildCatalog(ctx context.Context, tx postgres.Tx) (Catalog, error) {
-	rows, err := tx.ListActiveSiteItems(ctx)
+	rows, err := tx.ListActiveSiteItems(ctx, price.Today())
 	if err != nil {
 		return Catalog{}, err
 	}

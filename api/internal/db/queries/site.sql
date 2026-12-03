@@ -2,17 +2,32 @@
 -- display_name: o nome no site (próprio ou o do produto).
 
 -- name: ListSiteItems :many
+-- Na ordem do site (sort_mode em site_sync). today_price: o preço do dia da
+-- unidade de estoque (vazio = não publicado hoje).
 SELECT s.*, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
-       coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
-FROM site_items s JOIN products p ON p.id = s.product_id
-ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu";
+       coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name,
+       dp.price AS today_price
+FROM site_items s
+JOIN products p ON p.id = s.product_id
+CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
+LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.price_date = @today
+ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade)) END COLLATE "pt-BR-x-icu",
+         CASE WHEN cfg.sort_mode = 'price_asc' THEN dp.price END ASC NULLS LAST,
+         CASE WHEN cfg.sort_mode = 'price_desc' THEN dp.price END DESC NULLS LAST,
+         s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu";
 
--- Só o que aparece no site: item visível e produto ativo.
+-- Só o que aparece no site (item visível e produto ativo), na ordem do site.
 -- name: ListActiveSiteItems :many
 SELECT s.*, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
-FROM site_items s JOIN products p ON p.id = s.product_id
+FROM site_items s
+JOIN products p ON p.id = s.product_id
+CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
+LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.price_date = @today
 WHERE s.active AND p.active
-ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu";
+ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade)) END COLLATE "pt-BR-x-icu",
+         CASE WHEN cfg.sort_mode = 'price_asc' THEN dp.price END ASC NULLS LAST,
+         CASE WHEN cfg.sort_mode = 'price_desc' THEN dp.price END DESC NULLS LAST,
+         s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu";
 
 -- name: GetSiteItem :one
 SELECT s.*, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
@@ -68,3 +83,6 @@ SELECT p.id,
 FROM products p
 WHERE p.id = ANY (@product_ids::bigint[]) AND p.active
   AND NOT EXISTS (SELECT 1 FROM site_items s WHERE s.product_id = p.id);
+
+-- name: SetSiteSortMode :exec
+UPDATE site_sync SET sort_mode = @sort_mode WHERE id = 1;

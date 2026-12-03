@@ -525,6 +525,13 @@ recebe conexões da internet para isso: é ele que **envia** o catálogo.
   `version`), `PUT /site/items-order` (todos os ids na nova ordem) e
   `POST /site/push` (envia já; 409 se não configurado, 502 com o motivo se o
   site não respondeu).
+- **Ordem no site** (`site_sync.sort_mode`, `PUT /site/sort`): `manual` (as
+  setas, `position`), `name` (A a Z, ordem do português) ou `price_asc` /
+  `price_desc` (preço do dia da unidade de estoque; sem preço publicado hoje
+  vai para o fim). A ordem entra no hash do catálogo, então publicar o preço
+  do dia reordena o site na rodada seguinte do `Pusher`. Opções novas: um
+  valor a mais no CHECK e um `CASE` a mais no `ORDER BY` de `ListSiteItems` e
+  `ListActiveSiteItems`.
 - Sem `SITE_URL`/`SITE_TOKEN` o cadastro funciona normalmente; só não envia.
 
 ## Área do cliente (portal), parte 1: acesso

@@ -1502,6 +1502,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the order of the products on the site */
+        put: operations["set-site-sort"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock-locations": {
         parameters: {
             query?: never;
@@ -3632,6 +3649,11 @@ export interface components {
             items: components["schemas"]["SiteItem"][];
             /** @description Active products not on the site yet */
             products: components["schemas"]["OffSiteProduct"][];
+            /**
+             * @description Order of the products on the site
+             * @enum {string}
+             */
+            sortMode: "manual" | "name" | "price_asc" | "price_desc";
             sync: components["schemas"]["SiteSync"];
         };
         ListCustomersOutputBody: {
@@ -5589,6 +5611,11 @@ export interface components {
             productName: string;
             /** @description Can be quoted in the Faisão Select line */
             selectOption: boolean;
+            /**
+             * @description Today's price of the stock unit (null = not published today); used by the price sort
+             * @example 1234.56
+             */
+            todayPrice: string;
             /** Format: int32 */
             version: number;
         };
@@ -5605,6 +5632,16 @@ export interface components {
             /** @description The catalog changed after the last successful push */
             pending: boolean;
             siteUrl: string;
+        };
+        SortInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SortInputBody.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            sortMode: "manual" | "name" | "price_asc" | "price_desc";
         };
         StatusInputBody: {
             /**
@@ -10266,6 +10303,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-site-sort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SortInputBody"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 )
 
 const addProductsToSite = `-- name: AddProductsToSite :execrows
@@ -149,7 +151,7 @@ func (q *Queries) GetSiteItem(ctx context.Context, id int64) (GetSiteItemRow, er
 }
 
 const getSiteSync = `-- name: GetSiteSync :one
-SELECT id, last_hash, last_success_at, last_attempt_at, last_error, last_error_at FROM site_sync WHERE id = 1
+SELECT id, last_hash, last_success_at, last_attempt_at, last_error, last_error_at, sort_mode FROM site_sync WHERE id = 1
 `
 
 func (q *Queries) GetSiteSync(ctx context.Context) (SiteSync, error) {
@@ -162,15 +164,22 @@ func (q *Queries) GetSiteSync(ctx context.Context) (SiteSync, error) {
 		&i.LastAttemptAt,
 		&i.LastError,
 		&i.LastErrorAt,
+		&i.SortMode,
 	)
 	return i, err
 }
 
 const listActiveSiteItems = `-- name: ListActiveSiteItems :many
 SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
-FROM site_items s JOIN products p ON p.id = s.product_id
+FROM site_items s
+JOIN products p ON p.id = s.product_id
+CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
+LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.price_date = $1
 WHERE s.active AND p.active
-ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu"
+ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade)) END COLLATE "pt-BR-x-icu",
+         CASE WHEN cfg.sort_mode = 'price_asc' THEN dp.price END ASC NULLS LAST,
+         CASE WHEN cfg.sort_mode = 'price_desc' THEN dp.price END DESC NULLS LAST,
+         s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu"
 `
 
 type ListActiveSiteItemsRow struct {
@@ -189,9 +198,9 @@ type ListActiveSiteItemsRow struct {
 	DisplayName  string
 }
 
-// Só o que aparece no site: item visível e produto ativo.
-func (q *Queries) ListActiveSiteItems(ctx context.Context) ([]ListActiveSiteItemsRow, error) {
-	rows, err := q.db.Query(ctx, listActiveSiteItems)
+// Só o que aparece no site (item visível e produto ativo), na ordem do site.
+func (q *Queries) ListActiveSiteItems(ctx context.Context, today time.Time) ([]ListActiveSiteItemsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveSiteItems, today)
 	if err != nil {
 		return nil, err
 	}
@@ -261,9 +270,16 @@ func (q *Queries) ListProductsOffSite(ctx context.Context) ([]ListProductsOffSit
 const listSiteItems = `-- name: ListSiteItems :many
 
 SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, concat_ws(' ', p.name, p.variety, p.grade)::text AS product_name, p.active AS product_active,
-       coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
-FROM site_items s JOIN products p ON p.id = s.product_id
-ORDER BY s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu"
+       coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name,
+       dp.price AS today_price
+FROM site_items s
+JOIN products p ON p.id = s.product_id
+CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
+LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.price_date = $1
+ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade)) END COLLATE "pt-BR-x-icu",
+         CASE WHEN cfg.sort_mode = 'price_asc' THEN dp.price END ASC NULLS LAST,
+         CASE WHEN cfg.sort_mode = 'price_desc' THEN dp.price END DESC NULLS LAST,
+         s.position, coalesce(s.name, p.name) COLLATE "pt-BR-x-icu"
 `
 
 type ListSiteItemsRow struct {
@@ -282,12 +298,15 @@ type ListSiteItemsRow struct {
 	ProductName   string
 	ProductActive bool
 	DisplayName   string
+	TodayPrice    *money.Money
 }
 
 // Catálogo do site institucional: cada item é um produto do cadastro.
 // display_name: o nome no site (próprio ou o do produto).
-func (q *Queries) ListSiteItems(ctx context.Context) ([]ListSiteItemsRow, error) {
-	rows, err := q.db.Query(ctx, listSiteItems)
+// Na ordem do site (sort_mode em site_sync). today_price: o preço do dia da
+// unidade de estoque (vazio = não publicado hoje).
+func (q *Queries) ListSiteItems(ctx context.Context, today time.Time) ([]ListSiteItemsRow, error) {
+	rows, err := q.db.Query(ctx, listSiteItems, today)
 	if err != nil {
 		return nil, err
 	}
@@ -311,6 +330,7 @@ func (q *Queries) ListSiteItems(ctx context.Context) ([]ListSiteItemsRow, error)
 			&i.ProductName,
 			&i.ProductActive,
 			&i.DisplayName,
+			&i.TodayPrice,
 		); err != nil {
 			return nil, err
 		}
@@ -351,6 +371,15 @@ type SetSiteItemPositionParams struct {
 
 func (q *Queries) SetSiteItemPosition(ctx context.Context, arg SetSiteItemPositionParams) error {
 	_, err := q.db.Exec(ctx, setSiteItemPosition, arg.Position, arg.ID)
+	return err
+}
+
+const setSiteSortMode = `-- name: SetSiteSortMode :exec
+UPDATE site_sync SET sort_mode = $1 WHERE id = 1
+`
+
+func (q *Queries) SetSiteSortMode(ctx context.Context, sortMode string) error {
+	_, err := q.db.Exec(ctx, setSiteSortMode, sortMode)
 	return err
 }
 

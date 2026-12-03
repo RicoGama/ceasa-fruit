@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
+	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/site"
 )
 
@@ -51,7 +52,7 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 	})
 	resetDatabase(t, env.pool) // produtos (e itens do site, em cascata) zerados
 	ctx := t.Context()
-	if _, err := env.pool.Exec(ctx, "UPDATE site_sync SET last_hash = NULL, last_success_at = NULL, last_error = NULL"); err != nil {
+	if _, err := env.pool.Exec(ctx, "UPDATE site_sync SET last_hash = NULL, last_success_at = NULL, last_error = NULL, sort_mode = 'manual'"); err != nil {
 		t.Fatal(err)
 	}
 	createAdmin(t, env.pool, "admin@test.com", "admin-password")
@@ -208,6 +209,54 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 		t.Fatalf("bulk order: %+v", list.Items)
 	}
 	admin.expect(http.StatusUnprocessableEntity, "POST", "/site/items-bulk", map[string]any{"productIds": []int64{}}, nil)
+
+	// --- Ordem do site: nome, preço do dia (menor/maior; sem preço no fim), manual --------
+	for id, p := range map[int64]string{pera.ID: "30.00", manga.ID: "40.00", uva.ID: "50.00"} {
+		if _, err := env.pool.Exec(ctx, "INSERT INTO daily_prices (price_date, product_id, unit_kind, price) VALUES ($1, $2, 'stock', $3)", price.Today(), id, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sorted struct {
+		SortMode string `json:"sortMode"`
+		Items    []struct {
+			DisplayName string  `json:"displayName"`
+			TodayPrice  *string `json:"todayPrice"`
+		} `json:"items"`
+	}
+	names := func() string {
+		out := []string{}
+		for _, it := range sorted.Items {
+			out = append(out, it.DisplayName)
+		}
+		return strings.Join(out, ",")
+	}
+	admin.expect(http.StatusOK, "GET", "/site/items", nil, &sorted)
+	if sorted.SortMode != "manual" {
+		t.Fatalf("default sort: %s", sorted.SortMode)
+	}
+	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "name"}, &sorted)
+	if got := names(); got != "Alface,Maçã Gala Extra,Manga,Ovos vermelhos,Pera,Uva" {
+		t.Fatalf("by name: %s", got)
+	}
+	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "price_asc"}, &sorted)
+	if got := names(); !strings.HasPrefix(got, "Pera,Manga,Uva,") || sorted.Items[0].TodayPrice == nil || sorted.Items[3].TodayPrice != nil {
+		t.Fatalf("by price asc: %s", got)
+	}
+	if err := pusher.PushOnce(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	if vps.catalog.Items[0].Name != "Pera" || vps.catalog.Items[2].Name != "Uva" {
+		t.Fatalf("site not sorted by price: %+v", vps.catalog.Items)
+	}
+	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "price_desc"}, &sorted)
+	if got := names(); !strings.HasPrefix(got, "Uva,Manga,Pera,") {
+		t.Fatalf("by price desc: %s", got)
+	}
+	admin.expect(http.StatusUnprocessableEntity, "PUT", "/site/sort", map[string]any{"sortMode": "random"}, nil)
+	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "manual"}, &sorted)
+	if sorted.SortMode != "manual" || sorted.Items[0].DisplayName != "Ovos vermelhos" { // ordem das setas (reordenada acima)
+		t.Fatalf("manual: %s", names())
+	}
 
 	// Sem a permissão: nada.
 	admin.expect(http.StatusCreated, "POST", "/users", map[string]any{

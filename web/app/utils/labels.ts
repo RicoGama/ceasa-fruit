@@ -25,6 +25,14 @@ export const siteCategoryLabels = {
   egg: 'Ovos',
 } as const
 
+// Ordem dos produtos no site.
+export const siteSortLabels = {
+  manual: 'Manual (setas)',
+  name: 'Nome (A a Z)',
+  price_asc: 'Preço do dia: menor primeiro',
+  price_desc: 'Preço do dia: maior primeiro',
+} as const
+
 export const siteLineLabels = {
   faisaozinho: 'Maçãs Faisãozinho',
   select: 'Faisão Select',

@@ -15,13 +15,31 @@ const toast = useToast()
 
 const { data, refresh } = await useAsyncData('site-items', async () => {
   const { data } = await api.GET('/site/items')
-  return data ?? { items: [] as SiteItem[], products: [] as OffSiteProduct[], sync: null as SiteSync | null }
+  return data ?? { items: [] as SiteItem[], products: [] as OffSiteProduct[], sync: null as SiteSync | null, sortMode: 'manual' as const }
 })
+useLiveRefresh('daily_prices', refresh) // ordem por preço
 useLiveRefresh('site', refresh)
 useLiveRefresh('products', refresh) // nome do produto mudou, produto novo...
 const items = computed(() => data.value?.items ?? [])
 const offSite = computed(() => data.value?.products ?? [])
 const sync = computed(() => data.value?.sync ?? null)
+
+// --- Ordem no site -----------------------------------------------------------------------
+// Manual: as setas. Nome e preço: o site segue sozinho (o preço do dia da
+// unidade de estoque; sem preço publicado hoje, vai para o fim).
+type SortMode = keyof typeof siteSortLabels
+const sortMode = computed(() => (data.value?.sortMode ?? 'manual') as SortMode)
+const sortOptions = toOptions(siteSortLabels)
+const byPrice = computed(() => sortMode.value === 'price_asc' || sortMode.value === 'price_desc')
+const savingSort = ref(false)
+async function setSort(mode: SortMode) {
+  if (mode === sortMode.value) return
+  savingSort.value = true
+  const { error } = await api.PUT('/site/sort', { body: { sortMode: mode } })
+  savingSort.value = false
+  if (error) toast.add({ title: apiErrorMessage(error), color: 'error' })
+  await refresh()
+}
 
 const categoryFilter = ref<'all' | SiteItem['category']>('all')
 const categoryTabs = [
@@ -248,10 +266,27 @@ async function toggleActive(i: SiteItem) {
           title="Catálogo do site"
           :description="`O que aparece na página de produtos do site (${activeCount} ${activeCount === 1 ? 'item visível' : 'itens visíveis'}). O site não mostra preço nem estoque: o visitante monta a cotação e o comercial responde.`"
         >
-          <UTabs v-model="categoryFilter" :items="categoryTabs" :content="false" size="sm" class="w-full" />
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <UTabs v-model="categoryFilter" :items="categoryTabs" :content="false" size="sm" class="w-full sm:max-w-md" />
+            <UFormField label="Ordem no site" class="sm:w-64">
+              <USelect
+                :model-value="sortMode"
+                :items="sortOptions"
+                :loading="savingSort"
+                class="w-full"
+                data-testid="site-sort"
+                @update:model-value="v => setSort(v as SortMode)"
+              />
+            </UFormField>
+          </div>
+          <p v-if="sortMode !== 'manual'" class="text-xs text-muted">
+            O site segue essa ordem sozinho<template v-if="byPrice">
+              e se reorganiza quando o preço do dia muda. Vale o preço da unidade de estoque; produto sem preço publicado hoje vai para o fim</template>.
+            Para escolher a ordem à mão, volte para “Manual”.
+          </p>
           <ul class="divide-y divide-default">
             <li v-for="(i, idx) in shown" :key="i.id" class="flex flex-wrap items-center gap-3 py-3" data-testid="site-item">
-              <div class="flex flex-col">
+              <div v-if="sortMode === 'manual'" class="flex flex-col">
                 <UButton
                   icon="i-lucide-chevron-up"
                   size="xs"
@@ -278,6 +313,10 @@ async function toggleActive(i: SiteItem) {
                   <UBadge v-if="i.line" :label="`Linha ${siteLineLabels[i.line]}`" color="warning" variant="subtle" size="sm" />
                   <UBadge v-if="!i.active" label="Fora do site" color="neutral" variant="subtle" size="sm" class="no-underline" />
                   <UBadge v-else-if="!i.productActive" label="Produto inativo" color="neutral" variant="subtle" size="sm" class="no-underline" />
+                  <template v-if="byPrice">
+                    <span v-if="i.todayPrice" class="text-sm font-normal text-muted tabular-nums">{{ formatMoney(i.todayPrice) }} hoje</span>
+                    <UBadge v-else label="Sem preço hoje" color="neutral" variant="outline" size="sm" />
+                  </template>
                 </p>
                 <p v-if="i.name" class="text-xs text-dimmed">
                   Produto: {{ i.productName }}
