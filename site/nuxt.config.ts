@@ -34,5 +34,10 @@ export default defineNuxtConfig({
   routeRules: {
     '/': { prerender: true },
   },
+  // Desenvolvimento: aceita o endereço local ceasa-fruit.test (só vale no
+  // "npm run dev"; em produção o Vite não roda).
+  vite: {
+    server: { allowedHosts: ['ceasa-fruit.test'] },
+  },
   compatibilityDate: '2025-07-15',
 })
