@@ -1,7 +1,7 @@
 # Site institucional (VPS)
 
-O site público da Irmãos Faisão: página inicial, catálogo (`/produtos`), a
-linha premium (`/faisao-select`, com os itens marcados com a opção Select) e
+O site público da Irmãos Faisão: página inicial, a empresa (`/empresa`),
+catálogo (`/produtos`), a linha premium (`/faisao-select`, com os itens marcados com a opção Select) e
 "Minha cotação" (`/cotacao`). É um app Nuxt **separado do sistema**: roda numa
 VPS na internet, enquanto o sistema (API + painel) fica no servidor dentro do
 box.

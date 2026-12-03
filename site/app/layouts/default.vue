@@ -12,7 +12,7 @@ const nav: { label: string, to?: string }[] = [
   { label: 'Produtos', to: '/produtos' },
   { label: 'Faisão Select', to: '/faisao-select' },
   { label: 'Para supermercados', to: '/#supermercados' },
-  { label: 'Empresa' },
+  { label: 'Empresa', to: '/empresa' },
   { label: 'Conteúdos' },
 ]
 const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWith(to)
