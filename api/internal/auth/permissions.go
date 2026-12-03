@@ -59,8 +59,10 @@ const (
 	InvoicesView Permission = "invoices.view"
 	InvoicesEdit Permission = "invoices.edit"
 	FiscalEdit   Permission = "fiscal.edit"
-	QueuesView   Permission = "queues.view" // painel da fila de tarefas
-	AuditView    Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
+	// Site institucional: o catálogo que aparece no site (enviado para a VPS).
+	SiteEdit   Permission = "site.edit"
+	QueuesView Permission = "queues.view" // painel da fila de tarefas
+	AuditView  Permission = "audit.view"  // registro de acessos (quem entrou, quando, de onde)
 )
 
 // All é o catálogo completo, na ordem em que aparece na tela.
@@ -76,6 +78,7 @@ var All = []Permission{
 	ChecksView, ChecksEdit,
 	ReceivablesView, ReceivablesEdit, CashOperate, CreditOverride,
 	InvoicesView, InvoicesEdit, FiscalEdit,
+	SiteEdit,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,
 }
 

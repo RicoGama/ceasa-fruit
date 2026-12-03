@@ -45,6 +45,7 @@ Convenção: **código em inglês** (identificadores, banco, rotas, JSON); **com
 ceasa-fruit/
 ├── api/                # API em Go (ver api/README.md)
 ├── web/                # front em Nuxt (ver web/README.md)
+├── site/               # site institucional, roda numa VPS; recebe o catálogo do box (ver site/README.md)
 ├── deploy/             # instalação no servidor do box, backup e avisos (ver deploy/MANUAL.md)
 ├── docker/             # inicialização do Postgres no Docker
 ├── scripts/            # db-setup-local.sql (Postgres sem Docker)

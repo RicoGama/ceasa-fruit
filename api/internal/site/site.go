@@ -1,0 +1,433 @@
+// Package site cuida do catálogo do site institucional.
+//
+// O site fica numa VPS na internet e o sistema no servidor do box. Quem
+// inicia a conexão é sempre o box (de dentro para fora, sem porta aberta):
+// o Pusher envia a lista de itens ativos para a VPS quando algo muda (e de
+// tempos em tempos, para garantir). A VPS guarda a última lista: se a
+// internet do box cair, o site continua mostrando o catálogo.
+package site
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
+)
+
+// ---------------------------------------------------------------------------
+// Tipos
+// ---------------------------------------------------------------------------
+
+// SiteItem: um item do catálogo do site.
+type SiteItem struct {
+	ID           int64   `json:"id"`
+	Name         string  `json:"name"`
+	Category     string  `json:"category" enum:"fruit,exotic,egg"`
+	Description  *string `json:"description"`
+	SelectOption bool    `json:"selectOption" doc:"Can be quoted in the Faisão Select line"`
+	Line         *string `json:"line" enum:"faisaozinho,select" doc:"The item is a product line (\"Conhecer a linha\")"`
+	Position     int32   `json:"position"`
+	Active       bool    `json:"active" doc:"Shown on the site"`
+	Version      int32   `json:"version"`
+}
+
+// SiteItemFields: o que se edita.
+type SiteItemFields struct {
+	Name         string  `json:"name" minLength:"2" maxLength:"60"`
+	Category     string  `json:"category" enum:"fruit,exotic,egg"`
+	Description  *string `json:"description,omitempty" maxLength:"200"`
+	SelectOption bool    `json:"selectOption,omitempty"`
+	Line         *string `json:"line,omitempty" enum:"faisaozinho,select"`
+	Active       *bool   `json:"active,omitempty" doc:"Shown on the site (empty = true)"`
+}
+
+// SiteSync: a situação do envio para o site.
+type SiteSync struct {
+	Configured    bool       `json:"configured" doc:"SITE_URL and SITE_TOKEN are set"`
+	SiteURL       string     `json:"siteUrl"`
+	LastSuccessAt *time.Time `json:"lastSuccessAt"`
+	LastAttemptAt *time.Time `json:"lastAttemptAt"`
+	LastError     *string    `json:"lastError"`
+	LastErrorAt   *time.Time `json:"lastErrorAt"`
+	Pending       bool       `json:"pending" doc:"The catalog changed after the last successful push"`
+}
+
+type itemsOutput struct {
+	Body struct {
+		Items []SiteItem `json:"items"`
+		Sync  SiteSync   `json:"sync"`
+	}
+}
+
+type itemOutput struct{ Body SiteItem }
+
+type createInput struct{ Body SiteItemFields }
+
+type updateInput struct {
+	ID   int64 `path:"id"`
+	Body struct {
+		SiteItemFields
+		Version int32 `json:"version" minimum:"1"`
+	}
+}
+
+type orderInput struct {
+	Body struct {
+		IDs []int64 `json:"ids" minItems:"1" maxItems:"500" doc:"All item ids in the new order"`
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Rotas
+// ---------------------------------------------------------------------------
+
+type handler struct {
+	db     postgres.DB
+	pusher *Pusher
+}
+
+// Register: o catálogo do site (permissão site.edit).
+func Register(api huma.API, database postgres.DB, pusher *Pusher) {
+	h := &handler{db: database, pusher: pusher}
+	tags := []string{"Site"}
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "list-site-items", Method: http.MethodGet, Path: "/site/items",
+		Summary: "Items of the public site catalog, with the push status", Tags: tags,
+	}, auth.SiteEdit), h.list)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "create-site-item", Method: http.MethodPost, Path: "/site/items",
+		Summary: "Add an item to the site catalog", Tags: tags, DefaultStatus: http.StatusCreated,
+	}, auth.SiteEdit), h.create)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "update-site-item", Method: http.MethodPut, Path: "/site/items/{id}",
+		Summary: "Change an item of the site catalog", Tags: tags,
+	}, auth.SiteEdit), h.update)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "order-site-items", Method: http.MethodPut, Path: "/site/items-order",
+		Summary: "Reorder the site catalog", Tags: tags,
+	}, auth.SiteEdit), h.order)
+	huma.Register(api, auth.Protect(api, huma.Operation{
+		OperationID: "push-site-catalog", Method: http.MethodPost, Path: "/site/push",
+		Summary: "Send the catalog to the site now", Tags: tags,
+	}, auth.SiteEdit), h.push)
+}
+
+func (h *handler) list(ctx context.Context, _ *struct{}) (*itemsOutput, error) {
+	out := &itemsOutput{}
+	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
+		rows, err := tx.ListSiteItems(ctx)
+		if err != nil {
+			return err
+		}
+		out.Body.Items = make([]SiteItem, 0, len(rows))
+		for _, r := range rows {
+			out.Body.Items = append(out.Body.Items, fromRow(r))
+		}
+		out.Body.Sync, err = h.syncStatus(ctx, tx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (h *handler) create(ctx context.Context, in *createInput) (*itemOutput, error) {
+	f := clean(in.Body)
+	var out SiteItem
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		id, err := tx.CreateSiteItem(ctx, db.CreateSiteItemParams{
+			Name: f.Name, Category: f.Category, Description: f.Description, SelectOption: f.SelectOption, Line: f.Line, Active: f.Active == nil || *f.Active,
+		})
+		if err != nil {
+			return mapError(err)
+		}
+		r, err := tx.GetSiteItem(ctx, id)
+		out = fromRow(r)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	h.pusher.Kick()
+	return &itemOutput{Body: out}, nil
+}
+
+func (h *handler) update(ctx context.Context, in *updateInput) (*itemOutput, error) {
+	f := clean(in.Body.SiteItemFields)
+	var out SiteItem
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		n, err := tx.UpdateSiteItem(ctx, db.UpdateSiteItemParams{
+			ID: in.ID, Name: f.Name, Category: f.Category, Description: f.Description, SelectOption: f.SelectOption,
+			Line: f.Line, Active: f.Active == nil || *f.Active, Version: in.Body.Version,
+		})
+		if err != nil {
+			return mapError(err)
+		}
+		if n == 0 {
+			if _, err := tx.GetSiteItem(ctx, in.ID); errors.Is(err, pgx.ErrNoRows) {
+				return huma.Error404NotFound("not found")
+			}
+			return postgres.StaleError()
+		}
+		r, err := tx.GetSiteItem(ctx, in.ID)
+		out = fromRow(r)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	h.pusher.Kick()
+	return &itemOutput{Body: out}, nil
+}
+
+func (h *handler) order(ctx context.Context, in *orderInput) (*itemsOutput, error) {
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		for i, id := range in.Body.IDs {
+			if err := tx.SetSiteItemPosition(ctx, db.SetSiteItemPositionParams{ID: id, Position: int32((i + 1) * 10)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	h.pusher.Kick()
+	return h.list(ctx, nil)
+}
+
+func (h *handler) push(ctx context.Context, _ *struct{}) (*itemsOutput, error) {
+	if !h.pusher.Configured() {
+		return nil, huma.Error409Conflict("the site address is not configured (SITE_URL, SITE_TOKEN)")
+	}
+	if err := h.pusher.PushOnce(ctx, true); err != nil {
+		return nil, huma.Error502BadGateway("could not reach the site: " + err.Error())
+	}
+	return h.list(ctx, nil)
+}
+
+func (h *handler) syncStatus(ctx context.Context, tx postgres.Tx) (SiteSync, error) {
+	s, err := tx.GetSiteSync(ctx)
+	if err != nil {
+		return SiteSync{}, err
+	}
+	out := SiteSync{
+		Configured: h.pusher.Configured(), SiteURL: h.pusher.URL, LastSuccessAt: s.LastSuccessAt, LastAttemptAt: s.LastAttemptAt,
+		LastError: s.LastError, LastErrorAt: s.LastErrorAt,
+	}
+	cat, err := buildCatalog(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	out.Pending = s.LastHash == nil || *s.LastHash != cat.Hash
+	return out, nil
+}
+
+func clean(f SiteItemFields) SiteItemFields {
+	f.Name = strings.TrimSpace(f.Name)
+	if f.Description != nil {
+		if d := strings.TrimSpace(*f.Description); d == "" {
+			f.Description = nil
+		} else {
+			f.Description = &d
+		}
+	}
+	return f
+}
+
+func fromRow(r db.SiteItem) SiteItem {
+	return SiteItem{
+		ID: r.ID, Name: r.Name, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption,
+		Line: r.Line, Position: r.Position, Active: r.Active, Version: r.Version,
+	}
+}
+
+func mapError(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return huma.Error409Conflict("an item with this name already exists")
+	}
+	return err
+}
+
+// ---------------------------------------------------------------------------
+// Envio para a VPS
+// ---------------------------------------------------------------------------
+
+// Catalog: o que vai para o site (só os itens ativos, sem nada interno).
+type Catalog struct {
+	Hash        string        `json:"hash"`
+	GeneratedAt time.Time     `json:"generatedAt"`
+	Items       []CatalogItem `json:"items"`
+}
+
+// CatalogItem: um item como o site mostra.
+type CatalogItem struct {
+	ID           int64   `json:"id"`
+	Name         string  `json:"name"`
+	Category     string  `json:"category"`
+	Description  *string `json:"description"`
+	SelectOption bool    `json:"selectOption"`
+	Line         *string `json:"line"`
+}
+
+func buildCatalog(ctx context.Context, tx postgres.Tx) (Catalog, error) {
+	rows, err := tx.ListActiveSiteItems(ctx)
+	if err != nil {
+		return Catalog{}, err
+	}
+	c := Catalog{Items: make([]CatalogItem, 0, len(rows))}
+	for _, r := range rows {
+		c.Items = append(c.Items, CatalogItem{
+			ID: r.ID, Name: r.Name, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption, Line: r.Line,
+		})
+	}
+	b, err := json.Marshal(c.Items)
+	if err != nil {
+		return c, err
+	}
+	sum := sha256.Sum256(b)
+	c.Hash = hex.EncodeToString(sum[:])
+	return c, nil
+}
+
+// Pusher envia o catálogo para o site (VPS).
+type Pusher struct {
+	DB       postgres.DB
+	URL      string // endereço do site, ex.: https://irmaosfaisao.com.br
+	Token    string // segredo combinado com o site (SITE_TOKEN)
+	Logger   *slog.Logger
+	Interval time.Duration // confere mudanças (padrão 1 min)
+	Refresh  time.Duration // reenvia mesmo sem mudança (padrão 30 min)
+	Client   *http.Client
+
+	kick chan struct{}
+}
+
+// Configured diz se há site para onde enviar.
+func (p *Pusher) Configured() bool { return p != nil && p.URL != "" && p.Token != "" }
+
+// Kick pede um envio logo (depois de uma alteração), sem esperar a rodada.
+func (p *Pusher) Kick() {
+	if p == nil || p.kick == nil {
+		return
+	}
+	select {
+	case p.kick <- struct{}{}:
+	default:
+	}
+}
+
+// Run envia quando algo muda e de tempos em tempos, até o ctx acabar.
+func (p *Pusher) Run(ctx context.Context) {
+	if p.Interval <= 0 {
+		p.Interval = time.Minute
+	}
+	if p.Refresh <= 0 {
+		p.Refresh = 30 * time.Minute
+	}
+	p.kick = make(chan struct{}, 1)
+	p.Logger.Info("site: sending the catalog", "to", p.URL)
+	t := time.NewTicker(p.Interval)
+	defer t.Stop()
+	for {
+		if err := p.PushOnce(ctx, false); err != nil && ctx.Err() == nil {
+			p.Logger.Warn("site: push failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		case <-p.kick:
+		}
+	}
+}
+
+// PushOnce envia se o catálogo mudou desde o último envio certo (ou se
+// passou o tempo de reenvio, ou se force).
+func (p *Pusher) PushOnce(ctx context.Context, force bool) error {
+	var (
+		cat  Catalog
+		sync db.SiteSync
+	)
+	err := p.DB.InReadTx(ctx, func(tx postgres.Tx) error {
+		var err error
+		if sync, err = tx.GetSiteSync(ctx); err != nil {
+			return err
+		}
+		cat, err = buildCatalog(ctx, tx)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	refresh := p.Refresh
+	if refresh <= 0 {
+		refresh = 30 * time.Minute
+	}
+	stale := sync.LastSuccessAt == nil || time.Since(*sync.LastSuccessAt) > refresh
+	if !force && !stale && sync.LastHash != nil && *sync.LastHash == cat.Hash {
+		return nil
+	}
+	cat.GeneratedAt = time.Now()
+	sendErr := p.send(ctx, cat)
+	// O erro fica gravado (a tela mostra); a transação precisa terminar bem
+	// para isso, e só depois o erro do envio volta para quem chamou.
+	err = p.DB.InTx(ctx, func(tx postgres.Tx) error {
+		if sendErr != nil {
+			msg := sendErr.Error()
+			return tx.SaveSiteSyncError(ctx, &msg)
+		}
+		return tx.SaveSiteSyncSuccess(ctx, &cat.Hash)
+	})
+	if sendErr != nil {
+		return sendErr
+	}
+	return err
+}
+
+func (p *Pusher) send(ctx context.Context, cat Catalog) error {
+	body, err := json.Marshal(cat)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, strings.TrimSuffix(p.URL, "/")+"/api/catalog", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+p.Token)
+	client := p.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+		return fmt.Errorf("site answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+	}
+	return nil
+}

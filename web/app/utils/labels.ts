@@ -17,6 +17,19 @@ export const productCategoryLabels = {
   other: 'Outros',
 } as const
 
+// --- Site (catálogo enviado para a VPS) --------------------------------------------
+
+export const siteCategoryLabels = {
+  fruit: 'Frutas',
+  exotic: 'Frutas exóticas',
+  egg: 'Ovos',
+} as const
+
+export const siteLineLabels = {
+  faisaozinho: 'Maçãs Faisãozinho',
+  select: 'Faisão Select',
+} as const
+
 export const productCategoryColors = {
   fruit: 'warning',
   vegetable: 'success',

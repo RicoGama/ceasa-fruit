@@ -115,6 +115,11 @@ TRACCAR_URL=
 TRACCAR_TOKEN=
 FLEET_RETENTION_DAYS=180
 
+# Site institucional na VPS (site/README.md): o box envia o catálogo para lá.
+# Vazio = o catálogo é editado no sistema, mas não é enviado.
+SITE_URL=
+SITE_TOKEN=
+
 # Chave que criptografa o certificado digital guardado no banco. Gerada na
 # instalação e guardada também dentro dos backups (que são criptografados).
 # NÃO TROQUE: o certificado já enviado deixa de abrir e precisa ser enviado de novo.

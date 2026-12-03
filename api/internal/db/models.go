@@ -598,6 +598,29 @@ type Session struct {
 	AccessLogID *int64
 }
 
+type SiteItem struct {
+	ID           int64
+	Name         string
+	Category     string
+	Description  *string
+	SelectOption bool
+	Line         *string
+	Position     int32
+	Active       bool
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type SiteSync struct {
+	ID            int16
+	LastHash      *string
+	LastSuccessAt *time.Time
+	LastAttemptAt *time.Time
+	LastError     *string
+	LastErrorAt   *time.Time
+}
+
 type State struct {
 	Code   string
 	IbgeID int16

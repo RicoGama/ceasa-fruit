@@ -29,6 +29,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/realtime"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 	"github.com/RicoGama/ceasa-fruit/api/internal/server"
+	"github.com/RicoGama/ceasa-fruit/api/internal/site"
 )
 
 func main() {
@@ -141,6 +142,15 @@ func run(logger *slog.Logger) error {
 		logger.Info("fleet: TRACCAR_URL not set, tracking disabled")
 	}
 
+	// Site institucional (VPS): o box envia o catálogo quando muda.
+	var sitePusher *site.Pusher
+	if cfg.SiteURL != "" && cfg.SiteToken != "" {
+		sitePusher = &site.Pusher{DB: database, URL: cfg.SiteURL, Token: cfg.SiteToken, Logger: logger}
+		go sitePusher.Run(ctx)
+	} else {
+		logger.Info("site: SITE_URL/SITE_TOKEN not set, catalog not sent")
+	}
+
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
@@ -156,6 +166,7 @@ func run(logger *slog.Logger) error {
 			TraccarConfigured: cfg.Fleet.TraccarURL != "",
 			Secrets:           box,
 			BankSyncer:        bankSyncer,
+			SitePusher:        sitePusher,
 			CNPJProviders: []cnpj.Provider{
 				cnpj.BrasilAPI{BaseURL: cfg.CNPJBrasilAPIURL}, cnpj.CNPJa{BaseURL: cfg.CNPJCNPJaURL},
 			},

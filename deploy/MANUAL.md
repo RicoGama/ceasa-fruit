@@ -225,6 +225,14 @@ Se as posições pararem de chegar por mais de 6 horas (internet do box fora
 muito tempo, token trocado, Traccar fora do ar), chega um e-mail. Nada se
 perde: quando a conexão volta, o box busca tudo o que faltou.
 
+### Site institucional
+
+O site fica numa VPS e recebe o catálogo do box. Para ligar, preencha
+`SITE_URL` (ex.: `https://irmaosfaisao.com.br`) e `SITE_TOKEN` (o mesmo
+segredo configurado no site) em `/etc/ceasa-fruit/ceasa.env` e reinicie a API
+(`sudo systemctl restart ceasa-api`). A tela **Administração → Catálogo do
+site** mostra se o site está em dia. Detalhes: [site/README.md](../site/README.md).
+
 ## 9. Certificado digital
 
 O certificado A1 (arquivo `.pfx`/`.p12` + senha) é enviado pela tela, em

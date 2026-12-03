@@ -142,6 +142,16 @@ export const permissionGroups = [
     ],
   },
   {
+    label: 'Site',
+    resources: [
+      {
+        label: 'Catálogo do site',
+        description: 'Os itens que aparecem no site institucional (frutas, exóticas e ovos) e o envio para o site',
+        actions: [{ permission: 'site.edit', label: 'Cuidar do catálogo' }],
+      },
+    ],
+  },
+  {
     label: 'Administração',
     resources: [
       {

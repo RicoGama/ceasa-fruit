@@ -344,7 +344,8 @@
               "fiscal_settings",
               "tax_group",
               "invoice",
-              "web_order"
+              "web_order",
+              "site_item"
             ],
             "type": "string"
           },
@@ -2269,6 +2270,7 @@
                 "invoices.view",
                 "invoices.edit",
                 "fiscal.edit",
+                "site.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -4578,6 +4580,34 @@
         ],
         "type": "object"
       },
+      "ItemsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ItemsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SiteItem"
+            },
+            "type": "array"
+          },
+          "sync": {
+            "$ref": "#/components/schemas/SiteSync"
+          }
+        },
+        "required": [
+          "items",
+          "sync"
+        ],
+        "type": "object"
+      },
       "ListCustomersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -5887,6 +5917,34 @@
         },
         "required": [
           "openingAmount"
+        ],
+        "type": "object"
+      },
+      "OrderInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/OrderInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "ids": {
+            "description": "All item ids in the new order",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
         ],
         "type": "object"
       },
@@ -8818,6 +8876,7 @@
                 "invoices.view",
                 "invoices.edit",
                 "fiscal.edit",
+                "site.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -8907,6 +8966,7 @@
                 "invoices.view",
                 "invoices.edit",
                 "fiscal.edit",
+                "site.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -9003,6 +9063,7 @@
                 "invoices.view",
                 "invoices.edit",
                 "fiscal.edit",
+                "site.edit",
                 "users.manage",
                 "company.edit",
                 "certificate.manage",
@@ -9911,6 +9972,183 @@
           "nfceSeries",
           "operationNature",
           "version"
+        ],
+        "type": "object"
+      },
+      "SiteItem": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SiteItem.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Shown on the site",
+            "type": "boolean"
+          },
+          "category": {
+            "enum": [
+              "fruit",
+              "exotic",
+              "egg"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "line": {
+            "description": "The item is a product line (\"Conhecer a linha\")",
+            "enum": [
+              "faisaozinho",
+              "select"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "selectOption": {
+            "description": "Can be quoted in the Faisão Select line",
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "category",
+          "description",
+          "selectOption",
+          "line",
+          "position",
+          "active",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SiteItemFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SiteItemFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Shown on the site (empty = true)",
+            "type": "boolean"
+          },
+          "category": {
+            "enum": [
+              "fruit",
+              "exotic",
+              "egg"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "faisaozinho",
+              "select"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "selectOption": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "type": "object"
+      },
+      "SiteSync": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "description": "SITE_URL and SITE_TOKEN are set",
+            "type": "boolean"
+          },
+          "lastAttemptAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastErrorAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastSuccessAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending": {
+            "description": "The catalog changed after the last successful push",
+            "type": "boolean"
+          },
+          "siteUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "siteUrl",
+          "lastSuccessAt",
+          "lastAttemptAt",
+          "lastError",
+          "lastErrorAt",
+          "pending"
         ],
         "type": "object"
       },
@@ -11985,6 +12223,62 @@
         ],
         "type": "object"
       },
+      "UpdateInputBody6": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody6.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "description": "Shown on the site (empty = true)",
+            "type": "boolean"
+          },
+          "category": {
+            "enum": [
+              "fruit",
+              "exotic",
+              "egg"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "faisaozinho",
+              "select"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "selectOption": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "name",
+          "category"
+        ],
+        "type": "object"
+      },
       "UpdateTableInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -12850,6 +13144,7 @@
                 "tax_group",
                 "invoice",
                 "web_order",
+                "site_item",
                 "all"
               ],
               "type": "string"
@@ -12933,7 +13228,8 @@
                 "fiscal_settings",
                 "tax_group",
                 "invoice",
-                "web_order"
+                "web_order",
+                "site_item"
               ],
               "type": "string"
             }
@@ -13005,6 +13301,7 @@
           "products.view",
           "receivables.view",
           "sales.view",
+          "site.edit",
           "stock.view",
           "stock_locations.edit",
           "suppliers.view",
@@ -18593,6 +18890,240 @@
         ],
         "x-permissions": [
           "sales.edit"
+        ]
+      }
+    },
+    "/site/items": {
+      "get": {
+        "operationId": "list-site-items",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Items of the public site catalog, with the push status",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
+        ]
+      },
+      "post": {
+        "operationId": "create-site-item",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteItemFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteItem"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add an item to the site catalog",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
+        ]
+      }
+    },
+    "/site/items-order": {
+      "put": {
+        "operationId": "order-site-items",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reorder the site catalog",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
+        ]
+      }
+    },
+    "/site/items/{id}": {
+      "put": {
+        "operationId": "update-site-item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody6"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change an item of the site catalog",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
+        ]
+      }
+    },
+    "/site/push": {
+      "post": {
+        "operationId": "push-site-catalog",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send the catalog to the site now",
+        "tags": [
+          "Site"
+        ],
+        "x-permissions": [
+          "site.edit"
         ]
       }
     },

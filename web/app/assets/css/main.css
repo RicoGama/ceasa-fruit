@@ -4,9 +4,6 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 /* Fonte das telas de acesso (layout do designer). */
 @import "@fontsource-variable/montserrat/wght.css";
-/* Site institucional: serifada dos destaques em itálico ("seu negócio.") e da linha Select. */
-@import "@fontsource-variable/source-serif-4/wght.css";
-@import "@fontsource-variable/source-serif-4/wght-italic.css";
 
 /*
  * TEMAS DE COR
@@ -21,16 +18,6 @@
  */
 @theme static {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  /* Site institucional (layout do designer). */
-  --font-display: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
-  --color-site-green: #0b4a36;   /* faixas verdes, botão do carrinho */
-  --color-site-ink: #173a2b;     /* títulos */
-  --color-site-red: #b3202a;     /* botões principais */
-  --color-site-rust: #b0603a;    /* sobretítulos */
-  --color-site-cream: #f7ebcc;   /* cartão Maçãs Faisãozinho */
-  --color-site-paper: #f6f1e6;   /* botões claros sobre o verde */
-  --color-site-foot: #fafaf6;    /* rodapé */
 
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);

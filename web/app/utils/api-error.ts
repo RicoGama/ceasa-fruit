@@ -173,6 +173,8 @@ const translations: Record<string, string> = {
   // Locais de estoque
   'stock location not found': 'Local de estoque não encontrado',
   'a location with this name already exists': 'Já existe um local com este nome',
+  'an item with this name already exists': 'Já existe um item com este nome no catálogo',
+  'the site address is not configured (SITE_URL, SITE_TOKEN)': 'O endereço do site não está configurado no servidor (SITE_URL e SITE_TOKEN)',
   'highest temperature must be above the lowest': 'A temperatura máxima precisa ser maior que a mínima',
   'there must always be a default location: mark another one as default first': 'Sempre há um local padrão: marque outro como padrão primeiro',
   'the default location cannot be deactivated: mark another one as default first': 'O local padrão não pode ser inativado: marque outro como padrão primeiro',
@@ -255,6 +257,7 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/^over the customer's credit limit: available (\S+), this sale on credit (\S+)$/, (a, b) => `Acima do limite de crédito do cliente: disponível ${brl(a)}, esta venda a prazo ${brl(b)}`],
   [/^the sale already has receipts; reverse them before it can be (changed|cancelled)$/, w => `A venda já tem recebimento: estorne antes de ${w === 'changed' ? 'alterar' : 'cancelar'}`],
   [/^the lot has only (\S+) left$/, a => `O lote só tem ${a}`],
+  [/^could not reach the site: (.*)$/s, () => 'Não deu para falar com o site agora (sem internet ou o site fora do ar). O sistema tenta de novo sozinho.'],
   [/^lot (L\d+) is not of this product or has no balance$/, c => `O lote ${c} não é deste produto ou está sem saldo`],
   [/^number (\d+) was already used$/, n => `O número ${n} já foi usado: escolha um maior`],
   [/^installments add up to (\S+) but the sale total is (\S+)$/, (a, b) => `As parcelas somam ${brl(a)}, mas o total da venda é ${brl(b)}`],

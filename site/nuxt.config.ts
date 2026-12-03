@@ -1,0 +1,38 @@
+// Site institucional da Irmãos Faisão. Roda numa VPS na internet, separado
+// do sistema (que fica no servidor do box). O box envia o catálogo para cá
+// (PUT /api/catalog, com o token combinado) e o site mostra a última lista
+// recebida: se a internet do box cair, o site continua no ar.
+export default defineNuxtConfig({
+  modules: ['@nuxt/ui'],
+  css: ['~/assets/css/main.css'],
+  ui: { fonts: false },
+  icon: {
+    clientBundle: { scan: { globInclude: ['**/*.{vue,ts}'] } },
+    provider: 'server',
+    fallbackToApi: false,
+  },
+  colorMode: { preference: 'light', fallback: 'light' },
+  devtools: { enabled: false },
+  app: {
+    head: {
+      htmlAttrs: { lang: 'pt-BR' },
+      link: [{ rel: 'icon', type: 'image/png', href: '/favicon.png' }],
+    },
+  },
+  runtimeConfig: {
+    // Segredo combinado com o box (o mesmo SITE_TOKEN da API). NUXT_SITE_TOKEN.
+    siteToken: '',
+    public: {
+      // Área do cliente (no box, publicada por túnel). NUXT_PUBLIC_PORTAL_URL.
+      portalUrl: 'https://cliente.irmaosfaisao.com.br',
+    },
+  },
+  // Onde a VPS guarda o catálogo recebido (sobrevive a reinícios).
+  nitro: {
+    storage: { data: { driver: 'fs', base: './.data/site' } },
+  },
+  routeRules: {
+    '/': { prerender: true },
+  },
+  compatibilityDate: '2025-07-15',
+})

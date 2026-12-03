@@ -1,0 +1,29 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+/* Fontes servidas pelo próprio site (sem depender de serviço externo). */
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/montserrat/wght.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "@fontsource-variable/source-serif-4/wght-italic.css";
+
+/* Cores e fontes do layout do designer. */
+@theme static {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  --color-site-green: #0b4a36;   /* faixas verdes, botões escuros */
+  --color-site-ink: #173a2b;     /* títulos */
+  --color-site-red: #b3202a;     /* botões principais */
+  --color-site-rust: #b0603a;    /* sobretítulos */
+  --color-site-cream: #f7ebcc;   /* cartão Maçãs Faisãozinho */
+  --color-site-paper: #f6f1e6;   /* botões claros, faixa do catálogo */
+  --color-site-foot: #fafaf6;    /* rodapé */
+}
+
+/* Barra de rolagem fina, como no sistema. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d6d3d1 transparent;
+  }
+}

@@ -44,6 +44,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/role"
 	"github.com/RicoGama/ceasa-fruit/api/internal/sale"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
+	"github.com/RicoGama/ceasa-fruit/api/internal/site"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stock"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stocklocation"
 	"github.com/RicoGama/ceasa-fruit/api/internal/supplier"
@@ -95,6 +96,8 @@ type Deps struct {
 	// BankSyncer atualiza a lista de bancos do Banco Central (botão da tela).
 	// nil: a tela mostra a lista que veio na instalação, sem o botão.
 	BankSyncer *bank.Syncer
+	// SitePusher envia o catálogo para o site na VPS (nil = não configurado).
+	SitePusher *site.Pusher
 }
 
 // New devolve o http.Handler raiz da aplicação.
@@ -264,6 +267,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	receivable.Register(authed, database)
 	stock.Register(authed, database)
 	fiscal.Register(authed, database, d.Secrets)
+	site.Register(authed, database, d.SitePusher)
 	providers := d.CNPJProviders
 	if len(providers) == 0 {
 		providers = []cnpj.Provider{cnpj.BrasilAPI{}, cnpj.CNPJa{}}

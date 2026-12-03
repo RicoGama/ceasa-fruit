@@ -34,6 +34,7 @@ type Querier interface {
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
 	AuditSaleNames(ctx context.Context, ids []int64) ([]AuditSaleNamesRow, error)
+	AuditSiteItemNames(ctx context.Context, ids []int64) ([]AuditSiteItemNamesRow, error)
 	AuditStockEntryNames(ctx context.Context, ids []int64) ([]AuditStockEntryNamesRow, error)
 	AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error)
 	AuditTaxGroupNames(ctx context.Context, ids []int64) ([]AuditTaxGroupNamesRow, error)
@@ -127,6 +128,7 @@ type Querier interface {
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	// Registro de acessos (ver migration 00009).
 	CreateSessionLog(ctx context.Context, arg CreateSessionLogParams) (int64, error)
+	CreateSiteItem(ctx context.Context, arg CreateSiteItemParams) (int64, error)
 	// Entradas de mercadoria --------------------------------------------------------
 	CreateStockEntry(ctx context.Context, arg CreateStockEntryParams) (int64, error)
 	CreateStockLocation(ctx context.Context, arg CreateStockLocationParams) (StockLocation, error)
@@ -242,6 +244,8 @@ type Querier interface {
 	// Carrega o que uma requisição autenticada precisa numa consulta só,
 	// inclusive as permissões do papel: mudar um papel vale na próxima requisição.
 	GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error)
+	GetSiteItem(ctx context.Context, id int64) (SiteItem, error)
+	GetSiteSync(ctx context.Context) (SiteSync, error)
 	GetStockEntry(ctx context.Context, id int64) (GetStockEntryRow, error)
 	GetStockLocation(ctx context.Context, id int64) (StockLocation, error)
 	GetStockProduct(ctx context.Context, id int64) (GetStockProductRow, error)
@@ -266,6 +270,7 @@ type Querier interface {
 	LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error)
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
+	ListActiveSiteItems(ctx context.Context) ([]SiteItem, error)
 	// Histórico geral (tela do administrador), com filtros.
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	// Histórico de alterações (migration 00013).
@@ -346,6 +351,8 @@ type Querier interface {
 	ListSaleStockItems(ctx context.Context, saleID int64) ([]ListSaleStockItemsRow, error)
 	ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error)
 	ListSessionReceipts(ctx context.Context, sessionID *int64) ([]ListSessionReceiptsRow, error)
+	// Catálogo do site institucional.
+	ListSiteItems(ctx context.Context) ([]SiteItem, error)
 	ListStockEntries(ctx context.Context, maxRows int32) ([]ListStockEntriesRow, error)
 	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
 	ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error)
@@ -417,6 +424,8 @@ type Querier interface {
 	ReverseCheckReceipts(ctx context.Context, arg ReverseCheckReceiptsParams) ([]ReverseCheckReceiptsRow, error)
 	ReverseReceipt(ctx context.Context, arg ReverseReceiptParams) (int64, error)
 	SaveFleetSync(ctx context.Context, arg SaveFleetSyncParams) error
+	SaveSiteSyncError(ctx context.Context, lastError *string) error
+	SaveSiteSyncSuccess(ctx context.Context, lastHash *string) error
 	// Municípios do IBGE (tabela de referência, sem organização).
 	// Busca sem acento; quem começa com o texto aparece primeiro.
 	SearchCities(ctx context.Context, arg SearchCitiesParams) ([]City, error)
@@ -430,6 +439,7 @@ type Querier interface {
 	SetPortalPassword(ctx context.Context, arg SetPortalPasswordParams) error
 	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
+	SetSiteItemPosition(ctx context.Context, arg SetSiteItemPositionParams) error
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Resumo por produto ---------------------------------------------------------------
@@ -466,6 +476,7 @@ type Querier interface {
 	// Papel do sistema (key = 'admin') nunca é alterado por aqui.
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (int64, error)
 	UpdateSale(ctx context.Context, arg UpdateSaleParams) (int64, error)
+	UpdateSiteItem(ctx context.Context, arg UpdateSiteItemParams) (int64, error)
 	UpdateStockLocation(ctx context.Context, arg UpdateStockLocationParams) (StockLocation, error)
 	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).

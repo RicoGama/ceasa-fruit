@@ -58,8 +58,8 @@ export default defineNuxtConfig({
   // - site público: HTML gerado no build (rápido e bom para SEO)
   // - login e dashboard: SPA, renderizados só no navegador (não precisam de SEO)
   routeRules: {
-    // Site institucional na raiz: HTML gerado no build (rápido e bom para o Google).
-    '/': { prerender: true },
+    // Sem site público: a raiz vai direto para o painel.
+    '/': { redirect: '/app' },
     '/login': { ssr: false },
     '/forgot-password': { ssr: false },
     '/reset-password': { ssr: false },

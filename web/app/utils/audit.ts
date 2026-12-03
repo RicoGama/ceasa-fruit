@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -31,6 +31,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   tax_group: 'Grupo fiscal',
   invoice: 'Nota fiscal',
   web_order: 'Pedido do site',
+  site_item: 'Item do catálogo do site',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -56,6 +57,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'tax_group': return `/app/settings/fiscal?grupo=${id}`
     case 'invoice': return `/app/fiscal/invoices?nota=${id}`
     case 'web_order': return `/app/sales/web-orders?pedido=${id}`
+    case 'site_item': return '/app/settings/site'
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -102,11 +104,16 @@ export const auditTableLabels: Record<string, string> = {
   portal_accounts: 'Acesso à área do cliente',
   web_orders: 'Pedido do site',
   web_order_items: 'Item do pedido do site',
+  site_items: 'Item do catálogo do site',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
 
 const fieldLabels: Record<string, string> = {
+  // catálogo do site
+  select_option: 'Opção Faisão Select',
+  line: 'Linha de produto',
+  position: 'Posição na lista',
   // pessoa
   person_type: 'Tipo de pessoa',
   document: 'CPF/CNPJ',
@@ -338,6 +345,7 @@ export function auditFieldLabel(table: string, field: string) {
   if (table === 'check_movements' && field === 'kind') return 'Movimentação'
   if (table === 'check_movements' && field === 'party_id') return 'Fornecedor'
   if (table === 'stock_locations' && field === 'kind') return 'Tipo de local'
+  if (table === 'site_items' && field === 'category') return 'Categoria no site'
   return fieldLabels[field] ?? field
 }
 
@@ -375,7 +383,9 @@ const enumLabels: Record<string, Record<string, string>> = {
   unit_kind: unitKindLabels,
   method: { ...paymentMethodLabels, ...receiptMethodLabels },
   return_reason: checkReturnReasonLabels,
-  category: productCategoryLabels,
+  // produto e catálogo do site ("fruit" e "egg" nos dois)
+  category: { ...siteCategoryLabels, ...productCategoryLabels, exotic: siteCategoryLabels.exotic },
+  line: siteLineLabels,
   stock_unit: stockUnitLabels,
   tax_regime: taxRegimeLabels,
   // "kind" existe no veículo e no local de estoque; os valores não se repetem

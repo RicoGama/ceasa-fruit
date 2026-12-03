@@ -44,6 +44,7 @@ var partialRealtime = map[string]struct{ ops, why string }{
 	"company":    {"IU", "registro único: nunca é apagado"},
 	"access_log": {"IU", "histórico: nunca é apagado"},
 	"fleet_sync": {"IU", "registro único da situação da sincronização"},
+	"site_sync":  {"IU", "registro único da situação do envio ao site"},
 	"audit_log":  {"I", "o histórico só recebe linhas novas"},
 	// A pessoa nasce junto com o papel (o INSERT de suppliers/customers avisa)
 	// e, se apagada, a cascata apaga o papel, que avisa o DELETE.
@@ -146,6 +147,7 @@ var notAudited = map[string]string{
 	"access_log":                  "já é um registro (de acessos)",
 	"vehicle_positions":           "posições do GPS, não são alterações de cadastro",
 	"fleet_sync":                  "situação da sincronização, muda a cada rodada",
+	"site_sync":                   "situação do envio do catálogo ao site, muda a cada envio",
 	"audit_log":                   "é o próprio histórico",
 	"idempotency_keys":            "controle de pedidos repetidos",
 	"financial_institutions":      "lista do Banco Central, não é editada pela tela",
