@@ -1,21 +1,6 @@
 <script setup lang="ts">
 // Página "Conteúdos", conforme o layout do designer: guias para quem compra.
-// Guia novo: acrescente na lista. Enquanto o guia não tiver página (to), o
-// "Ler guia" aparece como "em breve".
-const guides: { kicker: string, title: string, image: string, alt: string, to?: string }[] = [
-  {
-    kicker: 'Guia para compradores',
-    title: 'Como organizar uma cotação de frutas',
-    image: '/site/frutas-caixotes.webp',
-    alt: 'Caixas com laranjas, peras, maçãs e uvas',
-  },
-  {
-    kicker: 'Guia para compradores',
-    title: 'O que observar na seleção dos produtos',
-    image: '/site/frutas-caixotes.webp',
-    alt: 'Frutas selecionadas em caixotes',
-  },
-]
+// Os guias ficam em utils/guides.ts.
 
 const title = 'Conteúdos — Irmãos Faisão'
 const description = 'Informação para comprar melhor: guias objetivos para organizar a cotação, entender a seleção e alinhar o fornecimento.'
@@ -47,7 +32,7 @@ useSeoMeta({
 
     <!-- Guias -->
     <section class="mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 md:grid-cols-2 md:gap-10 lg:px-10 lg:py-24">
-      <article v-for="g in guides" :key="g.title" data-testid="site-guide">
+      <article v-for="g in guides" :key="g.slug" data-testid="site-guide">
         <img :src="g.image" :alt="g.alt" class="aspect-[9/4] w-full object-cover" loading="lazy">
         <p class="mt-6 text-[0.7rem] font-bold uppercase tracking-[0.2em] text-site-rust">
           {{ g.kicker }}
@@ -55,7 +40,7 @@ useSeoMeta({
         <h2 class="mt-3 font-display text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">
           {{ g.title }}
         </h2>
-        <SiteLink :to="g.to" arrow class="mt-5 text-sm font-bold text-site-ink hover:text-site-red">
+        <SiteLink :to="guideLink(g)" arrow class="mt-5 text-sm font-bold text-site-ink hover:text-site-red">
           Ler guia
         </SiteLink>
       </article>
