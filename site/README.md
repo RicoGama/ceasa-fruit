@@ -32,7 +32,9 @@ box (api/internal/site)  ── PUT https://SITE/api/catalog ──►  VPS (est
 - Rotas do servidor: `PUT /api/catalog` (só com o segredo) e
   `GET /api/catalog` (público).
 
-A cotação do visitante fica por enquanto no navegador (`localStorage`). O
+A cotação do visitante (itens com quantidade e formato, e os dados do
+formulário) fica no navegador (`localStorage`); `/cotacao` gera um resumo para
+revisar e baixar (.txt). O
 envio da solicitação para o comercial é a próxima etapa (o box vai buscar as
 solicitações na VPS, sem abrir porta no box).
 
