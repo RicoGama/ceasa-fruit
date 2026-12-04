@@ -20,6 +20,8 @@ type Querier interface {
 	// resto em Frutas. Ignora produtos inativos e os que já estão no site.
 	AddProductsToSite(ctx context.Context, arg AddProductsToSiteParams) (int64, error)
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
+	// Classificar mais caixas do mesmo lote de origem soma no lote Select.
+	AddSelectLotQuantity(ctx context.Context, arg AddSelectLotQuantityParams) error
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
 	AuditCashSessionNames(ctx context.Context, ids []int64) ([]AuditCashSessionNamesRow, error)
@@ -129,6 +131,10 @@ type Querier interface {
 	CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) error
 	// Baixa da venda ---------------------------------------------------------------------
 	CreateSaleItemLot(ctx context.Context, arg CreateSaleItemLotParams) error
+	CreateSelectClassification(ctx context.Context, arg CreateSelectClassificationParams) error
+	// O lote Select nasce do de origem: mesma entrada, produto, local, datas e
+	// custo; o peso acompanha a proporção das caixas.
+	CreateSelectLot(ctx context.Context, arg CreateSelectLotParams) (int64, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	// Registro de acessos (ver migration 00009).
 	CreateSessionLog(ctx context.Context, arg CreateSessionLogParams) (int64, error)
@@ -235,6 +241,8 @@ type Querier interface {
 	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
+	// Faisão Select: classificação de parte de um lote ---------------------------------
+	GetProductSelect(ctx context.Context, id int64) (GetProductSelectRow, error)
 	GetReceiptForUpdate(ctx context.Context, id int64) (GetReceiptForUpdateRow, error)
 	GetReceivedCheckForReceipt(ctx context.Context, id int64) (GetReceivedCheckForReceiptRow, error)
 	GetRole(ctx context.Context, id int64) (GetRoleRow, error)
@@ -245,6 +253,10 @@ type Querier interface {
 	GetSalePackaging(ctx context.Context, id int64) (GetSalePackagingRow, error)
 	// O que a venda precisa saber do produto.
 	GetSaleProduct(ctx context.Context, id int64) (GetSaleProductRow, error)
+	// O lote Select de um lote de origem (travado), se já existir.
+	GetSelectLotOf(ctx context.Context, parentLotID *int64) (GetSelectLotOfRow, error)
+	// O lote Select de um lote de origem (só leitura, para mostrar).
+	GetSelectLotOfRead(ctx context.Context, parentLotID *int64) (GetSelectLotOfReadRow, error)
 	// Carrega o que uma requisição autenticada precisa numa consulta só,
 	// inclusive as permissões do papel: mudar um papel vale na próxima requisição.
 	GetSession(ctx context.Context, tokenHash []byte) (GetSessionRow, error)
@@ -315,6 +327,8 @@ type Querier interface {
 	// O último preço de cada produto/forma antes do dia (o "de ontem", ou o
 	// último que houve).
 	ListLatestPricesBefore(ctx context.Context, priceDate time.Time) ([]ListLatestPricesBeforeRow, error)
+	// As classificações de um lote (de origem ou Select).
+	ListLotClassifications(ctx context.Context, lotID int64) ([]ListLotClassificationsRow, error)
 	ListLotMovements(ctx context.Context, lotID int64) ([]ListLotMovementsRow, error)
 	// Lotes com o produto, o fornecedor e o local. only_available = só com saldo.
 	ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsRow, error)
@@ -401,8 +415,9 @@ type Querier interface {
 	LockLoginEmail(ctx context.Context, email string) error
 	LockLot(ctx context.Context, id int64) (LockLotRow, error)
 	LockLots(ctx context.Context, ids []int64) ([]LockLotsRow, error)
-	// Trava os lotes com saldo de um produto, sempre na ordem do id (assim duas
-	// separações ao mesmo tempo não se travam uma à outra).
+	// Trava os lotes convencionais com saldo de um produto (a venda ainda não
+	// tem item Select), sempre na ordem do id (assim duas separações ao mesmo
+	// tempo não se travam uma à outra).
 	LockProductLots(ctx context.Context, productID int64) ([]LockProductLotsRow, error)
 	LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error)
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes

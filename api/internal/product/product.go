@@ -67,6 +67,9 @@ type ProductFields struct {
 	Active          *bool              `json:"active,omitempty" doc:"Default true"`
 	Notes           *string            `json:"notes,omitempty" maxLength:"1000"`
 	Packagings      []PackagingInput   `json:"packagings,omitempty" maxItems:"10"`
+	// Faisão Select: o produto pode ter parte do lote classificada como Select.
+	SelectEligible bool     `json:"selectEligible,omitempty" doc:"Part of its lots can be classified as Faisão Select"`
+	SelectCriteria []string `json:"selectCriteria,omitempty" maxItems:"12" doc:"Checklist of the Select classification (e.g. Calibre 100 a 120)"`
 }
 
 // ProductUpdate são os campos + a versão que a tela leu.
@@ -95,6 +98,8 @@ type Product struct {
 	Active          bool               `json:"active"`
 	Notes           *string            `json:"notes"`
 	Packagings      []Packaging        `json:"packagings"`
+	SelectEligible  bool               `json:"selectEligible"`
+	SelectCriteria  []string           `json:"selectCriteria"`
 	Version         int32              `json:"version"`
 	CreatedAt       time.Time          `json:"createdAt"`
 	UpdatedAt       time.Time          `json:"updatedAt"`
@@ -358,7 +363,7 @@ func (h *handler) create(ctx context.Context, in *createInput) (*productOutput, 
 			Code: f.Code, Name: f.Name, Variety: f.Variety, Grade: f.Grade,
 			Category: f.Category, StockUnit: f.StockUnit, NominalWeightKg: f.NominalWeightKg,
 			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays, TaxGroupID: f.TaxGroupID, Cest: f.Cest,
-			Active: *f.Active, Notes: f.Notes,
+			Active: *f.Active, Notes: f.Notes, SelectEligible: f.SelectEligible, SelectCriteria: cleanCriteria(f.SelectCriteria),
 		})
 		if err != nil {
 			return err
@@ -384,7 +389,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*productOutput, 
 			Code: f.Code, Name: f.Name, Variety: f.Variety, Grade: f.Grade,
 			Category: f.Category, StockUnit: f.StockUnit, NominalWeightKg: f.NominalWeightKg,
 			SellsByWeight: f.SellsByWeight, Ncm: f.Ncm, Origin: f.Origin, ShelfLifeDays: f.ShelfLifeDays, TaxGroupID: f.TaxGroupID, Cest: f.Cest,
-			Active: *f.Active, Notes: f.Notes,
+			Active: *f.Active, Notes: f.Notes, SelectEligible: f.SelectEligible, SelectCriteria: cleanCriteria(f.SelectCriteria),
 		})
 		if err != nil {
 			return err
@@ -492,8 +497,27 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (Product, error) {
 		Category:    p.Category, StockUnit: p.StockUnit, NominalWeightKg: p.NominalWeightKg,
 		SellsByWeight: p.SellsByWeight, Ncm: p.Ncm, Origin: p.Origin, Active: p.Active, ShelfLifeDays: p.ShelfLifeDays, TaxGroupID: p.TaxGroupID, Cest: p.Cest,
 		Notes: p.Notes, Packagings: packs, Version: p.Version,
+		SelectEligible: p.SelectEligible, SelectCriteria: p.SelectCriteria,
 		CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
 	}, nil
+}
+
+// cleanCriteria: tira espaços, vazios e repetidos (nunca nil: a coluna é NOT NULL).
+func cleanCriteria(in []string) []string {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, c := range in {
+		c = strings.TrimSpace(c)
+		if c == "" || seen[strings.ToLower(c)] {
+			continue
+		}
+		if len([]rune(c)) > 120 {
+			c = string([]rune(c)[:120])
+		}
+		seen[strings.ToLower(c)] = true
+		out = append(out, c)
+	}
+	return out
 }
 
 // mapError traduz erros do banco em respostas HTTP.

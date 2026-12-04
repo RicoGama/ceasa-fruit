@@ -27,6 +27,27 @@ func (q *Queries) AddLotBalance(ctx context.Context, arg AddLotBalanceParams) er
 	return err
 }
 
+const addSelectLotQuantity = `-- name: AddSelectLotQuantity :exec
+UPDATE lots s
+SET quantity = s.quantity + $1::quantity_amount, balance = s.balance + $1::quantity_amount,
+    weight_kg = CASE WHEN p.weight_kg IS NULL THEN s.weight_kg
+                     ELSE coalesce(s.weight_kg, 0) + round(p.weight_kg / p.quantity * $1::quantity_amount, 3) END,
+    updated_at = now()
+FROM lots p
+WHERE s.id = $2::bigint AND p.id = s.parent_lot_id
+`
+
+type AddSelectLotQuantityParams struct {
+	Quantity    quantity.Quantity
+	SelectLotID int64
+}
+
+// Classificar mais caixas do mesmo lote de origem soma no lote Select.
+func (q *Queries) AddSelectLotQuantity(ctx context.Context, arg AddSelectLotQuantityParams) error {
+	_, err := q.db.Exec(ctx, addSelectLotQuantity, arg.Quantity, arg.SelectLotID)
+	return err
+}
+
 const auditDayColorNames = `-- name: AuditDayColorNames :many
 SELECT weekday::bigint AS id,
        ('Cor de ' || (ARRAY['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[weekday + 1])::text AS name
@@ -173,6 +194,59 @@ func (q *Queries) CreateSaleItemLot(ctx context.Context, arg CreateSaleItemLotPa
 	return err
 }
 
+const createSelectClassification = `-- name: CreateSelectClassification :exec
+INSERT INTO select_classifications (lot_id, select_lot_id, direction, quantity, criteria, notes, created_by)
+VALUES ($1, $2, $3, $4, $5::text[], $6, $7)
+`
+
+type CreateSelectClassificationParams struct {
+	LotID       int64
+	SelectLotID int64
+	Direction   string
+	Quantity    quantity.Quantity
+	Criteria    []string
+	Notes       *string
+	CreatedBy   *int64
+}
+
+func (q *Queries) CreateSelectClassification(ctx context.Context, arg CreateSelectClassificationParams) error {
+	_, err := q.db.Exec(ctx, createSelectClassification,
+		arg.LotID,
+		arg.SelectLotID,
+		arg.Direction,
+		arg.Quantity,
+		arg.Criteria,
+		arg.Notes,
+		arg.CreatedBy,
+	)
+	return err
+}
+
+const createSelectLot = `-- name: CreateSelectLot :one
+INSERT INTO lots (entry_id, product_id, location_id, received_on, expires_on, quantity, balance, weight_kg, unit_cost,
+                  line, parent_lot_id)
+SELECT src.entry_id, src.product_id, src.location_id, src.received_on, src.expires_on,
+       $1::quantity_amount, $1::quantity_amount,
+       CASE WHEN src.weight_kg IS NULL THEN NULL ELSE round(src.weight_kg / src.quantity * $1::quantity_amount, 3) END,
+       src.unit_cost, 'select', src.id
+FROM lots src WHERE src.id = $2::bigint
+RETURNING lots.id
+`
+
+type CreateSelectLotParams struct {
+	Quantity    quantity.Quantity
+	ParentLotID int64
+}
+
+// O lote Select nasce do de origem: mesma entrada, produto, local, datas e
+// custo; o peso acompanha a proporção das caixas.
+func (q *Queries) CreateSelectLot(ctx context.Context, arg CreateSelectLotParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createSelectLot, arg.Quantity, arg.ParentLotID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createStockEntry = `-- name: CreateStockEntry :one
 
 INSERT INTO stock_entries (supplier_id, received_on, purchase_mode, consignment_commission, document_number, notes, created_by)
@@ -208,18 +282,20 @@ func (q *Queries) CreateStockEntry(ctx context.Context, arg CreateStockEntryPara
 }
 
 const createStockMovement = `-- name: CreateStockMovement :exec
-INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by, related_lot_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8)
 `
 
 type CreateStockMovementParams struct {
-	LotID     int64
-	Kind      string
-	Quantity  quantity.Quantity
-	Reason    *string
-	SaleID    *int64
-	Notes     *string
-	CreatedBy *int64
+	LotID        int64
+	Kind         string
+	Quantity     quantity.Quantity
+	Reason       *string
+	SaleID       *int64
+	Notes        *string
+	CreatedBy    *int64
+	RelatedLotID *int64
 }
 
 func (q *Queries) CreateStockMovement(ctx context.Context, arg CreateStockMovementParams) error {
@@ -231,6 +307,7 @@ func (q *Queries) CreateStockMovement(ctx context.Context, arg CreateStockMoveme
 		arg.SaleID,
 		arg.Notes,
 		arg.CreatedBy,
+		arg.RelatedLotID,
 	)
 	return err
 }
@@ -270,7 +347,7 @@ func (q *Queries) GetEntrySupplier(ctx context.Context, id int64) (GetEntrySuppl
 }
 
 const getLot = `-- name: GetLot :one
-SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
+SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, l.line, l.parent_lot_id, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, e.purchase_mode, e.consignment_commission, e.supplier_id, e.document_number,
        p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
 FROM lots l
@@ -296,6 +373,8 @@ type GetLotRow struct {
 	Version               int32
 	CreatedAt             time.Time
 	UpdatedAt             time.Time
+	Line                  string
+	ParentLotID           *int64
 	ProductName           string
 	ProductVariety        *string
 	ProductGrade          *string
@@ -327,6 +406,8 @@ func (q *Queries) GetLot(ctx context.Context, id int64) (GetLotRow, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Line,
+		&i.ParentLotID,
 		&i.ProductName,
 		&i.ProductVariety,
 		&i.ProductGrade,
@@ -339,6 +420,58 @@ func (q *Queries) GetLot(ctx context.Context, id int64) (GetLotRow, error) {
 		&i.SupplierTradeName,
 		&i.SupplierLegalName,
 	)
+	return i, err
+}
+
+const getProductSelect = `-- name: GetProductSelect :one
+
+SELECT select_eligible, select_criteria FROM products WHERE id = $1
+`
+
+type GetProductSelectRow struct {
+	SelectEligible bool
+	SelectCriteria []string
+}
+
+// Faisão Select: classificação de parte de um lote ---------------------------------
+func (q *Queries) GetProductSelect(ctx context.Context, id int64) (GetProductSelectRow, error) {
+	row := q.db.QueryRow(ctx, getProductSelect, id)
+	var i GetProductSelectRow
+	err := row.Scan(&i.SelectEligible, &i.SelectCriteria)
+	return i, err
+}
+
+const getSelectLotOf = `-- name: GetSelectLotOf :one
+SELECT id, balance FROM lots WHERE parent_lot_id = $1 FOR UPDATE
+`
+
+type GetSelectLotOfRow struct {
+	ID      int64
+	Balance quantity.Quantity
+}
+
+// O lote Select de um lote de origem (travado), se já existir.
+func (q *Queries) GetSelectLotOf(ctx context.Context, parentLotID *int64) (GetSelectLotOfRow, error) {
+	row := q.db.QueryRow(ctx, getSelectLotOf, parentLotID)
+	var i GetSelectLotOfRow
+	err := row.Scan(&i.ID, &i.Balance)
+	return i, err
+}
+
+const getSelectLotOfRead = `-- name: GetSelectLotOfRead :one
+SELECT id, balance FROM lots WHERE parent_lot_id = $1
+`
+
+type GetSelectLotOfReadRow struct {
+	ID      int64
+	Balance quantity.Quantity
+}
+
+// O lote Select de um lote de origem (só leitura, para mostrar).
+func (q *Queries) GetSelectLotOfRead(ctx context.Context, parentLotID *int64) (GetSelectLotOfReadRow, error) {
+	row := q.db.QueryRow(ctx, getSelectLotOfRead, parentLotID)
+	var i GetSelectLotOfReadRow
+	err := row.Scan(&i.ID, &i.Balance)
 	return i, err
 }
 
@@ -449,8 +582,60 @@ func (q *Queries) ListDayColors(ctx context.Context) ([]ListDayColorsRow, error)
 	return items, nil
 }
 
+const listLotClassifications = `-- name: ListLotClassifications :many
+SELECT c.id, c.lot_id, c.select_lot_id, c.direction, c.quantity, c.criteria, c.notes, c.created_at, u.name AS created_by_name
+FROM select_classifications c
+LEFT JOIN users u ON u.id = c.created_by
+WHERE c.lot_id = $1 OR c.select_lot_id = $1
+ORDER BY c.created_at, c.id
+`
+
+type ListLotClassificationsRow struct {
+	ID            int64
+	LotID         int64
+	SelectLotID   int64
+	Direction     string
+	Quantity      quantity.Quantity
+	Criteria      []string
+	Notes         *string
+	CreatedAt     time.Time
+	CreatedByName *string
+}
+
+// As classificações de um lote (de origem ou Select).
+func (q *Queries) ListLotClassifications(ctx context.Context, lotID int64) ([]ListLotClassificationsRow, error) {
+	rows, err := q.db.Query(ctx, listLotClassifications, lotID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLotClassificationsRow
+	for rows.Next() {
+		var i ListLotClassificationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LotID,
+			&i.SelectLotID,
+			&i.Direction,
+			&i.Quantity,
+			&i.Criteria,
+			&i.Notes,
+			&i.CreatedAt,
+			&i.CreatedByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLotMovements = `-- name: ListLotMovements :many
-SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number
+SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number,
+       m.related_lot_id
 FROM stock_movements m
 LEFT JOIN users u ON u.id = m.created_by
 LEFT JOIN sales s ON s.id = m.sale_id
@@ -468,6 +653,7 @@ type ListLotMovementsRow struct {
 	CreatedAt     time.Time
 	CreatedByName *string
 	SaleNumber    *int64
+	RelatedLotID  *int64
 }
 
 func (q *Queries) ListLotMovements(ctx context.Context, lotID int64) ([]ListLotMovementsRow, error) {
@@ -489,6 +675,7 @@ func (q *Queries) ListLotMovements(ctx context.Context, lotID int64) ([]ListLotM
 			&i.CreatedAt,
 			&i.CreatedByName,
 			&i.SaleNumber,
+			&i.RelatedLotID,
 		); err != nil {
 			return nil, err
 		}
@@ -502,7 +689,7 @@ func (q *Queries) ListLotMovements(ctx context.Context, lotID int64) ([]ListLotM
 
 const listLots = `-- name: ListLots :many
 SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance,
-       l.weight_kg, l.unit_cost, l.version,
+       l.weight_kg, l.unit_cost, l.version, l.line, l.parent_lot_id,
        pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, e.purchase_mode, e.supplier_id,
        p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
@@ -515,12 +702,13 @@ WHERE (NOT $1::boolean OR l.balance > 0)
   AND ($2::bigint IS NULL OR l.product_id = $2)
   AND ($3::bigint IS NULL OR l.location_id = $3)
   AND ($4::bigint IS NULL OR l.entry_id = $4)
-  AND ($5::text IS NULL
-       OR l.id::text = ltrim(upper($5), 'L')
+  AND ($5::text IS NULL OR l.line = $5)
+  AND ($6::text IS NULL
+       OR l.id::text = ltrim(upper($6), 'L')
        OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(p.trade_name, '') || ' ' || p.legal_name)
-          ILIKE '%' || like_escape(unaccent($5)) || '%')
+          ILIKE '%' || like_escape(unaccent($6)) || '%')
 ORDER BY lower(pr.name), l.expires_on NULLS LAST, l.received_on, l.id
-LIMIT $6::int
+LIMIT $7::int
 `
 
 type ListLotsParams struct {
@@ -528,6 +716,7 @@ type ListLotsParams struct {
 	ProductID     *int64
 	LocationID    *int64
 	EntryID       *int64
+	Line          *string
 	Search        *string
 	MaxRows       int32
 }
@@ -544,6 +733,8 @@ type ListLotsRow struct {
 	WeightKg          *quantity.Quantity
 	UnitCost          *money.Money
 	Version           int32
+	Line              string
+	ParentLotID       *int64
 	ProductName       string
 	ProductVariety    *string
 	ProductGrade      *string
@@ -562,6 +753,7 @@ func (q *Queries) ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsR
 		arg.ProductID,
 		arg.LocationID,
 		arg.EntryID,
+		arg.Line,
 		arg.Search,
 		arg.MaxRows,
 	)
@@ -584,6 +776,8 @@ func (q *Queries) ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsR
 			&i.WeightKg,
 			&i.UnitCost,
 			&i.Version,
+			&i.Line,
+			&i.ParentLotID,
 			&i.ProductName,
 			&i.ProductVariety,
 			&i.ProductGrade,
@@ -742,14 +936,16 @@ func (q *Queries) ListStockEntries(ctx context.Context, maxRows int32) ([]ListSt
 }
 
 const lockLot = `-- name: LockLot :one
-SELECT id, product_id, balance, version FROM lots WHERE id = $1 FOR UPDATE
+SELECT id, product_id, balance, version, line, parent_lot_id FROM lots WHERE id = $1 FOR UPDATE
 `
 
 type LockLotRow struct {
-	ID        int64
-	ProductID int64
-	Balance   quantity.Quantity
-	Version   int32
+	ID          int64
+	ProductID   int64
+	Balance     quantity.Quantity
+	Version     int32
+	Line        string
+	ParentLotID *int64
 }
 
 func (q *Queries) LockLot(ctx context.Context, id int64) (LockLotRow, error) {
@@ -760,6 +956,8 @@ func (q *Queries) LockLot(ctx context.Context, id int64) (LockLotRow, error) {
 		&i.ProductID,
 		&i.Balance,
 		&i.Version,
+		&i.Line,
+		&i.ParentLotID,
 	)
 	return i, err
 }
@@ -795,7 +993,7 @@ func (q *Queries) LockLots(ctx context.Context, ids []int64) ([]LockLotsRow, err
 
 const lockProductLots = `-- name: LockProductLots :many
 SELECT id, balance, received_on, expires_on, location_id
-FROM lots WHERE product_id = $1 AND balance > 0
+FROM lots WHERE product_id = $1 AND balance > 0 AND line = 'conventional'
 ORDER BY id
 FOR UPDATE
 `
@@ -808,8 +1006,9 @@ type LockProductLotsRow struct {
 	LocationID int64
 }
 
-// Trava os lotes com saldo de um produto, sempre na ordem do id (assim duas
-// separações ao mesmo tempo não se travam uma à outra).
+// Trava os lotes convencionais com saldo de um produto (a venda ainda não
+// tem item Select), sempre na ordem do id (assim duas separações ao mesmo
+// tempo não se travam uma à outra).
 func (q *Queries) LockProductLots(ctx context.Context, productID int64) ([]LockProductLotsRow, error) {
 	rows, err := q.db.Query(ctx, lockProductLots, productID)
 	if err != nil {
@@ -837,7 +1036,8 @@ func (q *Queries) LockProductLots(ctx context.Context, productID int64) ([]LockP
 }
 
 const productAvailability = `-- name: ProductAvailability :one
-SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = $1::bigint AND l.balance > 0), 0)::quantity_amount AS balance,
+SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = $1::bigint AND l.balance > 0
+                    AND l.line = 'conventional'), 0)::quantity_amount AS balance,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
                  WHERE i.product_id = $1::bigint AND s.status = 'confirmed'
                    AND s.id IS DISTINCT FROM $2::bigint), 0)::quantity_amount AS reserved
@@ -881,8 +1081,9 @@ func (q *Queries) SetLotLocation(ctx context.Context, arg SetLotLocationParams) 
 
 const stockByProduct = `-- name: StockByProduct :many
 
-SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days,
-       coalesce(sum(l.balance), 0)::quantity_amount AS balance,
+SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days, pr.select_eligible,
+       coalesce(sum(l.balance) FILTER (WHERE l.line = 'conventional'), 0)::quantity_amount AS balance,
+       coalesce(sum(l.balance) FILTER (WHERE l.line = 'select'), 0)::quantity_amount AS select_balance,
        count(l.id)::int AS lots,
        coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
        coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
@@ -905,7 +1106,9 @@ type StockByProductRow struct {
 	StockUnit      string
 	Category       string
 	ShelfLifeDays  *int16
+	SelectEligible bool
 	Balance        quantity.Quantity
+	SelectBalance  quantity.Quantity
 	Lots           int32
 	OldestReceived time.Time
 	NextExpiry     time.Time
@@ -932,7 +1135,9 @@ func (q *Queries) StockByProduct(ctx context.Context, search *string) ([]StockBy
 			&i.StockUnit,
 			&i.Category,
 			&i.ShelfLifeDays,
+			&i.SelectEligible,
 			&i.Balance,
+			&i.SelectBalance,
 			&i.Lots,
 			&i.OldestReceived,
 			&i.NextExpiry,

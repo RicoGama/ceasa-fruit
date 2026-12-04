@@ -3,10 +3,11 @@
 -- name: CreateProduct :one
 INSERT INTO products (
     code, name, variety, grade, category, stock_unit, nominal_weight_kg,
-    sells_by_weight, ncm, origin, active, notes, shelf_life_days, tax_group_id, cest
+    sells_by_weight, ncm, origin, active, notes, shelf_life_days, tax_group_id, cest, select_eligible, select_criteria
 ) VALUES (
     @code, @name, @variety, @grade, @category, @stock_unit, @nominal_weight_kg,
-    @sells_by_weight, @ncm, @origin, @active, @notes, sqlc.narg('shelf_life_days'), sqlc.narg('tax_group_id'), sqlc.narg('cest')
+    @sells_by_weight, @ncm, @origin, @active, @notes, sqlc.narg('shelf_life_days'), sqlc.narg('tax_group_id'), sqlc.narg('cest'),
+    @select_eligible, @select_criteria::text[]
 )
 RETURNING id;
 
@@ -18,6 +19,7 @@ SET code = @code, name = @name, variety = @variety, grade = @grade,
     nominal_weight_kg = @nominal_weight_kg, sells_by_weight = @sells_by_weight,
     ncm = @ncm, origin = @origin, active = @active, notes = @notes,
     shelf_life_days = sqlc.narg('shelf_life_days'), tax_group_id = sqlc.narg('tax_group_id'), cest = sqlc.narg('cest'),
+    select_eligible = @select_eligible, select_criteria = @select_criteria::text[],
     version = version + 1, updated_at = now()
 WHERE id = @id AND version = @version;
 

@@ -78,6 +78,7 @@ export const permissionGroups = [
         actions: [
           { permission: 'stock.view', label: 'Ver' },
           { permission: 'stock.edit', label: 'Dar entrada e movimentar' },
+          { permission: 'select.classify', label: 'Classificar Faisão Select' },
         ],
       },
       {
@@ -198,6 +199,7 @@ export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'prices.edit': 'sales.view',
   'receivables.edit': 'receivables.view',
   'stock.edit': 'stock.view',
+  'select.classify': 'stock.view',
   'invoices.edit': 'invoices.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',

@@ -176,6 +176,9 @@ onMounted(() => {
                     <p class="font-semibold text-highlighted">
                       {{ qty(p.balance, p.stockUnit) }}
                     </p>
+                    <p v-if="Number(p.selectBalance)" class="text-xs font-medium text-primary" data-testid="stock-select-balance">
+                      + {{ qty(p.selectBalance, p.stockUnit) }} Select
+                    </p>
                     <p v-if="Number(p.reserved)" class="text-xs" :class="Number(p.available) < 0 ? 'text-error' : 'text-muted'">
                       {{ qty(p.reserved, p.stockUnit) }} em pedidos
                     </p>
@@ -194,8 +197,10 @@ onMounted(() => {
                   <StockWeekdayChip :weekday="l.weekday" />
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="truncate font-medium text-highlighted">
+                  <p class="flex items-center gap-2 truncate font-medium text-highlighted">
                     {{ l.product.name }}
+                    <UBadge v-if="l.line === 'select'" label="Select" color="primary" variant="solid" size="sm" />
+                    <span v-if="l.parentCode" class="text-xs font-normal text-muted">de {{ l.parentCode }}</span>
                   </p>
                   <p class="truncate text-xs text-muted">
                     {{ l.supplier.name }}<template v-if="l.purchaseMode === 'consignment'">

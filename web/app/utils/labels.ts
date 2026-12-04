@@ -392,6 +392,8 @@ export const stockMovementLabels = {
   sale_return: 'Volta de venda cancelada',
   loss: 'Perda',
   adjustment: 'Ajuste de contagem',
+  select_out: 'Classificação Select (saída)',
+  select_in: 'Classificação Select (entrada)',
 } as const
 
 // --- Fiscal ------------------------------------------------------------------------

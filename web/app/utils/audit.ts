@@ -95,6 +95,7 @@ export const auditTableLabels: Record<string, string> = {
   lots: 'Lote',
   stock_entries: 'Entrada de mercadoria',
   stock_movements: 'Movimentação do estoque',
+  select_classifications: 'Classificação Faisão Select',
   day_colors: 'Cor do dia',
   fiscal_settings: 'Configuração fiscal',
   tax_groups: 'Grupo fiscal',
@@ -110,6 +111,14 @@ export const auditTableLabels: Record<string, string> = {
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
 
 const fieldLabels: Record<string, string> = {
+  // Faisão Select
+  select_eligible: 'Elegível à Faisão Select',
+  select_criteria: 'Critérios da Faisão Select',
+  parent_lot_id: 'Lote de origem',
+  related_lot_id: 'Outro lote',
+  select_lot_id: 'Lote Select',
+  criteria: 'Critérios conferidos',
+  direction: 'Operação',
   // catálogo do site
   select_option: 'Opção Faisão Select',
   line: 'Linha de produto',
@@ -346,6 +355,7 @@ export function auditFieldLabel(table: string, field: string) {
   if (table === 'check_movements' && field === 'party_id') return 'Fornecedor'
   if (table === 'stock_locations' && field === 'kind') return 'Tipo de local'
   if (table === 'site_items' && field === 'category') return 'Categoria no site'
+  if (table === 'lots' && field === 'line') return 'Linha'
   if (table === 'site_items' && field === 'name') return 'Nome no site'
   return fieldLabels[field] ?? field
 }
@@ -364,6 +374,9 @@ const refKinds: Record<string, string> = {
   credit_override_by: 'user',
   check_id: 'check',
   location_id: 'stock_location',
+  parent_lot_id: 'lot',
+  related_lot_id: 'lot',
+  select_lot_id: 'lot',
   entry_id: 'stock_entry',
   tax_group_id: 'tax_group',
 }
@@ -386,7 +399,9 @@ const enumLabels: Record<string, Record<string, string>> = {
   return_reason: checkReturnReasonLabels,
   // produto e catálogo do site ("fruit" e "egg" nos dois)
   category: { ...siteCategoryLabels, ...productCategoryLabels, exotic: siteCategoryLabels.exotic },
-  line: siteLineLabels,
+  // "line": linha do item do site (faisaozinho/select) e do lote (conventional/select)
+  line: { ...siteLineLabels, conventional: 'Convencional', select: 'Faisão Select' },
+  direction: { classify: 'Classificou', declassify: 'Desclassificou' },
   stock_unit: stockUnitLabels,
   tax_regime: taxRegimeLabels,
   // "kind" existe no veículo e no local de estoque; os valores não se repetem

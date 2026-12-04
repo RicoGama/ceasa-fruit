@@ -40,6 +40,8 @@ function emptyState() {
     cest: '',
     origin: 0,
     notes: '',
+    selectEligible: false,
+    selectCriteria: [] as string[],
   }
 }
 type State = ReturnType<typeof emptyState>
@@ -64,6 +66,8 @@ function fromProduct(p: Product): State {
     cest: p.cest ?? '',
     origin: p.origin,
     notes: p.notes ?? '',
+    selectEligible: p.selectEligible,
+    selectCriteria: [...p.selectCriteria],
   }
 }
 
@@ -123,6 +127,15 @@ const suggestions = computed(() =>
   ['Pilha', 'Pallet', 'Meia pilha'].filter(s => !state.packagings.some(p => p.name.trim().toLowerCase() === s.toLowerCase())),
 )
 
+// --- Faisão Select: a ficha (critérios conferidos na classificação) ---------------
+const criteriaSuggestions = ['Calibre conforme a ficha', 'Maturação adequada', 'Aparência sem manchas ou defeitos', 'Embalagem e adesivo Faisão Select']
+function addCriterion(text = '') {
+  if (state.selectCriteria.length < 12) state.selectCriteria.push(text)
+}
+watch(() => state.selectEligible, (on) => {
+  if (on && !state.selectCriteria.length) state.selectCriteria = [...criteriaSuggestions]
+})
+
 // --- Envio ----------------------------------------------------------------------
 const t = (s: string) => (s.trim() ? s.trim() : undefined)
 
@@ -148,6 +161,8 @@ function toBody(v: State): ProductFields {
     cest: v.cest.trim() ? onlyDigits(v.cest) : undefined,
     origin: v.origin,
     notes: t(v.notes),
+    selectEligible: v.selectEligible,
+    selectCriteria: v.selectCriteria.map(c => c.trim()).filter(Boolean),
   }
 }
 
@@ -339,6 +354,44 @@ const originOptions = Object.entries(productOriginLabels).map(([value, label]) =
         </UPageCard>
 
         <!-- Fiscal -->
+        <UPageCard
+          title="Faisão Select"
+          description="Se parte dos lotes deste produto pode virar Faisão Select. Os critérios formam o checklist conferido caixa a caixa na classificação."
+          variant="subtle"
+          data-testid="product-select"
+        >
+          <USwitch v-model="state.selectEligible" label="Elegível à Faisão Select" :disabled="!canEdit" data-testid="product-select-eligible" />
+          <div v-if="state.selectEligible" class="space-y-2">
+            <p class="text-sm font-medium text-highlighted">
+              Critérios da ficha
+            </p>
+            <div v-for="(_, i) in state.selectCriteria" :key="i" class="flex items-center gap-2">
+              <UInput
+                v-model="state.selectCriteria[i]"
+                :placeholder="`Ex.: ${criteriaSuggestions[i % criteriaSuggestions.length]}`"
+                maxlength="120"
+                class="flex-1"
+                :disabled="!canEdit"
+                :aria-label="`Critério ${i + 1}`"
+                data-testid="product-select-criterion"
+              />
+              <UButton icon="i-lucide-x" color="neutral" variant="ghost" :aria-label="`Tirar o critério ${i + 1}`" :disabled="!canEdit" @click="state.selectCriteria.splice(i, 1)" />
+            </div>
+            <UButton
+              v-if="canEdit && state.selectCriteria.length < 12"
+              label="Adicionar critério"
+              icon="i-lucide-plus"
+              size="sm"
+              color="neutral"
+              variant="outline"
+              @click="addCriterion()"
+            />
+            <p v-if="!state.selectCriteria.some(c => c.trim())" class="text-xs text-warning">
+              Sem critérios, ninguém consegue classificar os lotes deste produto como Select.
+            </p>
+          </div>
+        </UPageCard>
+
         <UPageCard title="Fiscal" description="Usado na nota fiscal. Confirme os códigos com o contador." variant="subtle">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <UFormField label="NCM" name="ncm" help="Ex.: tomate 0702.00.00">

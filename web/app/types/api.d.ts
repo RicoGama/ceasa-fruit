@@ -1700,6 +1700,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock/lots/{id}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classify part of a lot as Faisão Select
+         * @description The units leave the lot and go to its Select lot (created on the first time). All the product's criteria must be checked.
+         */
+        post: operations["classify-select"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/unselect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return units of a Select lot to the conventional lot it came from */
+        post: operations["declassify-select"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/products": {
         parameters: {
             query?: never;
@@ -2527,6 +2564,34 @@ export interface components {
             /** @example RJ */
             state: string;
         };
+        ClassifyInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ClassifyInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description The checklist items confirmed: all of the product's criteria */
+            criteria: string[];
+            notes?: string;
+            /**
+             * @description Stock units (boxes...) that passed the Select criteria
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        ClassifyOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ClassifyOutputBody.json
+             */
+            readonly $schema?: string;
+            /** @description The conventional lot, as it is now */
+            lot: components["schemas"]["LotDetail"];
+            /** @description Its Select lot, as it is now (to print the labels) */
+            selectLot: components["schemas"]["LotDetail"];
+        };
         CloseInputBody: {
             /**
              * Format: uri
@@ -2798,7 +2863,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -3121,6 +3186,21 @@ export interface components {
             readonly $schema?: string;
             /** @description Sunday to Saturday */
             items: components["schemas"]["DayColor"][];
+        };
+        DeclassifyInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DeclassifyInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Why (e.g. lost the standard) */
+            notes?: string;
+            /**
+             * @description Stock units going back to the conventional lot
+             * @example 12.5
+             */
+            quantity: string;
         };
         Driver: {
             /**
@@ -3945,7 +4025,19 @@ export interface components {
             expiresOn: string | null;
             /** Format: int64 */
             id: number;
+            /**
+             * @description Faisão Select lots come from classifying part of a conventional lot
+             * @enum {string}
+             */
+            line: "conventional" | "select";
             location: components["schemas"]["StockRef"];
+            /** @description Select lot: code of the lot it came from (L123) */
+            parentCode: string | null;
+            /**
+             * Format: int64
+             * @description Select lot: the lot it was classified from
+             */
+            parentLotId: number | null;
             product: components["schemas"]["StockRef"];
             /** @enum {string} */
             purchaseMode: "direct" | "consignment";
@@ -3997,6 +4089,7 @@ export interface components {
              * @example 12.5
              */
             balance: string;
+            classifications: components["schemas"]["SelectClassification"][];
             /**
              * @description Code on the label and in the QR Code
              * @example L123
@@ -4014,9 +4107,21 @@ export interface components {
             expiresOn: string | null;
             /** Format: int64 */
             id: number;
+            /**
+             * @description Faisão Select lots come from classifying part of a conventional lot
+             * @enum {string}
+             */
+            line: "conventional" | "select";
             location: components["schemas"]["StockRef"];
             movements: components["schemas"]["StockMovement"][];
             notes: string | null;
+            /** @description Select lot: code of the lot it came from (L123) */
+            parentCode: string | null;
+            /**
+             * Format: int64
+             * @description Select lot: the lot it was classified from
+             */
+            parentLotId: number | null;
             product: components["schemas"]["StockRef"];
             /** @enum {string} */
             purchaseMode: "direct" | "consignment";
@@ -4027,6 +4132,12 @@ export interface components {
             quantity: string;
             /** Format: date */
             receivedOn: string;
+            /** @description The product's checklist for classifying */
+            selectCriteria: string[];
+            /** @description The product can have Select lots */
+            selectEligible: boolean;
+            /** @description Conventional lot: its Select lot, if any */
+            selectLot: components["schemas"]["SelectLotRef"];
             /** @enum {string} */
             state: "ok" | "attention" | "critical" | "expired";
             stockUnit: string;
@@ -4716,6 +4827,8 @@ export interface components {
             /** Format: int32 */
             origin: number;
             packagings: components["schemas"]["Packaging"][];
+            selectCriteria: string[];
+            selectEligible: boolean;
             sellsByWeight: boolean;
             /** Format: int32 */
             shelfLifeDays: number | null;
@@ -4762,6 +4875,10 @@ export interface components {
              */
             origin?: number;
             packagings?: components["schemas"]["PackagingInput"][];
+            /** @description Checklist of the Select classification (e.g. Calibre 100 a 120) */
+            selectCriteria?: string[];
+            /** @description Part of its lots can be classified as Faisão Select */
+            selectEligible?: boolean;
             /** @description Can be sold per kg (uses the average weight) */
             sellsByWeight?: boolean;
             /**
@@ -4789,7 +4906,7 @@ export interface components {
              */
             available: string;
             /**
-             * @description Decimal quantity with up to 3 places, dot as separator
+             * @description Conventional (what sales take from)
              * @example 12.5
              */
             balance: string;
@@ -4807,6 +4924,12 @@ export interface components {
              * @example 12.5
              */
             reserved: string;
+            /**
+             * @description In Faisão Select lots
+             * @example 12.5
+             */
+            selectBalance: string;
+            selectEligible: boolean;
             /** Format: int32 */
             shelfLifeDays: number | null;
             /**
@@ -4898,6 +5021,10 @@ export interface components {
              */
             origin?: number;
             packagings?: components["schemas"]["PackagingInput"][];
+            /** @description Checklist of the Select classification (e.g. Calibre 100 a 120) */
+            selectCriteria?: string[];
+            /** @description Part of its lots can be classified as Faisão Select */
+            selectEligible?: boolean;
             /** @description Can be sold per kg (uses the average weight) */
             sellsByWeight?: boolean;
             /**
@@ -5209,7 +5336,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -5229,7 +5356,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -5252,7 +5379,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -5518,6 +5645,37 @@ export interface components {
              */
             total: string;
         };
+        SelectClassification: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** @description Criteria checked */
+            criteria: string[];
+            /** @enum {string} */
+            direction: "classify" | "declassify";
+            /** Format: int64 */
+            id: number;
+            /** @description Lot it came from (conventional) */
+            lotCode: string;
+            notes: string | null;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** @description Select lot */
+            selectCode: string;
+        };
+        SelectLotRef: {
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            balance: string;
+            code: string;
+            /** Format: int64 */
+            id: number;
+        };
         SessionReceipt: {
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
@@ -5773,7 +5931,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "entry" | "sale" | "sale_return" | "loss" | "adjustment";
+            kind: "entry" | "sale" | "sale_return" | "loss" | "adjustment" | "select_in" | "select_out";
             notes: string | null;
             /**
              * @description + in, − out
@@ -5782,6 +5940,8 @@ export interface components {
             quantity: string;
             /** @enum {string|null} */
             reason: "damaged" | "overripe" | "rotten" | "temperature" | "other" | null;
+            /** @description Select classification: the other lot (L123) */
+            relatedLot: string | null;
             /** Format: int64 */
             saleId: number | null;
             /** Format: int64 */
@@ -10681,6 +10841,8 @@ export interface operations {
                 entryId?: number;
                 /** @description Also lots with no balance */
                 all?: boolean;
+                /** @description Only conventional or only Faisão Select lots */
+                line?: "conventional" | "select" | "";
                 /** @description Lot code (L123), product or supplier */
                 search?: string;
                 limit?: number;
@@ -10834,6 +10996,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "classify-select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifyInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifyOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "declassify-select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The Select lot */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclassifyInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifyOutputBody"];
                 };
             };
             /** @description Error */

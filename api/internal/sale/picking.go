@@ -74,7 +74,8 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 				continue
 			}
 			pid := it.ProductID
-			rows, err := tx.ListLots(ctx, db.ListLotsParams{OnlyAvailable: true, ProductID: &pid, MaxRows: 200})
+			conventional := "conventional" // a venda ainda não tem item Select (parte 2)
+			rows, err := tx.ListLots(ctx, db.ListLotsParams{OnlyAvailable: true, ProductID: &pid, MaxRows: 200, Line: &conventional})
 			if err != nil {
 				return err
 			}

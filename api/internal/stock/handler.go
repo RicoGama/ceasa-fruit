@@ -49,18 +49,22 @@ type Lot struct {
 	WeightKg     *quantity.Quantity `json:"weightKg" doc:"Total weight received"`
 	AvgWeightKg  *quantity.Quantity `json:"avgWeightKg" doc:"Average weight of one stock unit of this lot"`
 	UnitCost     *money.Money       `json:"unitCost"`
+	Line         string             `json:"line" enum:"conventional,select" doc:"Faisão Select lots come from classifying part of a conventional lot"`
+	ParentLotID  *int64             `json:"parentLotId" doc:"Select lot: the lot it was classified from"`
+	ParentCode   *string            `json:"parentCode" doc:"Select lot: code of the lot it came from (L123)"`
 	Version      int32              `json:"version"`
 }
 
 // StockMovement: uma mudança no saldo do lote.
 type StockMovement struct {
 	ID         int64             `json:"id"`
-	Kind       string            `json:"kind" enum:"entry,sale,sale_return,loss,adjustment"`
+	Kind       string            `json:"kind" enum:"entry,sale,sale_return,loss,adjustment,select_in,select_out"`
 	Quantity   quantity.Quantity `json:"quantity" doc:"+ in, − out"`
 	Reason     *string           `json:"reason" enum:"damaged,overripe,rotten,temperature,other"`
 	SaleID     *int64            `json:"saleId"`
 	SaleNumber *int64            `json:"saleNumber"`
 	Notes      *string           `json:"notes"`
+	RelatedLot *string           `json:"relatedLot" doc:"Select classification: the other lot (L123)"`
 	CreatedBy  *string           `json:"createdBy"`
 	CreatedAt  time.Time         `json:"createdAt"`
 }
@@ -72,6 +76,11 @@ type LotDetail struct {
 	DocumentNumber        *string         `json:"documentNumber"`
 	Notes                 *string         `json:"notes"`
 	Movements             []StockMovement `json:"movements"`
+	// Faisão Select
+	SelectEligible  bool                   `json:"selectEligible" doc:"The product can have Select lots"`
+	SelectCriteria  []string               `json:"selectCriteria" doc:"The product's checklist for classifying"`
+	SelectLot       *SelectLotRef          `json:"selectLot" doc:"Conventional lot: its Select lot, if any"`
+	Classifications []SelectClassification `json:"classifications"`
 }
 
 // ProductStock: o estoque de um produto.
@@ -80,7 +89,9 @@ type ProductStock struct {
 	Category       string            `json:"category"`
 	StockUnit      string            `json:"stockUnit"`
 	ShelfLifeDays  *int16            `json:"shelfLifeDays"`
-	Balance        quantity.Quantity `json:"balance"`
+	Balance        quantity.Quantity `json:"balance" doc:"Conventional (what sales take from)"`
+	SelectBalance  quantity.Quantity `json:"selectBalance" doc:"In Faisão Select lots"`
+	SelectEligible bool              `json:"selectEligible"`
 	Reserved       quantity.Quantity `json:"reserved" doc:"In confirmed orders, not separated yet"`
 	Available      quantity.Quantity `json:"available" doc:"Balance − reserved (can be negative)"`
 	Lots           int32             `json:"lots"`
@@ -158,6 +169,7 @@ type lotsInput struct {
 	LocationID int64  `query:"locationId" minimum:"0"`
 	EntryID    int64  `query:"entryId" minimum:"0"`
 	All        bool   `query:"all" doc:"Also lots with no balance"`
+	Line       string `query:"line" enum:"conventional,select," doc:"Only conventional or only Faisão Select lots"`
 	Search     string `query:"search" maxLength:"60" doc:"Lot code (L123), product or supplier"`
 	Limit      int32  `query:"limit" minimum:"1" maximum:"500" default:"200"`
 }
@@ -231,6 +243,7 @@ func Register(api huma.API, database postgres.DB) {
 	h := &handler{db: database}
 	tags := []string{"Stock"}
 	registerDayColors(api, h)
+	registerSelect(api, h, tags)
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "stock-by-product", Method: http.MethodGet, Path: "/stock/products",
@@ -289,7 +302,8 @@ func (h *handler) products(ctx context.Context, in *productsInput) (*productsOut
 		for _, r := range rows {
 			ps := ProductStock{
 				Product: StockRef{ID: r.ID, Name: productName(r.Name, r.Variety, r.Grade)}, Category: r.Category, StockUnit: r.StockUnit,
-				ShelfLifeDays: r.ShelfLifeDays, Balance: r.Balance, Reserved: r.Reserved, Available: r.Balance.Sub(r.Reserved),
+				ShelfLifeDays: r.ShelfLifeDays, Balance: r.Balance, SelectBalance: r.SelectBalance, SelectEligible: r.SelectEligible,
+				Reserved: r.Reserved, Available: r.Balance.Sub(r.Reserved),
 				Lots: r.Lots, State: "empty",
 			}
 			if r.Lots > 0 {
@@ -345,7 +359,7 @@ func (h *handler) lots(ctx context.Context, in *lotsInput) (*lotsOutput, error) 
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
 		rows, err := tx.ListLots(ctx, db.ListLotsParams{
 			OnlyAvailable: !in.All, ProductID: opt(in.ProductID), LocationID: opt(in.LocationID), EntryID: opt(in.EntryID),
-			Search: search, MaxRows: in.Limit,
+			Search: search, MaxRows: in.Limit, Line: optLine(in.Line),
 		})
 		for _, r := range rows {
 			out.Body.Items = append(out.Body.Items, fromListRow(r, today))
@@ -635,7 +649,11 @@ func loadLot(ctx context.Context, tx postgres.Tx, id int64) (LotDetail, error) {
 	lot := buildLot(r.ID, r.EntryID, r.ProductID, productName(r.ProductName, r.ProductVariety, r.ProductGrade), r.StockUnit,
 		r.SupplierID, partyName(r.SupplierTradeName, r.SupplierLegalName), r.LocationID, r.LocationName, r.PurchaseMode,
 		r.ReceivedOn, r.ExpiresOn, r.Quantity, r.Balance, r.WeightKg, r.UnitCost, r.Version, price.Today())
+	setLine(&lot, r.Line, r.ParentLotID)
 	out := LotDetail{Lot: lot, ConsignmentCommission: r.ConsignmentCommission, DocumentNumber: r.DocumentNumber, Notes: r.Notes, Movements: []StockMovement{}}
+	if err := loadSelect(ctx, tx, &out); err != nil {
+		return LotDetail{}, err
+	}
 	moves, err := tx.ListLotMovements(ctx, id)
 	if err != nil {
 		return LotDetail{}, err
@@ -643,16 +661,18 @@ func loadLot(ctx context.Context, tx postgres.Tx, id int64) (LotDetail, error) {
 	for _, m := range moves {
 		out.Movements = append(out.Movements, StockMovement{
 			ID: m.ID, Kind: m.Kind, Quantity: m.Quantity, Reason: m.Reason, SaleID: m.SaleID, SaleNumber: m.SaleNumber,
-			Notes: m.Notes, CreatedBy: m.CreatedByName, CreatedAt: m.CreatedAt,
+			Notes: m.Notes, CreatedBy: m.CreatedByName, CreatedAt: m.CreatedAt, RelatedLot: codePtr(m.RelatedLotID),
 		})
 	}
 	return out, nil
 }
 
 func fromListRow(r db.ListLotsRow, today time.Time) Lot {
-	return buildLot(r.ID, r.EntryID, r.ProductID, productName(r.ProductName, r.ProductVariety, r.ProductGrade), r.StockUnit,
+	l := buildLot(r.ID, r.EntryID, r.ProductID, productName(r.ProductName, r.ProductVariety, r.ProductGrade), r.StockUnit,
 		r.SupplierID, partyName(r.SupplierTradeName, r.SupplierLegalName), r.LocationID, r.LocationName, r.PurchaseMode,
 		r.ReceivedOn, r.ExpiresOn, r.Quantity, r.Balance, r.WeightKg, r.UnitCost, r.Version, today)
+	setLine(&l, r.Line, r.ParentLotID)
+	return l
 }
 
 func buildLot(id, entryID, productID int64, product, stockUnit string, supplierID int64, supplier string, locationID int64,

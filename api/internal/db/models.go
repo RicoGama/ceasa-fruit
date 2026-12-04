@@ -340,20 +340,22 @@ type InvoiceSequence struct {
 }
 
 type Lot struct {
-	ID         int64
-	EntryID    int64
-	ProductID  int64
-	LocationID int64
-	ReceivedOn time.Time
-	ExpiresOn  *time.Time
-	Quantity   quantity.Quantity
-	Balance    quantity.Quantity
-	WeightKg   *quantity.Quantity
-	UnitCost   *money.Money
-	Notes      *string
-	Version    int32
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID          int64
+	EntryID     int64
+	ProductID   int64
+	LocationID  int64
+	ReceivedOn  time.Time
+	ExpiresOn   *time.Time
+	Quantity    quantity.Quantity
+	Balance     quantity.Quantity
+	WeightKg    *quantity.Quantity
+	UnitCost    *money.Money
+	Notes       *string
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Line        string
+	ParentLotID *int64
 }
 
 type Party struct {
@@ -482,6 +484,8 @@ type Product struct {
 	ShelfLifeDays   *int16
 	TaxGroupID      *int64
 	Cest            *string
+	SelectEligible  bool
+	SelectCriteria  []string
 }
 
 type ProductPackaging struct {
@@ -590,6 +594,18 @@ type SaleNumber struct {
 	Last int64
 }
 
+type SelectClassification struct {
+	ID          int64
+	LotID       int64
+	SelectLotID int64
+	Direction   string
+	Quantity    quantity.Quantity
+	Criteria    []string
+	Notes       *string
+	CreatedBy   *int64
+	CreatedAt   time.Time
+}
+
 type Session struct {
 	TokenHash   []byte
 	UserID      int64
@@ -657,15 +673,16 @@ type StockLocation struct {
 }
 
 type StockMovement struct {
-	ID        int64
-	LotID     int64
-	Kind      string
-	Quantity  quantity.Quantity
-	Reason    *string
-	SaleID    *int64
-	Notes     *string
-	CreatedBy *int64
-	CreatedAt time.Time
+	ID           int64
+	LotID        int64
+	Kind         string
+	Quantity     quantity.Quantity
+	Reason       *string
+	SaleID       *int64
+	Notes        *string
+	CreatedBy    *int64
+	CreatedAt    time.Time
+	RelatedLotID *int64
 }
 
 type Supplier struct {

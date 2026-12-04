@@ -6,13 +6,15 @@ import type { LotDetail } from '~/types'
 // impressora): /app/stock/labels?lots=12,13&copies=2
 // Uma etiqueta por pilha ou pallet: o dia da entrada em letra grande (a cor
 // vem do rolo colorido do dia), o produto, o fornecedor e o QR Code do lote.
+// Lote Faisão Select: faixa "FAISÃO SELECT" e o lote de origem (uma etiqueta
+// por caixa classificada: copies = quantidade).
 definePageMeta({ layout: false, permission: 'stock.view' })
 useHead({ title: 'Etiquetas · CEASA Fruit' })
 
 const route = useRoute()
 const api = useApi()
 const ids = String(route.query.lots ?? '').split(',').map(Number).filter(Boolean)
-const copies = ref(Math.max(1, Math.min(20, Number(route.query.copies) || 1)))
+const copies = ref(Math.max(1, Math.min(200, Number(route.query.copies) || 1)))
 
 const { data: lots } = await useAsyncData(`labels-${ids.join('-')}`, async () => {
   const all = await Promise.all(ids.map(id => api.GET('/stock/lots/{id}', { params: { path: { id } } })))
@@ -36,14 +38,17 @@ const qty = (l: LotDetail) => `${Number(l.quantity).toLocaleString('pt-BR', { ma
   <div class="labels-page">
     <div class="no-print toolbar">
       <span>{{ labels.length }} {{ labels.length === 1 ? 'etiqueta' : 'etiquetas' }} · 100 × 60 mm</span>
-      <label>Cópias de cada <input v-model.number="copies" type="number" min="1" max="20"></label>
+      <label>Cópias de cada <input v-model.number="copies" type="number" min="1" max="200"></label>
       <button type="button" data-testid="print-labels" @click="printNow">
         Imprimir
       </button>
     </div>
-    <div v-for="l in labels" :key="l.key" class="label" data-testid="lot-label">
+    <div v-for="l in labels" :key="l.key" class="label" :class="{ select: l.lot.line === 'select' }" data-testid="lot-label">
       <div class="day" :style="{ background: dayColor(l.lot.weekday).bg, color: dayColor(l.lot.weekday).text }">
         {{ weekdayLabels[l.lot.weekday as keyof typeof weekdayLabels].toUpperCase() }} · {{ date(l.lot.receivedOn) }}
+      </div>
+      <div v-if="l.lot.line === 'select'" class="select-band" data-testid="label-select">
+        FAISÃO SELECT
       </div>
       <div class="body">
         <div class="info">
@@ -55,7 +60,7 @@ const qty = (l: LotDetail) => `${Number(l.quantity).toLocaleString('pt-BR', { ma
             · vence {{ date(l.lot.expiresOn) }}
           </template></p>
           <p class="code">
-            {{ l.lot.code }}
+            {{ l.lot.code }}<span v-if="l.lot.parentCode" class="from"> · de {{ l.lot.parentCode }}</span>
           </p>
         </div>
         <img v-if="qr[l.lot.id]" :src="qr[l.lot.id]" :alt="`QR Code do lote ${l.lot.code}`" class="qr">
@@ -77,12 +82,15 @@ const qty = (l: LotDetail) => `${Number(l.quantity).toLocaleString('pt-BR', { ma
 .product { font-size: 17px; font-weight: 800; white-space: normal !important; }
 .code { font-size: 20px; font-weight: 800; margin-top: 1mm !important; }
 .qr { width: 30mm; height: 30mm; }
+.select-band { background: #0b4a36; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: 3px; text-align: center; padding: 0.8mm 0; }
+.select .qr { width: 27mm; height: 27mm; }
+.from { font-size: 12px; font-weight: 600; }
 @media print {
   @page { size: 100mm 60mm; margin: 0; }
   .labels-page { background: none; padding: 0; }
   .no-print { display: none; }
   .label { border: none; margin: 0; page-break-after: always; }
   /* A cor de fundo do dia não sai na térmica (o rolo já é colorido): fica o nome do dia em destaque. */
-  .day { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .day, .select-band { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>

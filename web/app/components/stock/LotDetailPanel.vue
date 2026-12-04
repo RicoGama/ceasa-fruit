@@ -2,7 +2,9 @@
 import type { LotDetail } from '~/types'
 
 // Detalhe de um lote: de onde veio, quanto tem, o caminho (movimentações) e
-// as ações: perda, contagem, trocar de local e imprimir a etiqueta.
+// as ações: perda, contagem, trocar de local e imprimir a etiqueta. Faisão
+// Select: classificar parte do lote (com o checklist da ficha do produto),
+// desclassificar e ir do lote de origem para o lote Select e vice-versa.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ lotId: number | null }>()
 
@@ -10,15 +12,24 @@ const api = useApi()
 const auth = useAuthStore()
 const toast = useToast()
 const canEdit = computed(() => auth.can('stock.edit'))
+const canClassify = computed(() => auth.can('select.classify'))
 
+// O lote mostrado: começa no que a tela pediu e pode ir para o Select / origem.
+const shownId = ref<number | null>(props.lotId)
+watch(() => props.lotId, (v) => { shownId.value = v })
 const lot = ref<LotDetail | null>(null)
 async function load() {
-  if (!props.lotId) return
-  const { data } = await api.GET('/stock/lots/{id}', { params: { path: { id: props.lotId } } })
+  if (!shownId.value) return
+  const { data } = await api.GET('/stock/lots/{id}', { params: { path: { id: shownId.value } } })
   lot.value = (data ?? null) as LotDetail | null
 }
-watch(() => [open.value, props.lotId], () => { if (open.value) load() }, { immediate: true })
-useRealtime('stock', (ev) => { if (open.value && ev.id === props.lotId) load() })
+watch(() => [open.value, shownId.value], () => { if (open.value) load() }, { immediate: true })
+useRealtime('stock', (ev) => { if (open.value && (ev.id === shownId.value || ev.id === lot.value?.selectLot?.id || ev.id === lot.value?.parentLotId)) load() })
+function show(id: number) {
+  action.value = null
+  shownId.value = id
+}
+const isSelect = computed(() => lot.value?.line === 'select')
 
 const unit = computed(() => lot.value ? stockUnitShort[lot.value.stockUnit as keyof typeof stockUnitShort] ?? '' : '')
 const qty = (s: string) => `${Number(s).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${unit.value}`
@@ -64,6 +75,51 @@ async function confirm() {
 function printLabel() {
   if (lot.value) window.open(`/app/stock/labels?lots=${lot.value.id}`, '_blank')
 }
+
+// --- Faisão Select ---------------------------------------------------------------------------
+const selectAction = ref<'classify' | 'declassify' | null>(null)
+const sel = reactive({ quantity: null as number | null, checked: [] as string[], notes: '' })
+const selBusy = ref(false)
+const selError = ref('')
+const allChecked = computed(() => (lot.value?.selectCriteria ?? []).every(c => sel.checked.includes(c)))
+function startSelect(a: 'classify' | 'declassify') {
+  action.value = null
+  selectAction.value = a
+  selError.value = ''
+  Object.assign(sel, { quantity: null, checked: [], notes: '' })
+}
+function toggleCriterion(c: string, on: boolean) {
+  sel.checked = on ? [...sel.checked, c] : sel.checked.filter(x => x !== c)
+}
+async function confirmSelect() {
+  const l = lot.value
+  if (!l || !selectAction.value) return
+  if (!sel.quantity || sel.quantity <= 0) return void (selError.value = 'Informe a quantidade')
+  if (selectAction.value === 'classify' && !allChecked.value) return void (selError.value = 'Confira todos os critérios da ficha antes de classificar')
+  selBusy.value = true
+  selError.value = ''
+  const notes = sel.notes.trim() || undefined
+  const res = selectAction.value === 'classify'
+    ? await api.POST('/stock/lots/{id}/select', { params: { path: { id: l.id } }, body: { quantity: String(sel.quantity), criteria: sel.checked, notes } })
+    : await api.POST('/stock/lots/{id}/unselect', { params: { path: { id: l.id } }, body: { quantity: String(sel.quantity), notes } })
+  selBusy.value = false
+  if (res.error) return void (selError.value = apiErrorMessage(res.error))
+  const classified = selectAction.value === 'classify'
+  selectAction.value = null
+  lot.value = (isSelect.value ? res.data!.selectLot : res.data!.lot) as LotDetail
+  if (classified) {
+    const s = res.data!.selectLot
+    toast.add({
+      title: `${qty(String(sel.quantity))} classificadas como Faisão Select`,
+      description: `Foram para o lote ${s.code}. Cole a etiqueta Select nelas.`,
+      color: 'success',
+      actions: [{ label: 'Imprimir etiquetas', icon: 'i-lucide-printer', onClick: () => { window.open(`/app/stock/labels?lots=${s.id}&copies=${sel.quantity}`, '_blank') } }],
+    })
+  }
+  else {
+    toast.add({ title: 'Caixas desclassificadas', description: `Voltaram para o lote ${lot.value.parentCode}.`, color: 'success' })
+  }
+}
 </script>
 
 <template>
@@ -72,8 +128,15 @@ function printLabel() {
       <div v-if="lot" class="space-y-5" data-testid="lot-detail">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <p class="text-lg font-bold text-highlighted">
+            <p class="flex flex-wrap items-center gap-2 text-lg font-bold text-highlighted">
               {{ lot.product.name }}
+              <UBadge v-if="isSelect" label="Faisão Select" color="primary" variant="solid" size="sm" data-testid="lot-select-badge" />
+            </p>
+            <p v-if="isSelect && lot.parentLotId" class="text-sm text-muted">
+              Classificado do lote
+              <ULink class="text-primary" data-testid="lot-parent-link" @click="show(lot.parentLotId)">
+                {{ lot.parentCode }}
+              </ULink>
             </p>
             <p class="text-sm text-muted">
               {{ lot.supplier.name }} · {{ purchaseModeLabels[lot.purchaseMode] }}{{ lot.consignmentCommission ? ` ${Number(lot.consignmentCommission).toLocaleString('pt-BR')}%` : '' }}
@@ -151,6 +214,99 @@ function printLabel() {
           <AuditHistoryButton entity-type="lot" :entity-id="lot.id" :title="`Lote ${lot.code}`" />
         </div>
 
+        <!-- Faisão Select -->
+        <div v-if="lot.selectEligible || isSelect" class="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3" data-testid="lot-select">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-medium text-highlighted">
+              Faisão Select
+            </p>
+            <template v-if="canClassify">
+              <UButton
+                v-if="!isSelect"
+                label="Classificar Select"
+                icon="i-lucide-badge-check"
+                size="sm"
+                :disabled="!Number(lot.balance) || !lot.selectCriteria.length"
+                data-testid="lot-classify"
+                @click="startSelect('classify')"
+              />
+              <UButton
+                v-else
+                label="Desclassificar"
+                icon="i-lucide-undo-2"
+                size="sm"
+                color="warning"
+                variant="outline"
+                :disabled="!Number(lot.balance)"
+                data-testid="lot-declassify"
+                @click="startSelect('declassify')"
+              />
+            </template>
+          </div>
+          <p v-if="!isSelect && lot.selectLot" class="text-sm text-muted">
+            Lote Select deste lote:
+            <ULink class="font-medium text-primary" data-testid="lot-select-link" @click="show(lot.selectLot.id)">
+              {{ lot.selectLot.code }}
+            </ULink>
+            · {{ qty(lot.selectLot.balance) }} em estoque
+          </p>
+          <p v-else-if="!isSelect && !lot.selectCriteria.length" class="text-sm text-muted">
+            O produto ainda não tem a ficha Select (os critérios). Preencha no cadastro do produto para classificar.
+          </p>
+          <p v-else-if="!isSelect" class="text-sm text-muted">
+            Nenhuma caixa deste lote foi classificada ainda.
+          </p>
+
+          <div v-if="selectAction" class="space-y-3 rounded-lg border border-default bg-default p-3">
+            <p class="font-medium text-highlighted">
+              {{ selectAction === 'classify' ? 'Quantas passaram nos critérios?' : `Quantas voltam para o lote ${lot.parentCode}?` }}
+            </p>
+            <UFormField :label="`Quantidade (${unit}) · saldo ${qty(lot.balance)}`">
+              <UInputNumber v-model="sel.quantity" :step-snapping="false" :min="0" :max="Number(lot.balance)" :step="1" :format-options="{ maximumFractionDigits: 3 }" class="w-full" aria-label="Quantidade" />
+            </UFormField>
+            <fieldset v-if="selectAction === 'classify'" class="space-y-2">
+              <legend class="mb-1 text-sm text-default">
+                Critérios da ficha (confira todos)
+              </legend>
+              <UCheckbox
+                v-for="c in lot.selectCriteria"
+                :key="c"
+                :model-value="sel.checked.includes(c)"
+                :label="c"
+                data-testid="lot-criterion"
+                @update:model-value="v => toggleCriterion(c, !!v)"
+              />
+            </fieldset>
+            <UFormField :label="selectAction === 'classify' ? 'Observações' : 'Motivo'">
+              <UInput v-model="sel.notes" class="w-full" :placeholder="selectAction === 'declassify' ? 'Ex.: perdeu o padrão' : undefined" />
+            </UFormField>
+            <UAlert v-if="selError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="selError" />
+            <div class="flex justify-end gap-2">
+              <UButton label="Voltar" color="neutral" variant="ghost" size="sm" @click="selectAction = null" />
+              <UButton
+                :label="selectAction === 'classify' ? 'Classificar' : 'Desclassificar'"
+                size="sm"
+                icon="i-lucide-check"
+                :loading="selBusy"
+                :disabled="selectAction === 'classify' && !allChecked"
+                data-testid="lot-select-confirm"
+                @click="confirmSelect"
+              />
+            </div>
+          </div>
+
+          <ul v-if="lot.classifications.length" class="divide-y divide-default text-sm" data-testid="lot-classifications">
+            <li v-for="c in lot.classifications" :key="c.id" class="py-1.5">
+              <span class="text-default">{{ c.direction === 'classify' ? 'Classificou' : 'Desclassificou' }} {{ qty(c.quantity) }}</span>
+              <span class="text-muted">
+                · {{ c.lotCode }} → {{ c.selectCode }} · {{ formatDateTime(c.createdAt) }} · {{ c.createdBy ?? 'Sistema' }}
+                <template v-if="c.criteria.length"> · conferiu {{ c.criteria.join(', ') }}</template>
+                <template v-if="c.notes"> · {{ c.notes }}</template>
+              </span>
+            </li>
+          </ul>
+        </div>
+
         <div v-if="action" class="space-y-3 rounded-xl border border-default p-3">
           <p class="font-medium text-highlighted">
             {{ action === 'loss' ? 'Registrar perda' : action === 'count' ? 'Quanto tem no lote agora?' : 'Para onde o lote foi?' }}
@@ -189,6 +345,7 @@ function printLabel() {
                 <span class="text-default">{{ stockMovementLabels[m.kind] }}</span>
                 <span class="text-muted">
                   <template v-if="m.saleNumber"> · venda nº {{ m.saleNumber }}</template>
+                  <template v-if="m.relatedLot"> · {{ m.kind === 'select_out' ? 'para' : 'de' }} {{ m.relatedLot }}</template>
                   <template v-if="m.reason"> · {{ lossReasonLabels[m.reason] }}</template>
                   <template v-if="m.notes"> · {{ m.notes }}</template>
                   · {{ formatDateTime(m.createdAt) }} · {{ m.createdBy ?? 'Sistema' }}

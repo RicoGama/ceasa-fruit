@@ -681,6 +681,33 @@ Próximas partes: **5c** web services da SEFAZ (autorizar, consultar, cancelar, 
 inutilizar) e QR Code da NFC-e; **5d** DANFE em PDF, envio ao cliente e
 contingência.
 
+## Faisão Select (parte 1: classificação no estoque)
+
+A linha premium sai do mesmo estoque: parte das caixas de um lote passa nos
+critérios e vira Select.
+
+- **Ficha no produto:** `products.select_eligible` e `select_criteria` (até 12
+  critérios, ex.: "Calibre 100 a 120"). É o checklist da classificação.
+- **Classificar** (`POST /stock/lots/{id}/select`, permissão
+  `select.classify`): só lote convencional de produto elegível, com **todos**
+  os critérios da ficha marcados e quantidade ≤ saldo. As caixas saem do lote
+  e vão para o **lote Select dele** (`lots.line = 'select'`,
+  `parent_lot_id` = origem; um por lote de origem, criado na primeira vez,
+  com a mesma entrada, fornecedor, local, validade e custo; o peso acompanha a
+  proporção). Movimentações `select_out` / `select_in` (com `related_lot_id`)
+  e o registro em `select_classifications` (quem, quando, critérios).
+- **Desclassificar** (`POST /stock/lots/{id}/unselect`, no lote Select): as
+  caixas voltam ao lote de origem, também registrado. As duas operações travam
+  os lotes na mesma ordem (origem, depois Select).
+- **Venda:** por enquanto só convencional. A baixa (`LockProductLots`), a
+  sugestão de separação e a disponibilidade usam só lotes convencionais; ler a
+  etiqueta de um lote Select na separação é recusado. O resumo por produto
+  mostra `balance` (convencional) e `selectBalance`.
+- **Etiqueta:** o lote Select sai com a faixa "FAISÃO SELECT" e o lote de
+  origem (`/app/stock/labels?lots=ID&copies=N`, até 200 cópias: uma por caixa).
+- Próximas partes: preço do dia Select e item Select na venda (parte 2);
+  Select disponível/esgotado no site e na área do cliente (parte 3).
+
 ## Estoque por lote (vendas, etapa 4)
 
 `internal/stock` (migration `00025`).

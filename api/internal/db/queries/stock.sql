@@ -41,7 +41,7 @@ RETURNING id;
 -- name: ListLots :many
 -- Lotes com o produto, o fornecedor e o local. only_available = só com saldo.
 SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance,
-       l.weight_kg, l.unit_cost, l.version,
+       l.weight_kg, l.unit_cost, l.version, l.line, l.parent_lot_id,
        pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, e.purchase_mode, e.supplier_id,
        p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
@@ -54,6 +54,7 @@ WHERE (NOT @only_available::boolean OR l.balance > 0)
   AND (sqlc.narg('product_id')::bigint IS NULL OR l.product_id = sqlc.narg('product_id'))
   AND (sqlc.narg('location_id')::bigint IS NULL OR l.location_id = sqlc.narg('location_id'))
   AND (sqlc.narg('entry_id')::bigint IS NULL OR l.entry_id = sqlc.narg('entry_id'))
+  AND (sqlc.narg('line')::text IS NULL OR l.line = sqlc.narg('line'))
   AND (sqlc.narg('search')::text IS NULL
        OR l.id::text = ltrim(upper(sqlc.narg('search')), 'L')
        OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(p.trade_name, '') || ' ' || p.legal_name)
@@ -73,15 +74,16 @@ JOIN parties p ON p.id = e.supplier_id
 WHERE l.id = @id;
 
 -- name: LockProductLots :many
--- Trava os lotes com saldo de um produto, sempre na ordem do id (assim duas
--- separações ao mesmo tempo não se travam uma à outra).
+-- Trava os lotes convencionais com saldo de um produto (a venda ainda não
+-- tem item Select), sempre na ordem do id (assim duas separações ao mesmo
+-- tempo não se travam uma à outra).
 SELECT id, balance, received_on, expires_on, location_id
-FROM lots WHERE product_id = @product_id AND balance > 0
+FROM lots WHERE product_id = @product_id AND balance > 0 AND line = 'conventional'
 ORDER BY id
 FOR UPDATE;
 
 -- name: LockLot :one
-SELECT id, product_id, balance, version FROM lots WHERE id = @id FOR UPDATE;
+SELECT id, product_id, balance, version, line, parent_lot_id FROM lots WHERE id = @id FOR UPDATE;
 
 -- name: LockLots :many
 SELECT id, balance FROM lots WHERE id = ANY (@ids::bigint[]) ORDER BY id FOR UPDATE;
@@ -94,11 +96,13 @@ UPDATE lots SET location_id = @location_id, version = version + 1, updated_at = 
 WHERE id = @id AND version = @version;
 
 -- name: CreateStockMovement :exec
-INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by)
-VALUES (@lot_id, @kind, @quantity, sqlc.narg('reason'), sqlc.narg('sale_id'), sqlc.narg('notes'), sqlc.narg('created_by'));
+INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by, related_lot_id)
+VALUES (@lot_id, @kind, @quantity, sqlc.narg('reason'), sqlc.narg('sale_id'), sqlc.narg('notes'), sqlc.narg('created_by'),
+        sqlc.narg('related_lot_id'));
 
 -- name: ListLotMovements :many
-SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number
+SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number,
+       m.related_lot_id
 FROM stock_movements m
 LEFT JOIN users u ON u.id = m.created_by
 LEFT JOIN sales s ON s.id = m.sale_id
@@ -110,8 +114,9 @@ ORDER BY m.created_at, m.id;
 -- name: StockByProduct :many
 -- Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
 -- que já está prometido em pedidos confirmados (ainda sem baixa).
-SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days,
-       coalesce(sum(l.balance), 0)::quantity_amount AS balance,
+SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days, pr.select_eligible,
+       coalesce(sum(l.balance) FILTER (WHERE l.line = 'conventional'), 0)::quantity_amount AS balance,
+       coalesce(sum(l.balance) FILTER (WHERE l.line = 'select'), 0)::quantity_amount AS select_balance,
        count(l.id)::int AS lots,
        coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
        coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
@@ -126,7 +131,8 @@ GROUP BY pr.id
 ORDER BY (count(l.id) = 0), min(l.expires_on) NULLS LAST, lower(pr.name);
 
 -- name: ProductAvailability :one
-SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = sqlc.arg('product_id')::bigint AND l.balance > 0), 0)::quantity_amount AS balance,
+SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = sqlc.arg('product_id')::bigint AND l.balance > 0
+                    AND l.line = 'conventional'), 0)::quantity_amount AS balance,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
                  WHERE i.product_id = sqlc.arg('product_id')::bigint AND s.status = 'confirmed'
                    AND s.id IS DISTINCT FROM sqlc.narg('exclude_sale_id')::bigint), 0)::quantity_amount AS reserved;
@@ -174,3 +180,50 @@ WHERE weekday = @weekday AND (name, color) IS DISTINCT FROM (@name::text, @color
 SELECT weekday::bigint AS id,
        ('Cor de ' || (ARRAY['domingo','segunda','terça','quarta','quinta','sexta','sábado'])[weekday + 1])::text AS name
 FROM day_colors WHERE weekday = ANY (@ids::bigint[]);
+
+-- Faisão Select: classificação de parte de um lote ---------------------------------
+
+-- name: GetProductSelect :one
+SELECT select_eligible, select_criteria FROM products WHERE id = @id;
+
+-- name: GetSelectLotOf :one
+-- O lote Select de um lote de origem (travado), se já existir.
+SELECT id, balance FROM lots WHERE parent_lot_id = @parent_lot_id FOR UPDATE;
+
+-- name: CreateSelectLot :one
+-- O lote Select nasce do de origem: mesma entrada, produto, local, datas e
+-- custo; o peso acompanha a proporção das caixas.
+INSERT INTO lots (entry_id, product_id, location_id, received_on, expires_on, quantity, balance, weight_kg, unit_cost,
+                  line, parent_lot_id)
+SELECT src.entry_id, src.product_id, src.location_id, src.received_on, src.expires_on,
+       @quantity::quantity_amount, @quantity::quantity_amount,
+       CASE WHEN src.weight_kg IS NULL THEN NULL ELSE round(src.weight_kg / src.quantity * @quantity::quantity_amount, 3) END,
+       src.unit_cost, 'select', src.id
+FROM lots src WHERE src.id = sqlc.arg('parent_lot_id')::bigint
+RETURNING lots.id;
+
+-- name: AddSelectLotQuantity :exec
+-- Classificar mais caixas do mesmo lote de origem soma no lote Select.
+UPDATE lots s
+SET quantity = s.quantity + @quantity::quantity_amount, balance = s.balance + @quantity::quantity_amount,
+    weight_kg = CASE WHEN p.weight_kg IS NULL THEN s.weight_kg
+                     ELSE coalesce(s.weight_kg, 0) + round(p.weight_kg / p.quantity * @quantity::quantity_amount, 3) END,
+    updated_at = now()
+FROM lots p
+WHERE s.id = sqlc.arg('select_lot_id')::bigint AND p.id = s.parent_lot_id;
+
+-- name: CreateSelectClassification :exec
+INSERT INTO select_classifications (lot_id, select_lot_id, direction, quantity, criteria, notes, created_by)
+VALUES (@lot_id, @select_lot_id, @direction, @quantity, @criteria::text[], sqlc.narg('notes'), sqlc.narg('created_by'));
+
+-- name: ListLotClassifications :many
+-- As classificações de um lote (de origem ou Select).
+SELECT c.id, c.lot_id, c.select_lot_id, c.direction, c.quantity, c.criteria, c.notes, c.created_at, u.name AS created_by_name
+FROM select_classifications c
+LEFT JOIN users u ON u.id = c.created_by
+WHERE c.lot_id = @lot_id OR c.select_lot_id = @lot_id
+ORDER BY c.created_at, c.id;
+
+-- name: GetSelectLotOfRead :one
+-- O lote Select de um lote de origem (só leitura, para mostrar).
+SELECT id, balance FROM lots WHERE parent_lot_id = @parent_lot_id;
