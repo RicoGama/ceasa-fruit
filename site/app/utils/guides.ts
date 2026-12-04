@@ -31,6 +31,13 @@ export const guides: Guide[] = [
     title: 'O que observar na seleção dos produtos',
     image: '/site/frutas-caixotes.webp',
     alt: 'Frutas selecionadas em caixotes',
+    lead: 'A aparência é um dos critérios. Uma seleção precisa considerar também a finalidade de compra e a conservação.',
+    sections: [
+      { title: 'Variedade e finalidade', text: 'O produto precisa fazer sentido para o público e para o uso que o varejo ou o cliente fará dele.' },
+      { title: 'Calibre e maturação', text: 'Defina faixas e tolerâncias por produto. Itens diferentes exigem critérios próprios, sem um padrão universal para todas as frutas.' },
+      { title: 'Apresentação e proteção', text: 'A embalagem deve proteger o produto e permitir uma identificação clara. O formato precisa funcionar na entrega e na exposição.' },
+      { title: 'Proposta alinhada', text: 'Registre o que o comprador espera e o que o fornecedor pode oferecer. Use o piloto para avaliar aceitação, giro e ocorrências.' },
+    ],
   },
 ]
 
