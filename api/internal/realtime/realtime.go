@@ -127,6 +127,11 @@ func (h *Hub) Publish(ev Event) {
 	}
 }
 
+// Subscribe: para quem, dentro da API, quer ouvir as mudanças (ex.: o envio
+// do catálogo para o site). Mesmo comportamento de quem está na tela: fila
+// cheia derruba a inscrição (o canal fecha).
+func (h *Hub) Subscribe() (<-chan Event, func()) { return h.subscribe() }
+
 // subscribe registra um ouvinte. O cancel devolvido tira o registro.
 func (h *Hub) subscribe() (<-chan Event, func()) {
 	h.mu.Lock()

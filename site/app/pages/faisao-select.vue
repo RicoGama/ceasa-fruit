@@ -2,9 +2,7 @@
 // Página da linha premium Faisão Select, conforme o layout do designer.
 // A lista "Frutas para cotar na linha Select" vem do catálogo enviado pelo
 // box: os itens marcados com a opção Select na tela "Catálogo do site".
-import type { CatalogItem } from '~/types/catalog'
-
-const { data } = await useFetch<{ items: CatalogItem[], updatedAt: string | null }>('/api/catalog', { key: 'catalog' })
+const { data } = await useCatalog()
 const items = computed(() => (data.value?.items ?? []).filter(i => i.selectOption))
 const quote = useQuote()
 

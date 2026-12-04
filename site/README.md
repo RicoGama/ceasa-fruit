@@ -17,15 +17,20 @@ box (api/internal/site)  ── PUT https://SITE/api/catalog ──►  VPS (est
    Authorization: Bearer SITE_TOKEN                            grava em .data/site/catalog.json
 ```
 
-- O box confere a cada minuto se o catálogo mudou (hash dos itens visíveis) e
-  envia quando muda; mesmo sem mudança, reenvia a cada 30 minutos. Alterar um
-  item na tela "Catálogo do site" pede um envio na hora.
+- O box envia **na hora** (em geral em menos de 1 segundo) quando muda algo
+  que aparece no site: item do catálogo, produto (nome, inativar) ou preço do
+  dia (ordem por preço). Se o site estiver fora, tenta de novo em segundos.
+  Para garantir, confere a cada minuto e reenvia tudo a cada 30 minutos.
+- `GET /api/catalog` não fica guardado no navegador (`no-cache`, com ETag:
+  sem mudança, a resposta é um 304 sem corpo). Com `/produtos` ou a página da
+  Select abertas, a lista confere de novo ao voltar para a aba e a cada 30 s
+  com a aba visível.
 - Se o box ficar sem internet, o site continua mostrando a última versão
   recebida.
 - O site guarda o catálogo no disco (`.data/site`, armazenamento do Nitro).
   Fazer backup dessa pasta não é necessário: o box reenvia sozinho.
 - Rotas do servidor: `PUT /api/catalog` (só com o segredo) e
-  `GET /api/catalog` (público, cache de 1 minuto).
+  `GET /api/catalog` (público).
 
 A cotação do visitante fica por enquanto no navegador (`localStorage`). O
 envio da solicitação para o comercial é a próxima etapa (o box vai buscar as

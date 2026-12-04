@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { CatalogItem } from '~/types/catalog'
-
 // Catálogo B2B, conforme o layout do designer. A lista vem do sistema do
 // box (Catálogo do site), que a envia para cá quando muda.
 
@@ -20,7 +18,7 @@ function setTab(slug: string) {
 const search = ref('')
 const onlySelect = ref(false)
 
-const { data } = await useFetch<{ items: CatalogItem[], updatedAt: string | null }>('/api/catalog', { key: 'catalog' })
+const { data } = await useCatalog()
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const items = computed(() => (data.value?.items ?? [])
   .filter(i => !tab.value.category || i.category === tab.value.category)

@@ -19,6 +19,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -422,7 +423,13 @@ type Pusher struct {
 	Refresh  time.Duration // reenvia mesmo sem mudança (padrão 30 min)
 	Client   *http.Client
 
-	kick chan struct{}
+	kickOnce sync.Once
+	kick     chan struct{}
+}
+
+func (p *Pusher) kickCh() chan struct{} {
+	p.kickOnce.Do(func() { p.kick = make(chan struct{}, 1) })
+	return p.kick
 }
 
 // Configured diz se há site para onde enviar.
@@ -430,16 +437,33 @@ func (p *Pusher) Configured() bool { return p != nil && p.URL != "" && p.Token !
 
 // Kick pede um envio logo (depois de uma alteração), sem esperar a rodada.
 func (p *Pusher) Kick() {
-	if p == nil || p.kick == nil {
+	if p == nil {
 		return
 	}
 	select {
-	case p.kick <- struct{}{}:
+	case p.kickCh() <- struct{}{}:
 	default:
 	}
 }
 
-// Run envia quando algo muda e de tempos em tempos, até o ctx acabar.
+// Notify recebe os avisos de mudança do banco (os mesmos que atualizam as
+// telas em tempo real) e pede um envio quando o que mudou aparece no site:
+// os itens do catálogo, os produtos (nome, inativar) e o preço do dia (ordem
+// por preço). "resync": o aviso pode ter se perdido; confere de novo.
+func (p *Pusher) Notify(topic string) {
+	switch topic {
+	case "site", "products", "daily_prices", "resync":
+		p.Kick()
+	}
+}
+
+// Espera entre um aviso e o envio: junta várias mudanças seguidas (pôr
+// vários produtos, publicar o preço do dia inteiro) num envio só.
+const kickDebounce = 300 * time.Millisecond
+
+// Run envia quando algo muda e de tempos em tempos, até o ctx acabar. Se o
+// site não responder, tenta de novo logo (5s, 10s, 20s... até o intervalo
+// normal), em vez de esperar a próxima rodada.
 func (p *Pusher) Run(ctx context.Context) {
 	if p.Interval <= 0 {
 		p.Interval = time.Minute
@@ -447,19 +471,35 @@ func (p *Pusher) Run(ctx context.Context) {
 	if p.Refresh <= 0 {
 		p.Refresh = 30 * time.Minute
 	}
-	p.kick = make(chan struct{}, 1)
+	kick := p.kickCh()
 	p.Logger.Info("site: sending the catalog", "to", p.URL)
-	t := time.NewTicker(p.Interval)
-	defer t.Stop()
+	retry := 5 * time.Second
 	for {
+		wait := p.Interval
 		if err := p.PushOnce(ctx, false); err != nil && ctx.Err() == nil {
-			p.Logger.Warn("site: push failed", "error", err)
+			p.Logger.Warn("site: push failed", "error", err, "retry_in", retry)
+			wait = min(retry, p.Interval)
+			retry = min(retry*2, p.Interval)
+		} else {
+			retry = 5 * time.Second
 		}
+		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-t.C:
-		case <-p.kick:
+		case <-timer.C:
+		case <-kick:
+			timer.Stop()
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(kickDebounce):
+			}
+			select { // os avisos que chegaram na espera vão no mesmo envio
+			case <-kick:
+			default:
+			}
 		}
 	}
 }

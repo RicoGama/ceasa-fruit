@@ -147,6 +147,22 @@ func run(logger *slog.Logger) error {
 	if cfg.SiteURL != "" && cfg.SiteToken != "" {
 		sitePusher = &site.Pusher{DB: database, URL: cfg.SiteURL, Token: cfg.SiteToken, Logger: logger}
 		go sitePusher.Run(ctx)
+		// Envia na hora quando muda algo que aparece no site (mesmos avisos do
+		// tempo real das telas). Se a inscrição cair (fila cheia), inscreve de novo.
+		go func() {
+			for ctx.Err() == nil {
+				events, cancel := hub.Subscribe()
+				for ev := range events {
+					sitePusher.Notify(ev.Topic)
+				}
+				cancel()
+				sitePusher.Notify("resync")
+				select {
+				case <-ctx.Done():
+				case <-time.After(time.Second):
+				}
+			}
+		}()
 	} else {
 		logger.Info("site: SITE_URL/SITE_TOKEN not set, catalog not sent")
 	}

@@ -511,8 +511,12 @@ recebe conexões da internet para isso: é ele que **envia** o catálogo.
   próprio opcional para o site ("Maçã" em vez de "Maçã Gala Extra"). Produto
   inativo sai do site sozinho. O `id` enviado ao site é o do **produto**.
 - `Pusher` (sobe com a API quando `SITE_URL` e `SITE_TOKEN` estão
-  configurados): a cada minuto calcula o hash dos itens visíveis (por isso
-  renomear ou inativar um produto chega ao site em até um minuto) e, se mudou
+  configurados): **envia na hora** quando muda algo que aparece no site. Ele
+  ouve os mesmos avisos do banco que atualizam as telas (`Hub.Subscribe`;
+  tópicos `site`, `products`, `daily_prices` e `resync`), espera 300 ms para
+  juntar mudanças seguidas e envia (em geral < 1 s). Se o site não responder,
+  tenta de novo em 5 s, 10 s, 20 s... Além disso, a cada minuto calcula o hash
+  dos itens visíveis e, se mudou
   (ou passaram 30 min), faz `PUT {SITE_URL}/api/catalog` com
   `Authorization: Bearer SITE_TOKEN`. Salvar um item chama `Kick()` e envia
   logo. Resultado em `site_sync` (uma linha: último envio, último erro), que

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
@@ -265,4 +267,56 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 	seller := newClient(t, env.srv.URL)
 	seller.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "v@test.com", "password": "senha-vend-123"}, nil)
 	seller.expect(http.StatusForbidden, "GET", "/site/items", nil, nil)
+}
+
+// Envio na hora: com o Pusher rodando (rodada normal bem longa), um aviso de
+// mudança do banco faz o site receber em menos de 2 segundos.
+func TestIntegrationSiteRealtimePush(t *testing.T) {
+	vps := &fakeSite{}
+	vpsSrv := httptest.NewServer(vps)
+	t.Cleanup(vpsSrv.Close)
+	var pusher *site.Pusher
+	env := setupIntegrationEnv(t, func(d *Deps) {
+		pusher = &site.Pusher{DB: postgres.NewDB(d.Pool), URL: vpsSrv.URL, Token: "token-do-site", Logger: slog.New(slog.DiscardHandler), Interval: time.Hour}
+		d.SitePusher = pusher
+	})
+	resetDatabase(t, env.pool)
+	ctx := t.Context()
+	if _, err := env.pool.Exec(ctx, "UPDATE site_sync SET last_hash = NULL, last_success_at = NULL, last_error = NULL, sort_mode = 'manual'"); err != nil {
+		t.Fatal(err)
+	}
+	createAdmin(t, env.pool, "admin@test.com", "admin-password")
+	admin := newClient(t, env.srv.URL)
+	admin.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "admin@test.com", "password": "admin-password"}, nil)
+	var p struct {
+		ID int64 `json:"id"`
+	}
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Kiwi", "category": "fruit", "stockUnit": "box"}, &p)
+	admin.expect(http.StatusOK, "POST", "/site/items-bulk", map[string]any{"productIds": []int64{p.ID}}, nil)
+
+	runCtx, stop := context.WithCancel(ctx)
+	t.Cleanup(stop)
+	go pusher.Run(runCtx)
+	items := func() int {
+		vps.mu.Lock()
+		defer vps.mu.Unlock()
+		return len(vps.catalog.Items)
+	}
+	waitFor := func(what string, ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for !ok() {
+			if time.Now().After(deadline) {
+				t.Fatalf("site did not receive in 2s: %s", what)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	waitFor("first push", func() bool { return items() == 1 })
+
+	// Inativar o produto na tela de Produtos: o aviso "products" dispara o envio.
+	admin.expect(http.StatusNoContent, "DELETE", fmt.Sprintf("/products/%d", p.ID), nil, nil)
+	pusher.Notify("users") // aviso que não interessa ao site: nada muda
+	pusher.Notify("products")
+	waitFor("inactive product removed", func() bool { return items() == 0 })
 }
