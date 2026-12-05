@@ -48,6 +48,8 @@ const (
 	// Contas a receber: ver as parcelas e receber/estornar qualquer uma.
 	ReceivablesView Permission = "receivables.view"
 	ReceivablesEdit Permission = "receivables.edit"
+	// CardFeesEdit: cadastrar as maquininhas de cartão e as taxas delas.
+	CardFeesEdit Permission = "card_fees.edit"
 	// CashOperate: abrir e fechar o próprio caixa e receber nele (balcão).
 	CashOperate Permission = "cash.operate"
 	// CreditOverride: vender acima do limite de crédito do cliente.
@@ -79,7 +81,7 @@ var All = []Permission{
 	StockLocationsEdit,
 	StockView, StockEdit, SelectClassify,
 	ChecksView, ChecksEdit,
-	ReceivablesView, ReceivablesEdit, CashOperate, CreditOverride,
+	ReceivablesView, ReceivablesEdit, CashOperate, CreditOverride, CardFeesEdit,
 	InvoicesView, InvoicesEdit, FiscalEdit,
 	SiteEdit,
 	UsersManage, CompanyEdit, CertificateManage, QueuesView, AuditView,

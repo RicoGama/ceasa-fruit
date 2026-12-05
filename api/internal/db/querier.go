@@ -24,6 +24,7 @@ type Querier interface {
 	AddSelectLotQuantity(ctx context.Context, arg AddSelectLotQuantityParams) error
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
+	AuditCardAcquirerNames(ctx context.Context, ids []int64) ([]AuditCardAcquirerNamesRow, error)
 	AuditCashSessionNames(ctx context.Context, ids []int64) ([]AuditCashSessionNamesRow, error)
 	AuditCertificateNames(ctx context.Context, ids []int64) ([]AuditCertificateNamesRow, error)
 	AuditCheckNames(ctx context.Context, ids []int64) ([]AuditCheckNamesRow, error)
@@ -94,6 +95,7 @@ type Querier interface {
 	CountSales(ctx context.Context, arg CountSalesParams) (CountSalesRow, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
+	CreateCardAcquirer(ctx context.Context, arg CreateCardAcquirerParams) (int64, error)
 	CreateCashMovement(ctx context.Context, arg CreateCashMovementParams) error
 	CreateCashSession(ctx context.Context, arg CreateCashSessionParams) (int64, error)
 	CreateCheck(ctx context.Context, arg CreateCheckParams) (int64, error)
@@ -167,6 +169,8 @@ type Querier interface {
 	DeactivateSupplier(ctx context.Context, partyID int64) (int64, error)
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
 	DeleteBankAccount(ctx context.Context, id int64) error
+	// Tira as taxas que saíram da tela (as que ficam são atualizadas no lugar).
+	DeleteCardFeeRatesExcept(ctx context.Context, arg DeleteCardFeeRatesExceptParams) error
 	DeleteDailyPrice(ctx context.Context, arg DeleteDailyPriceParams) error
 	DeleteDraftInvoice(ctx context.Context, id int64) error
 	DeleteOldIdempotencyKeys(ctx context.Context, before time.Time) (int64, error)
@@ -198,11 +202,13 @@ type Querier interface {
 	// O arquivo e a senha (criptografados): só para quem vai assinar.
 	GetActiveCertificateSecret(ctx context.Context) (GetActiveCertificateSecretRow, error)
 	GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Invoice, error)
+	GetCardAcquirer(ctx context.Context, id int64) (CardAcquirer, error)
 	GetCashSession(ctx context.Context, id int64) (GetCashSessionRow, error)
 	GetCheck(ctx context.Context, id int64) (GetCheckRow, error)
 	GetCity(ctx context.Context, id int32) (City, error)
 	// Empresa desta instalação (um registro só, id = 1).
 	GetCompany(ctx context.Context) (GetCompanyRow, error)
+	GetCompanyBankAccount(ctx context.Context, id int64) (int64, error)
 	GetCustomer(ctx context.Context, id int64) (GetCustomerRow, error)
 	GetDriver(ctx context.Context, id int64) (Driver, error)
 	// Fornecedor e a modalidade padrão dele (para a entrada sugerir).
@@ -294,6 +300,9 @@ type Querier interface {
 	// Histórico de um cadastro, do mais novo para o mais antigo.
 	// before_id: paginação ("carregar mais" a partir do último que a tela tem).
 	ListAuditForEntity(ctx context.Context, arg ListAuditForEntityParams) ([]AuditLog, error)
+	// Maquininhas de cartão e taxas.
+	ListCardAcquirers(ctx context.Context, includeInactive bool) ([]CardAcquirer, error)
+	ListCardFeeRates(ctx context.Context, acquirerIds []int64) ([]CardFeeRate, error)
 	ListCashMovements(ctx context.Context, sessionID int64) ([]ListCashMovementsRow, error)
 	ListCashSessions(ctx context.Context, arg ListCashSessionsParams) ([]ListCashSessionsRow, error)
 	ListCertificates(ctx context.Context) ([]ListCertificatesRow, error)
@@ -480,6 +489,7 @@ type Querier interface {
 	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).
 	UnlistMissingFinancialInstitutions(ctx context.Context, ispbs []string) (int64, error)
 	UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) error
+	UpdateCardAcquirer(ctx context.Context, arg UpdateCardAcquirerParams) (int64, error)
 	UpdateCheckData(ctx context.Context, arg UpdateCheckDataParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
@@ -517,6 +527,8 @@ type Querier interface {
 	// Atualiza a última posição só se a nova for mais recente (posições guardadas
 	// sem sinal chegam depois, mais antigas).
 	UpdateVehicleLastPosition(ctx context.Context, arg UpdateVehicleLastPositionParams) error
+	// chaves "credit:3"
+	UpsertCardFeeRate(ctx context.Context, arg UpsertCardFeeRateParams) error
 	UpsertDailyPrice(ctx context.Context, arg UpsertDailyPriceParams) error
 	// Só grava (e muda updated_at) se algo mudou de fato.
 	UpsertFinancialInstitution(ctx context.Context, arg UpsertFinancialInstitutionParams) error

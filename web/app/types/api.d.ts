@@ -149,6 +149,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/card-acquirers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Card machines (acquirers) with their fees */
+        get: operations["list-card-acquirers"];
+        put?: never;
+        /** Register a card machine and its fees */
+        post: operations["create-card-acquirer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/card-acquirers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a card machine and its fees (the list of rates replaces the old one) */
+        put: operations["update-card-acquirer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/card-acquirers/{id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fee, net amount and when the money arrives, for an amount charged today */
+        get: operations["simulate-card-fee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cash/current": {
         parameters: {
             query?: never;
@@ -2060,6 +2112,46 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["CompanyAccountOption"][];
         };
+        Acquirer: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Acquirer.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** @description Installments: the whole net amount arrives at once (D+N of the rate); otherwise one per month */
+            anticipateInstallments: boolean;
+            /**
+             * Format: int64
+             * @description Company bank account where the money arrives
+             */
+            bankAccountId: number | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            notes: string | null;
+            rates: components["schemas"]["FeeRate"][];
+            /** Format: int32 */
+            version: number;
+        };
+        AcquirerFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AcquirerFields.json
+             */
+            readonly $schema?: string;
+            /** @description Default true */
+            active?: boolean;
+            anticipateInstallments?: boolean;
+            /** Format: int64 */
+            bankAccountId?: number;
+            /** @description e.g. Stone do caixa 1 */
+            name: string;
+            notes?: string;
+            rates: components["schemas"]["FeeRate"][];
+        };
         ActiveOutputBody: {
             /**
              * Format: uri
@@ -2110,7 +2202,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2863,7 +2955,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
         };
         Customer: {
@@ -3372,6 +3464,25 @@ export interface components {
              */
             type: string;
         };
+        FeeRate: {
+            /**
+             * @description What the acquirer keeps (3.15 = 3.15%)
+             * @example 12.5
+             */
+            feePercent: string;
+            /**
+             * Format: int32
+             * @description Credit: number of installments (1 = à vista). Debit and Pix: 1
+             */
+            installments: number;
+            /** @enum {string} */
+            modality: "debit" | "credit" | "pix";
+            /**
+             * Format: int32
+             * @description D+N: calendar days until the money arrives (installments without anticipation: the first one)
+             */
+            settlementDays: number;
+        };
         FinancialInstitution: {
             /**
              * Format: uri
@@ -3785,6 +3896,22 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody10.json
              */
             readonly $schema?: string;
+            items: components["schemas"]["Sale"][];
+            /**
+             * @description Sum of the filtered sales, cancelled ones excluded
+             * @example 1234.56
+             */
+            sum: string;
+            /** Format: int64 */
+            total: number;
+        };
+        ListOutputBody11: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody11.json
+             */
+            readonly $schema?: string;
             items: components["schemas"]["Receivable"][];
             /** Format: int64 */
             total: number;
@@ -3855,7 +3982,7 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody7.json
              */
             readonly $schema?: string;
-            items: components["schemas"]["StockLocation"][];
+            items: components["schemas"]["Acquirer"][];
         };
         ListOutputBody8: {
             /**
@@ -3864,11 +3991,7 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody8.json
              */
             readonly $schema?: string;
-            items: components["schemas"]["Check"][];
-            /** Format: int64 */
-            total: number;
-            /** @description Count and amount per status (whole direction, ignoring filters) */
-            totals: components["schemas"]["StatusTotal"][];
+            items: components["schemas"]["StockLocation"][];
         };
         ListOutputBody9: {
             /**
@@ -3877,14 +4000,11 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody9.json
              */
             readonly $schema?: string;
-            items: components["schemas"]["Sale"][];
-            /**
-             * @description Sum of the filtered sales, cancelled ones excluded
-             * @example 1234.56
-             */
-            sum: string;
+            items: components["schemas"]["Check"][];
             /** Format: int64 */
             total: number;
+            /** @description Count and amount per status (whole direction, ignoring filters) */
+            totals: components["schemas"]["StatusTotal"][];
         };
         ListSuppliersOutputBody: {
             /**
@@ -5336,7 +5456,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -5356,7 +5476,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -5379,7 +5499,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -5735,6 +5855,41 @@ export interface components {
             techResponsible?: components["schemas"]["TechResponsible"];
             /** Format: int32 */
             version: number;
+        };
+        SimSettlement: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            number: number;
+        };
+        SimulateOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SimulateOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            fee: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            feePercent: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            net: string;
+            settlements: components["schemas"]["SimSettlement"][];
         };
         SiteItem: {
             /**
@@ -6443,6 +6598,25 @@ export interface components {
              * @example https://example.com/schemas/UpdateInputBody3.json
              */
             readonly $schema?: string;
+            /** @description Default true */
+            active?: boolean;
+            anticipateInstallments?: boolean;
+            /** Format: int64 */
+            bankAccountId?: number;
+            /** @description e.g. Stone do caixa 1 */
+            name: string;
+            notes?: string;
+            rates: components["schemas"]["FeeRate"][];
+            /** Format: int32 */
+            version: number;
+        };
+        UpdateInputBody4: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody4.json
+             */
+            readonly $schema?: string;
             active: boolean;
             isDefault?: boolean;
             /** @enum {string} */
@@ -6462,11 +6636,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody4: {
+        UpdateInputBody5: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody4.json
+             * @example https://example.com/schemas/UpdateInputBody5.json
              */
             readonly $schema?: string;
             /** @description Account with check digit, e.g. 12345-6 */
@@ -6502,11 +6676,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody5: {
+        UpdateInputBody6: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody5.json
+             * @example https://example.com/schemas/UpdateInputBody6.json
              */
             readonly $schema?: string;
             /** @enum {string} */
@@ -6545,11 +6719,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody6: {
+        UpdateInputBody7: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody6.json
+             * @example https://example.com/schemas/UpdateInputBody7.json
              */
             readonly $schema?: string;
             /** @description Shown on the site (empty = true) */
@@ -6867,7 +7041,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "all";
                 before?: number;
             };
             header?: never;
@@ -6904,7 +7078,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer";
                 entityId: number;
             };
             cookie?: never;
@@ -7074,6 +7248,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-card-acquirers": {
+        parameters: {
+            query?: {
+                includeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody7"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-card-acquirer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcquirerFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acquirer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-card-acquirer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody3"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acquirer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "simulate-card-fee": {
+        parameters: {
+            query: {
+                /** @description Amount charged on the card, e.g. 1500.00 */
+                amount: string;
+                modality?: "debit" | "credit" | "pix";
+                installments?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulateOutputBody"];
+                };
             };
             /** @description Error */
             default: {
@@ -7305,7 +7614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody8"];
+                    "application/json": components["schemas"]["ListOutputBody9"];
                 };
             };
             /** @description Error */
@@ -7423,7 +7732,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody4"];
+                "application/json": components["schemas"]["UpdateInputBody5"];
             };
         };
         responses: {
@@ -9785,7 +10094,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody10"];
+                    "application/json": components["schemas"]["ListOutputBody11"];
                 };
             };
             /** @description Error */
@@ -10016,7 +10325,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody9"];
+                    "application/json": components["schemas"]["ListOutputBody10"];
                 };
             };
             /** @description Error */
@@ -10105,7 +10414,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody5"];
+                "application/json": components["schemas"]["UpdateInputBody6"];
             };
         };
         responses: {
@@ -10431,7 +10740,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody6"];
+                "application/json": components["schemas"]["UpdateInputBody7"];
             };
         };
         responses: {
@@ -10534,7 +10843,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody7"];
+                    "application/json": components["schemas"]["ListOutputBody8"];
                 };
             };
             /** @description Error */
@@ -10623,7 +10932,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody3"];
+                "application/json": components["schemas"]["UpdateInputBody4"];
             };
         };
         responses: {

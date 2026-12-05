@@ -195,6 +195,7 @@ var topicPermission = map[string]auth.Permission{
 	"invoices":             auth.InvoicesView,
 	"web_orders":           auth.SalesView,
 	"site":                 auth.SiteEdit,
+	"card_fees":            auth.ReceivablesView,
 	"roles":                auth.UsersManage,
 	// fornecedor × produto: a aba do fornecedor e a lista no produto
 	"supplier_products": auth.SuppliersView,

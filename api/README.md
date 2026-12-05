@@ -837,6 +837,25 @@ critérios e vira Select.
 - **Permissões:** ver, todos; cadastrar e alterar, `stock_locations.edit`
   (gerente por padrão).
 
+## Maquininhas e taxas de cartão (`internal/cardfee`)
+
+Parte A: o cadastro. Cada maquininha (`card_acquirers`: nome, conta da
+empresa onde cai, "antecipa o parcelado") tem as taxas (`card_fee_rates`) por
+modalidade: débito, Pix na maquininha e crédito de 1x a 12x, cada uma com o
+percentual e o prazo (D+N, dias corridos).
+
+- `Simulate` (puro, com teste): taxa = valor × % (arredondada no centavo),
+  líquido = valor − taxa. À vista ou parcelado antecipado: cai tudo em D+N;
+  parcelado sem antecipação: o líquido dividido nas parcelas (centavos nas
+  primeiras), a 1ª em D+N e cada uma 30 dias depois.
+- Rotas: `GET /card-acquirers` (e `/{id}/simulate?amount=&modality=&installments=`)
+  para quem cadastra, recebe (caixa, contas a receber) ou vende;
+  `POST`/`PUT` com `card_fees.edit` (gerente e financeiro). O `PUT` manda a
+  lista inteira de taxas: as que saíram são apagadas, as outras atualizadas
+  no lugar (o histórico só mostra o que mudou).
+- Parte B (a fazer): o recebimento em cartão escolhe a maquininha, a
+  modalidade e as parcelas e grava bruto, taxa e líquido.
+
 ## Condições de pagamento
 
 `internal/paymentterm`: "à vista", "30 dias", "7/14/21"... (migration `00019`).

@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -32,6 +32,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   invoice: 'Nota fiscal',
   web_order: 'Pedido do site',
   site_item: 'Item do catálogo do site',
+  card_acquirer: 'Maquininha de cartão',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -58,6 +59,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'invoice': return `/app/fiscal/invoices?nota=${id}`
     case 'web_order': return `/app/sales/web-orders?pedido=${id}`
     case 'site_item': return '/app/settings/site'
+    case 'card_acquirer': return '/app/settings/card-fees'
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -106,11 +108,21 @@ export const auditTableLabels: Record<string, string> = {
   web_orders: 'Pedido do site',
   web_order_items: 'Item do pedido do site',
   site_items: 'Item do catálogo do site',
+  card_acquirers: 'Maquininha de cartão',
+  card_fee_rates: 'Taxa da maquininha',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
 
 const fieldLabels: Record<string, string> = {
+  // maquininhas de cartão
+  anticipate_installments: 'Antecipa o parcelado',
+  bank_account_id: 'Conta onde cai',
+  modality: 'Modalidade',
+  installments: 'Parcelas',
+  fee_percent: 'Taxa',
+  settlement_days: 'Prazo (dias)',
+  acquirer_id: 'Maquininha',
   // Faisão Select
   select_eligible: 'Elegível à Faisão Select',
   select_criteria: 'Critérios da Faisão Select',
@@ -377,6 +389,7 @@ const refKinds: Record<string, string> = {
   parent_lot_id: 'lot',
   related_lot_id: 'lot',
   select_lot_id: 'lot',
+  acquirer_id: 'card_acquirer',
   entry_id: 'stock_entry',
   tax_group_id: 'tax_group',
 }
@@ -402,6 +415,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   // "line": linha do item do site (faisaozinho/select) e do lote (conventional/select)
   line: { ...siteLineLabels, conventional: 'Convencional', select: 'Faisão Select' },
   direction: { classify: 'Classificou', declassify: 'Desclassificou' },
+  modality: { debit: 'Débito', credit: 'Crédito', pix: 'Pix' },
   stock_unit: stockUnitLabels,
   tax_regime: taxRegimeLabels,
   // "kind" existe no veículo e no local de estoque; os valores não se repetem

@@ -122,6 +122,11 @@ export const permissionGroups = [
         description: 'Prazos de pagamento (à vista, 30 dias, 7/14/21...) usados nas vendas e compras. Ver e escolher, todos podem.',
         actions: [{ permission: 'payment_terms.edit', label: 'Cadastrar e editar' }],
       },
+      {
+        label: 'Maquininhas e taxas',
+        description: 'As maquininhas de cartão e as taxas de cada uma (débito, crédito, parcelado, Pix): quanto desconta e quando o dinheiro cai',
+        actions: [{ permission: 'card_fees.edit', label: 'Cadastrar e editar' }],
+      },
     ],
   },
   {

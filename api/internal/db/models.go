@@ -64,6 +64,27 @@ type BankAccount struct {
 	UpdatedAt       time.Time
 }
 
+type CardAcquirer struct {
+	ID                     int64
+	Name                   string
+	AnticipateInstallments bool
+	BankAccountID          *int64
+	Active                 bool
+	Notes                  *string
+	Version                int32
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+}
+
+type CardFeeRate struct {
+	ID             int64
+	AcquirerID     int64
+	Modality       string
+	Installments   int16
+	FeePercent     money.Percent
+	SettlementDays int16
+}
+
 type CashMovement struct {
 	ID        int64
 	SessionID int64

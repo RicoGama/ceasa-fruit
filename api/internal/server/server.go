@@ -23,6 +23,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/audit"
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/bank"
+	"github.com/RicoGama/ceasa-fruit/api/internal/cardfee"
 	"github.com/RicoGama/ceasa-fruit/api/internal/certificate"
 	"github.com/RicoGama/ceasa-fruit/api/internal/check"
 	"github.com/RicoGama/ceasa-fruit/api/internal/city"
@@ -257,6 +258,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	certificate.Register(authed, database, d.Secrets)
 	bank.Register(authed, database, d.BankSyncer)
 	paymentterm.Register(authed, database)
+	cardfee.Register(authed, database)
 	stocklocation.Register(authed, database)
 	check.Register(authed, database)
 	sale.Register(authed, database, func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error {

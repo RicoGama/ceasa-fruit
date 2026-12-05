@@ -44,6 +44,7 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/settings\/fiscal$/, [home, admin, { label: 'Configuração fiscal' }]],
   [/^\/app\/settings\/stock-locations$/, [home, admin, { label: 'Locais de estoque' }]],
   [/^\/app\/settings\/site$/, [home, admin, { label: 'Catálogo do site' }]],
+  [/^\/app\/settings\/card-fees$/, [home, admin, { label: 'Maquininhas e taxas' }]],
   [/^\/app\/sales\/?$/, [home, { label: 'Comercial' }, { label: 'Vendas e pedidos' }]],
   [/^\/app\/stock\/?$/, [home, { label: 'Comercial' }, { label: 'Estoque por lote' }]],
   [/^\/app\/stock\/entries\/new$/, [home, { label: 'Estoque por lote', to: '/app/stock' }, { label: 'Entrada de mercadoria' }]],
