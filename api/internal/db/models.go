@@ -86,11 +86,16 @@ type CardFeeRate struct {
 }
 
 type CardSettlement struct {
-	ID         int64
-	ReceiptID  int64
-	Number     int16
-	ExpectedOn time.Time
-	Amount     money.Money
+	ID            int64
+	ReceiptID     int64
+	Number        int16
+	ExpectedOn    time.Time
+	Amount        money.Money
+	SettledOn     *time.Time
+	SettledAmount *money.Money
+	SettledBy     *int64
+	SettledAt     *time.Time
+	SettleNotes   *string
 }
 
 type CashMovement struct {

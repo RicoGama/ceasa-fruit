@@ -181,7 +181,7 @@ const translations: Record<string, string> = {
   'Pix on the card machine is received as Pix': 'Pix pela maquininha: escolha a forma Pix',
   'a Pix receipt can only use the Pix modality': 'No Pix, a maquininha só pode ser na modalidade Pix',
   'a card machine was informed but the method is not card': 'Maquininha informada, mas a forma não é cartão',
-  'period too long (max 400 days)': 'Período longo demais (até 400 dias)',
+  'period too long (max 800 days)': 'Período longo demais (até 800 dias)',
   'debit and Pix are always 1 installment': 'Débito e Pix são sempre em 1 vez',
   'fee must be between 0% and 100%': 'A taxa vai de 0 a 99,99%',
   'this fee is repeated': 'Taxa repetida',

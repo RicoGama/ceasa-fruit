@@ -93,8 +93,11 @@ JOIN card_fee_rates r ON r.acquirer_id = a.id AND r.modality = @modality AND r.i
 WHERE a.id = @acquirer_id AND a.active;
 
 -- name: ListCardSettlements :many
--- Repasses previstos num período (recebimentos não estornados).
+-- Repasses previstos (de recebimentos não estornados) num período de data
+-- prevista. status: pending (não caiu), overdue (não caiu e a data já
+-- passou), settled (caiu), all.
 SELECT cs.id, cs.receipt_id, cs.number, cs.expected_on, cs.amount,
+       cs.settled_on, cs.settled_amount, cs.settled_at, cs.settle_notes, su.name AS settled_by_name,
        r.amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
        r.card_fee AS receipt_fee, r.received_on, r.card_authorization, s.id AS sale_id, s.number AS sale_number,
        a.id AS acquirer_id, a.name AS acquirer_name,
@@ -104,10 +107,39 @@ JOIN receipts r ON r.id = cs.receipt_id
 JOIN sales s ON s.id = r.sale_id
 JOIN card_acquirers a ON a.id = r.card_acquirer_id
 LEFT JOIN parties p ON p.id = s.customer_id
+LEFT JOIN users su ON su.id = cs.settled_by
 WHERE r.reversed_at IS NULL
   AND cs.expected_on BETWEEN @date_from AND @date_to
   AND (sqlc.narg('acquirer_id')::bigint IS NULL OR a.id = sqlc.narg('acquirer_id'))
+  AND CASE @status::text
+        WHEN 'pending' THEN cs.settled_on IS NULL
+        WHEN 'overdue' THEN cs.settled_on IS NULL AND cs.expected_on < @today
+        WHEN 'settled' THEN cs.settled_on IS NOT NULL
+        ELSE true END
 ORDER BY cs.expected_on, a.name, s.number, cs.number;
+
+-- name: CardSettlementTotals :one
+-- Os números do topo da tela (todos os atrasados, independente do período).
+SELECT coalesce(sum(cs.amount) FILTER (WHERE cs.settled_on IS NULL AND cs.expected_on < @today), 0)::money_amount AS overdue_total,
+       count(*) FILTER (WHERE cs.settled_on IS NULL AND cs.expected_on < @today)::int AS overdue_count,
+       coalesce(sum(cs.amount) FILTER (WHERE cs.settled_on IS NULL AND cs.expected_on >= @today), 0)::money_amount AS upcoming_total
+FROM card_settlements cs
+JOIN receipts r ON r.id = cs.receipt_id
+WHERE r.reversed_at IS NULL
+  AND (sqlc.narg('acquirer_id')::bigint IS NULL OR r.card_acquirer_id = sqlc.narg('acquirer_id'));
+
+-- name: SettleCardSettlement :execrows
+-- Marca que caiu (só se ainda não estava marcado e o recebimento vale).
+UPDATE card_settlements cs
+SET settled_on = @settled_on, settled_amount = coalesce(sqlc.narg('settled_amount')::money_amount, cs.amount),
+    settled_by = sqlc.narg('settled_by'), settled_at = now(), settle_notes = sqlc.narg('settle_notes')
+FROM receipts r
+WHERE cs.id = @id AND r.id = cs.receipt_id AND r.reversed_at IS NULL AND cs.settled_on IS NULL;
+
+-- name: UnsettleCardSettlements :execrows
+UPDATE card_settlements
+SET settled_on = NULL, settled_amount = NULL, settled_by = NULL, settled_at = NULL, settle_notes = NULL
+WHERE id = ANY (@ids::bigint[]) AND settled_on IS NOT NULL;
 
 
 -- name: GetReceiptForUpdate :one

@@ -53,6 +53,8 @@ type Querier interface {
 	// inativar): quem estiver com a tela aberta recebe 409 ao salvar.
 	BumpPartyVersion(ctx context.Context, id int64) error
 	CancelWebOrder(ctx context.Context, arg CancelWebOrderParams) (int64, error)
+	// Os números do topo da tela (todos os atrasados, independente do período).
+	CardSettlementTotals(ctx context.Context, arg CardSettlementTotalsParams) (CardSettlementTotalsRow, error)
 	CashSessionMovementTotals(ctx context.Context, sessionID int64) (CashSessionMovementTotalsRow, error)
 	// Recebido no turno por forma de pagamento (sem os estornados).
 	CashSessionReceiptTotals(ctx context.Context, sessionID *int64) ([]CashSessionReceiptTotalsRow, error)
@@ -307,7 +309,9 @@ type Querier interface {
 	// Maquininhas de cartão e taxas.
 	ListCardAcquirers(ctx context.Context, includeInactive bool) ([]CardAcquirer, error)
 	ListCardFeeRates(ctx context.Context, acquirerIds []int64) ([]CardFeeRate, error)
-	// Repasses previstos num período (recebimentos não estornados).
+	// Repasses previstos (de recebimentos não estornados) num período de data
+	// prevista. status: pending (não caiu), overdue (não caiu e a data já
+	// passou), settled (caiu), all.
 	ListCardSettlements(ctx context.Context, arg ListCardSettlementsParams) ([]ListCardSettlementsRow, error)
 	ListCashMovements(ctx context.Context, sessionID int64) ([]ListCashMovementsRow, error)
 	ListCashSessions(ctx context.Context, arg ListCashSessionsParams) ([]ListCashSessionsRow, error)
@@ -484,6 +488,8 @@ type Querier interface {
 	SetSiteSortMode(ctx context.Context, sortMode string) error
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
+	// Marca que caiu (só se ainda não estava marcado e o recebimento vale).
+	SettleCardSettlement(ctx context.Context, arg SettleCardSettlementParams) (int64, error)
 	// Resumo por produto ---------------------------------------------------------------
 	// Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
 	// que já está prometido em pedidos confirmados (ainda sem baixa).
@@ -495,6 +501,7 @@ type Querier interface {
 	TouchSessionLog(ctx context.Context, id int64) error
 	// Quem saiu da lista não é apagado (contas e cheques antigos apontam para ela).
 	UnlistMissingFinancialInstitutions(ctx context.Context, ispbs []string) (int64, error)
+	UnsettleCardSettlements(ctx context.Context, ids []int64) (int64, error)
 	UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) error
 	UpdateCardAcquirer(ctx context.Context, arg UpdateCardAcquirerParams) (int64, error)
 	UpdateCheckData(ctx context.Context, arg UpdateCheckDataParams) (int64, error)

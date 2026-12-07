@@ -863,6 +863,14 @@ percentual e o prazo (D+N, dias corridos).
 - **Cartões a receber** (`GET /card-settlements?from=&to=&acquirerId=`): os
   repasses previstos no período, por dia, só de recebimentos não estornados
   (estornar tira da previsão).
+- **Conciliação**: `POST /card-settlements/settle` (itens, dia que caiu e,
+  por item, o valor que caiu; vazio = o previsto) e `/unsettle` (desfaz), com
+  `receivables.edit`. Cada repasse guarda `settled_on`, `settled_amount`, quem
+  e quando. Situação: `pending`, `overdue` (passou a data e não caiu),
+  `settled` ou `divergent` (caiu valor diferente). A lista aceita
+  `status=pending|overdue|settled|all` (`overdue` traz todos os atrasados, de
+  qualquer data) e devolve os totais do topo (atrasados, a receber, recebidos
+  e diferenças no período). Marcar de novo um já marcado não muda nada.
 
 ## Condições de pagamento
 

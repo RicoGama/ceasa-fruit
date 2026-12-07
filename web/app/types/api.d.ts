@@ -218,6 +218,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/card-settlements/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark expected deposits as arrived in the account (reconciliation) */
+        post: operations["settle-card-settlements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/card-settlements/unsettle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the reconciliation of deposits */
+        post: operations["unsettle-card-settlements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cash/current": {
         parameters: {
             query?: never;
@@ -2802,6 +2836,19 @@ export interface components {
             counted: string;
             notes?: string;
         };
+        CountOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CountOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description How many changed (already settled or reversed ones are skipped)
+             */
+            updated: number;
+        };
         CreateInputBody: {
             /**
              * Format: uri
@@ -3503,6 +3550,11 @@ export interface components {
             amount: string;
             authorization: string | null;
             customerName: string;
+            /**
+             * @description Settled − expected (negative = arrived less)
+             * @example 1234.56
+             */
+            difference: string;
             /** Format: date */
             expectedOn: string;
             /** Format: int64 */
@@ -3529,6 +3581,22 @@ export interface components {
             saleId: number;
             /** Format: int64 */
             saleNumber: number;
+            settleNotes: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            settledAmount: string;
+            /** Format: date-time */
+            settledAt: string | null;
+            settledBy: string | null;
+            /** Format: date */
+            settledOn: string | null;
+            /**
+             * @description divergent = arrived with a different amount
+             * @enum {string}
+             */
+            status: "pending" | "overdue" | "settled" | "divergent";
         };
         FeeRate: {
             /**
@@ -3895,6 +3963,15 @@ export interface components {
             severity: "error" | "warning";
             /** @example product:12 */
             where: string;
+        };
+        Item: {
+            /**
+             * @description What really arrived (empty = the expected amount)
+             * @example 1234.56
+             */
+            amount?: string;
+            /** Format: int64 */
+            id: number;
         };
         ItemsOutputBody: {
             /**
@@ -5966,6 +6043,21 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        SettleInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SettleInputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Item"][];
+            notes?: string;
+            /**
+             * Format: date
+             * @description Day it arrived in the account (empty = today)
+             */
+            settledOn?: string;
+        };
         SettlementDay: {
             /** Format: date */
             date: string;
@@ -5974,6 +6066,30 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+        };
+        SettlementTotals: {
+            /**
+             * @description Sum of differences in the period
+             * @example 1234.56
+             */
+            differences: string;
+            /** Format: int32 */
+            overdueCount: number;
+            /**
+             * @description All overdue, regardless of the period
+             * @example 1234.56
+             */
+            overdueTotal: string;
+            /**
+             * @description Arrived, in the period
+             * @example 1234.56
+             */
+            settledTotal: string;
+            /**
+             * @description All still to arrive (today on)
+             * @example 1234.56
+             */
+            upcomingTotal: string;
         };
         SettlementsOutputBody: {
             /**
@@ -5985,10 +6101,11 @@ export interface components {
             days: components["schemas"]["SettlementDay"][];
             items: components["schemas"]["ExpectedSettlement"][];
             /**
-             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @description Expected total of the items listed
              * @example 1234.56
              */
             total: string;
+            totals: components["schemas"]["SettlementTotals"];
         };
         SimSettlement: {
             /**
@@ -6617,6 +6734,15 @@ export interface components {
             speedKmh: number;
             /** Format: date-time */
             t: string;
+        };
+        UnsettleInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UnsettleInputBody.json
+             */
+            readonly $schema?: string;
+            ids: number[];
         };
         UpdateCompanyInputBody: {
             /**
@@ -7537,6 +7663,8 @@ export interface operations {
                 /** @description Empty = 30 days after from */
                 to?: string;
                 acquirerId?: number;
+                /** @description overdue ignores from/to: every overdue one */
+                status?: "pending" | "overdue" | "settled" | "all";
             };
             header?: never;
             path?: never;
@@ -7551,6 +7679,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "settle-card-settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettleInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "unsettle-card-settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsettleInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountOutputBody"];
                 };
             };
             /** @description Error */

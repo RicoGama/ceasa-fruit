@@ -59,6 +59,35 @@ func (q *Queries) AuditCashSessionNames(ctx context.Context, ids []int64) ([]Aud
 	return items, nil
 }
 
+const cardSettlementTotals = `-- name: CardSettlementTotals :one
+SELECT coalesce(sum(cs.amount) FILTER (WHERE cs.settled_on IS NULL AND cs.expected_on < $1), 0)::money_amount AS overdue_total,
+       count(*) FILTER (WHERE cs.settled_on IS NULL AND cs.expected_on < $1)::int AS overdue_count,
+       coalesce(sum(cs.amount) FILTER (WHERE cs.settled_on IS NULL AND cs.expected_on >= $1), 0)::money_amount AS upcoming_total
+FROM card_settlements cs
+JOIN receipts r ON r.id = cs.receipt_id
+WHERE r.reversed_at IS NULL
+  AND ($2::bigint IS NULL OR r.card_acquirer_id = $2)
+`
+
+type CardSettlementTotalsParams struct {
+	Today      time.Time
+	AcquirerID *int64
+}
+
+type CardSettlementTotalsRow struct {
+	OverdueTotal  money.Money
+	OverdueCount  int32
+	UpcomingTotal money.Money
+}
+
+// Os números do topo da tela (todos os atrasados, independente do período).
+func (q *Queries) CardSettlementTotals(ctx context.Context, arg CardSettlementTotalsParams) (CardSettlementTotalsRow, error) {
+	row := q.db.QueryRow(ctx, cardSettlementTotals, arg.Today, arg.AcquirerID)
+	var i CardSettlementTotalsRow
+	err := row.Scan(&i.OverdueTotal, &i.OverdueCount, &i.UpcomingTotal)
+	return i, err
+}
+
 const cashSessionMovementTotals = `-- name: CashSessionMovementTotals :one
 SELECT coalesce(sum(amount) FILTER (WHERE kind = 'supply'), 0)::money_amount AS supplies,
        coalesce(sum(amount) FILTER (WHERE kind = 'withdrawal'), 0)::money_amount AS withdrawals
@@ -577,6 +606,7 @@ func (q *Queries) GetReceivedCheckForReceipt(ctx context.Context, id int64) (Get
 
 const listCardSettlements = `-- name: ListCardSettlements :many
 SELECT cs.id, cs.receipt_id, cs.number, cs.expected_on, cs.amount,
+       cs.settled_on, cs.settled_amount, cs.settled_at, cs.settle_notes, su.name AS settled_by_name,
        r.amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
        r.card_fee AS receipt_fee, r.received_on, r.card_authorization, s.id AS sale_id, s.number AS sale_number,
        a.id AS acquirer_id, a.name AS acquirer_name,
@@ -586,9 +616,15 @@ JOIN receipts r ON r.id = cs.receipt_id
 JOIN sales s ON s.id = r.sale_id
 JOIN card_acquirers a ON a.id = r.card_acquirer_id
 LEFT JOIN parties p ON p.id = s.customer_id
+LEFT JOIN users su ON su.id = cs.settled_by
 WHERE r.reversed_at IS NULL
   AND cs.expected_on BETWEEN $1 AND $2
   AND ($3::bigint IS NULL OR a.id = $3)
+  AND CASE $4::text
+        WHEN 'pending' THEN cs.settled_on IS NULL
+        WHEN 'overdue' THEN cs.settled_on IS NULL AND cs.expected_on < $5
+        WHEN 'settled' THEN cs.settled_on IS NOT NULL
+        ELSE true END
 ORDER BY cs.expected_on, a.name, s.number, cs.number
 `
 
@@ -596,6 +632,8 @@ type ListCardSettlementsParams struct {
 	DateFrom   time.Time
 	DateTo     time.Time
 	AcquirerID *int64
+	Status     string
+	Today      time.Time
 }
 
 type ListCardSettlementsRow struct {
@@ -604,6 +642,11 @@ type ListCardSettlementsRow struct {
 	Number            int16
 	ExpectedOn        time.Time
 	Amount            money.Money
+	SettledOn         *time.Time
+	SettledAmount     *money.Money
+	SettledAt         *time.Time
+	SettleNotes       *string
+	SettledByName     *string
 	ReceiptAmount     money.Money
 	Modality          string
 	Installments      int32
@@ -617,9 +660,17 @@ type ListCardSettlementsRow struct {
 	CustomerName      string
 }
 
-// Repasses previstos num período (recebimentos não estornados).
+// Repasses previstos (de recebimentos não estornados) num período de data
+// prevista. status: pending (não caiu), overdue (não caiu e a data já
+// passou), settled (caiu), all.
 func (q *Queries) ListCardSettlements(ctx context.Context, arg ListCardSettlementsParams) ([]ListCardSettlementsRow, error) {
-	rows, err := q.db.Query(ctx, listCardSettlements, arg.DateFrom, arg.DateTo, arg.AcquirerID)
+	rows, err := q.db.Query(ctx, listCardSettlements,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.AcquirerID,
+		arg.Status,
+		arg.Today,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -633,6 +684,11 @@ func (q *Queries) ListCardSettlements(ctx context.Context, arg ListCardSettlemen
 			&i.Number,
 			&i.ExpectedOn,
 			&i.Amount,
+			&i.SettledOn,
+			&i.SettledAmount,
+			&i.SettledAt,
+			&i.SettleNotes,
+			&i.SettledByName,
 			&i.ReceiptAmount,
 			&i.Modality,
 			&i.Installments,
@@ -1144,6 +1200,37 @@ func (q *Queries) SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOv
 	return err
 }
 
+const settleCardSettlement = `-- name: SettleCardSettlement :execrows
+UPDATE card_settlements cs
+SET settled_on = $1, settled_amount = coalesce($2::money_amount, cs.amount),
+    settled_by = $3, settled_at = now(), settle_notes = $4
+FROM receipts r
+WHERE cs.id = $5 AND r.id = cs.receipt_id AND r.reversed_at IS NULL AND cs.settled_on IS NULL
+`
+
+type SettleCardSettlementParams struct {
+	SettledOn     *time.Time
+	SettledAmount *money.Money
+	SettledBy     *int64
+	SettleNotes   *string
+	ID            int64
+}
+
+// Marca que caiu (só se ainda não estava marcado e o recebimento vale).
+func (q *Queries) SettleCardSettlement(ctx context.Context, arg SettleCardSettlementParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleCardSettlement,
+		arg.SettledOn,
+		arg.SettledAmount,
+		arg.SettledBy,
+		arg.SettleNotes,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const sumCheckActiveReceipts = `-- name: SumCheckActiveReceipts :one
 SELECT coalesce(sum(amount), 0)::money_amount FROM receipts WHERE check_id = $1 AND reversed_at IS NULL
 `
@@ -1154,4 +1241,18 @@ func (q *Queries) SumCheckActiveReceipts(ctx context.Context, checkID *int64) (m
 	var column_1 money.Money
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const unsettleCardSettlements = `-- name: UnsettleCardSettlements :execrows
+UPDATE card_settlements
+SET settled_on = NULL, settled_amount = NULL, settled_by = NULL, settled_at = NULL, settle_notes = NULL
+WHERE id = ANY ($1::bigint[]) AND settled_on IS NOT NULL
+`
+
+func (q *Queries) UnsettleCardSettlements(ctx context.Context, ids []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, unsettleCardSettlements, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
