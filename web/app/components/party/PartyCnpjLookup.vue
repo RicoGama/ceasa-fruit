@@ -65,17 +65,20 @@ defineExpose({ consult })
 
 <template>
   <div v-if="ready" class="space-y-2">
-    <UButton
-      v-if="!result && !auto"
-      label="Consultar na Receita"
-      icon="i-lucide-search-check"
-      color="neutral"
-      variant="outline"
-      size="xs"
-      :loading="loading"
-      @click="consult"
-    />
-    <p v-else-if="loading" class="flex items-center gap-2 text-sm text-muted">
+    <!-- No computador fica ao lado do campo do CNPJ: desce a altura do rótulo
+         (sm:pt-6) e tem a altura do campo, para ficar alinhado com ele. -->
+    <div v-if="!result && !auto" class="sm:pt-6">
+      <UButton
+        label="Consultar na Receita"
+        icon="i-lucide-search-check"
+        color="neutral"
+        variant="outline"
+        :loading="loading"
+        data-testid="cnpj-lookup"
+        @click="consult"
+      />
+    </div>
+    <p v-else-if="loading" class="flex items-center gap-2 text-sm text-muted sm:pt-7">
       <UIcon name="i-lucide-loader-circle" class="size-4 animate-spin" /> Consultando a Receita…
     </p>
     <UAlert
