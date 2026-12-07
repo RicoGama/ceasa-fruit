@@ -328,6 +328,10 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                   <UButton v-if="canReceive && !r.reversedAt" label="Estornar" size="xs" color="warning" variant="ghost" @click="reverse(r)" />
                 </span>
               </div>
+              <p v-if="r.card" class="text-xs text-muted" data-testid="receipt-card">
+                {{ r.card.acquirerName }} · {{ r.card.modality === 'debit' ? 'débito' : r.card.modality === 'pix' ? 'Pix' : r.card.installments > 1 ? `crédito ${r.card.installments}x` : 'crédito à vista' }}
+                · taxa {{ money(r.card.fee) }} · líquido {{ money(r.card.net) }}<template v-if="r.card.authorization"> · NSU {{ r.card.authorization }}</template>
+              </p>
               <p class="text-xs text-muted">
                 por {{ r.createdBy ?? 'Sistema' }}<template v-if="r.reversedAt">
                   · estornado: {{ r.reverseReason }}

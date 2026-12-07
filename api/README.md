@@ -853,8 +853,16 @@ percentual e o prazo (D+N, dias corridos).
   `POST`/`PUT` com `card_fees.edit` (gerente e financeiro). O `PUT` manda a
   lista inteira de taxas: as que saíram são apagadas, as outras atualizadas
   no lugar (o histórico só mostra o que mudou).
-- Parte B (a fazer): o recebimento em cartão escolhe a maquininha, a
-  modalidade e as parcelas e grava bruto, taxa e líquido.
+- **Parte B: o recebimento.** `POST /receivables/{id}/receipts` aceita
+  `card` (maquininha, modalidade, parcelas, NSU). Forma `card`: débito ou
+  crédito, **obrigatória quando há maquininha ativa** (sem nenhuma, recebe como
+  antes). Forma `pix` com `card`: Pix pela maquininha (modalidade `pix`); Pix
+  sem `card` é o direto na conta. O recebimento grava a taxa **da hora**
+  (`card_fee_percent`, `card_fee`, `card_net`: mudar a taxa depois não muda o
+  passado) e os repasses previstos em `card_settlements`.
+- **Cartões a receber** (`GET /card-settlements?from=&to=&acquirerId=`): os
+  repasses previstos no período, por dia, só de recebimentos não estornados
+  (estornar tira da previsão).
 
 ## Condições de pagamento
 

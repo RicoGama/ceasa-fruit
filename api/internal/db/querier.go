@@ -80,6 +80,7 @@ type Querier interface {
 	CountAccessLog(ctx context.Context, arg CountAccessLogParams) (int64, error)
 	// Usada para impedir que o sistema fique sem nenhum administrador ativo.
 	CountActiveAdmins(ctx context.Context) (int64, error)
+	CountActiveCardAcquirers(ctx context.Context) (int32, error)
 	// O cliente existe e não está inativo (bloqueado por crédito ainda entra).
 	CountActivePortalCustomer(ctx context.Context, customerID int64) (int64, error)
 	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
@@ -96,6 +97,7 @@ type Querier interface {
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
 	CreateCardAcquirer(ctx context.Context, arg CreateCardAcquirerParams) (int64, error)
+	CreateCardSettlement(ctx context.Context, arg CreateCardSettlementParams) error
 	CreateCashMovement(ctx context.Context, arg CreateCashMovementParams) error
 	CreateCashSession(ctx context.Context, arg CreateCashSessionParams) (int64, error)
 	CreateCheck(ctx context.Context, arg CreateCheckParams) (int64, error)
@@ -203,6 +205,8 @@ type Querier interface {
 	GetActiveCertificateSecret(ctx context.Context) (GetActiveCertificateSecretRow, error)
 	GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Invoice, error)
 	GetCardAcquirer(ctx context.Context, id int64) (CardAcquirer, error)
+	// A maquininha (ativa) e a taxa da modalidade/parcelas, para o recebimento.
+	GetCardRateForReceipt(ctx context.Context, arg GetCardRateForReceiptParams) (GetCardRateForReceiptRow, error)
 	GetCashSession(ctx context.Context, id int64) (GetCashSessionRow, error)
 	GetCheck(ctx context.Context, id int64) (GetCheckRow, error)
 	GetCity(ctx context.Context, id int32) (City, error)
@@ -303,6 +307,8 @@ type Querier interface {
 	// Maquininhas de cartão e taxas.
 	ListCardAcquirers(ctx context.Context, includeInactive bool) ([]CardAcquirer, error)
 	ListCardFeeRates(ctx context.Context, acquirerIds []int64) ([]CardFeeRate, error)
+	// Repasses previstos num período (recebimentos não estornados).
+	ListCardSettlements(ctx context.Context, arg ListCardSettlementsParams) ([]ListCardSettlementsRow, error)
 	ListCashMovements(ctx context.Context, sessionID int64) ([]ListCashMovementsRow, error)
 	ListCashSessions(ctx context.Context, arg ListCashSessionsParams) ([]ListCashSessionsRow, error)
 	ListCertificates(ctx context.Context) ([]ListCertificatesRow, error)
@@ -372,6 +378,7 @@ type Querier interface {
 	ListReceivables(ctx context.Context, arg ListReceivablesParams) ([]ListReceivablesRow, error)
 	// Papéis de acesso e suas permissões (ver migration 00006).
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	ListSaleCardSettlements(ctx context.Context, saleID int64) ([]ListSaleCardSettlementsRow, error)
 	ListSaleInstallments(ctx context.Context, saleID int64) ([]SaleInstallment, error)
 	ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleItemsRow, error)
 	// De que lotes saiu a venda.

@@ -201,6 +201,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/card-settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expected card machine deposits in a period (receipts not reversed) */
+        get: operations["list-card-settlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cash/current": {
         parameters: {
             query?: never;
@@ -2405,6 +2422,17 @@ export interface components {
             /** @description Nome fantasia */
             tradeName: string | null;
         };
+        CardSettlementIn: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /** Format: date */
+            expectedOn: string;
+            /** Format: int32 */
+            number: number;
+        };
         CashMovement: {
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
@@ -3463,6 +3491,44 @@ export interface components {
              * @example https://example.com/errors/example
              */
             type: string;
+        };
+        ExpectedSettlement: {
+            /** Format: int64 */
+            acquirerId: number;
+            acquirerName: string;
+            /**
+             * @description Net of this installment
+             * @example 1234.56
+             */
+            amount: string;
+            authorization: string | null;
+            customerName: string;
+            /** Format: date */
+            expectedOn: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            installments: number;
+            /** @enum {string} */
+            modality: "debit" | "credit" | "pix";
+            /** Format: int32 */
+            number: number;
+            /**
+             * @description Gross amount charged
+             * @example 1234.56
+             */
+            receiptAmount: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            receiptFee: string;
+            /** Format: date */
+            receivedOn: string;
+            /** Format: int64 */
+            saleId: number;
+            /** Format: int64 */
+            saleNumber: number;
         };
         FeeRate: {
             /**
@@ -5258,6 +5324,8 @@ export interface components {
              * @example 1234.56
              */
             amount: string;
+            /** @description Card (or Pix on the card machine): machine, fee and when the money arrives */
+            card: components["schemas"]["ReceiptCard"];
             /** Format: int64 */
             cashSessionId: number | null;
             /** Format: int64 */
@@ -5282,6 +5350,33 @@ export interface components {
             /** Format: date-time */
             reversedAt: string | null;
             reversedBy: string | null;
+        };
+        ReceiptCard: {
+            /** Format: int64 */
+            acquirerId: number;
+            acquirerName: string;
+            /** @description NSU / authorization code on the slip */
+            authorization: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            fee: string;
+            /**
+             * @description The fee at the time of the receipt
+             * @example 12.5
+             */
+            feePercent: string;
+            /** Format: int32 */
+            installments: number;
+            /** @enum {string} */
+            modality: "debit" | "credit" | "pix";
+            /**
+             * @description What arrives in the bank account
+             * @example 1234.56
+             */
+            net: string;
+            settlements: components["schemas"]["CardSettlementIn"][];
         };
         ReceiptsOutputBody: {
             /**
@@ -5366,6 +5461,19 @@ export interface components {
              */
             overdue: string;
         };
+        ReceiveCard: {
+            /** Format: int64 */
+            acquirerId: number;
+            /** @description NSU / authorization code on the slip */
+            authorization?: string;
+            /**
+             * Format: int32
+             * @description Credit: number of installments (empty = 1)
+             */
+            installments?: number;
+            /** @enum {string} */
+            modality: "debit" | "credit" | "pix";
+        };
         ReceiveInputBody: {
             /**
              * Format: uri
@@ -5378,6 +5486,8 @@ export interface components {
              * @example 1234.56
              */
             amount: string;
+            /** @description Method card (required when there are card machines registered) or Pix on the card machine */
+            card?: components["schemas"]["ReceiveCard"];
             /** @description Method check: register the check now, in the same transaction */
             check?: components["schemas"]["CheckFields"];
             /**
@@ -5855,6 +5965,30 @@ export interface components {
             techResponsible?: components["schemas"]["TechResponsible"];
             /** Format: int32 */
             version: number;
+        };
+        SettlementDay: {
+            /** Format: date */
+            date: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        SettlementsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SettlementsOutputBody.json
+             */
+            readonly $schema?: string;
+            days: components["schemas"]["SettlementDay"][];
+            items: components["schemas"]["ExpectedSettlement"][];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
         };
         SimSettlement: {
             /**
@@ -7382,6 +7516,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimulateOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-card-settlements": {
+        parameters: {
+            query?: {
+                /** @description Empty = today */
+                from?: string;
+                /** @description Empty = 30 days after from */
+                to?: string;
+                acquirerId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementsOutputBody"];
                 };
             };
             /** @description Error */

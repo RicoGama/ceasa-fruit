@@ -85,6 +85,14 @@ type CardFeeRate struct {
 	SettlementDays int16
 }
 
+type CardSettlement struct {
+	ID         int64
+	ReceiptID  int64
+	Number     int16
+	ExpectedOn time.Time
+	Amount     money.Money
+}
+
 type CashMovement struct {
 	ID        int64
 	SessionID int64
@@ -518,20 +526,27 @@ type ProductPackaging struct {
 }
 
 type Receipt struct {
-	ID            int64
-	SaleID        int64
-	InstallmentID int64
-	Amount        money.Money
-	Method        string
-	ReceivedOn    time.Time
-	CashSessionID *int64
-	CheckID       *int64
-	Notes         *string
-	CreatedBy     *int64
-	CreatedAt     time.Time
-	ReversedAt    *time.Time
-	ReversedBy    *int64
-	ReverseReason *string
+	ID                int64
+	SaleID            int64
+	InstallmentID     int64
+	Amount            money.Money
+	Method            string
+	ReceivedOn        time.Time
+	CashSessionID     *int64
+	CheckID           *int64
+	Notes             *string
+	CreatedBy         *int64
+	CreatedAt         time.Time
+	ReversedAt        *time.Time
+	ReversedBy        *int64
+	ReverseReason     *string
+	CardAcquirerID    *int64
+	CardModality      *string
+	CardInstallments  *int16
+	CardFeePercent    *money.Percent
+	CardFee           *money.Money
+	CardNet           *money.Money
+	CardAuthorization *string
 }
 
 type Role struct {

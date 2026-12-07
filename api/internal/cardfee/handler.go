@@ -126,6 +126,7 @@ func Register(api huma.API, database postgres.DB) {
 		OperationID: "simulate-card-fee", Method: http.MethodGet, Path: "/card-acquirers/{id}/simulate",
 		Summary: "Fee, net amount and when the money arrives, for an amount charged today", Tags: tags,
 	}, view...), h.simulate)
+	registerSettlements(api, h, tags)
 }
 
 func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) {

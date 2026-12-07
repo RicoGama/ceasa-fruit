@@ -65,10 +65,50 @@ SET paid_amount = paid_amount + @delta::money_amount,
 WHERE id = @id;
 
 -- name: CreateReceipt :one
-INSERT INTO receipts (sale_id, installment_id, amount, method, received_on, cash_session_id, check_id, notes, created_by)
+INSERT INTO receipts (sale_id, installment_id, amount, method, received_on, cash_session_id, check_id, notes, created_by,
+                      card_acquirer_id, card_modality, card_installments, card_fee_percent, card_fee, card_net, card_authorization)
 VALUES (@sale_id, @installment_id, @amount, @method, @received_on, sqlc.narg('cash_session_id'), sqlc.narg('check_id'),
-        sqlc.narg('notes'), sqlc.narg('created_by'))
+        sqlc.narg('notes'), sqlc.narg('created_by'),
+        sqlc.narg('card_acquirer_id'), sqlc.narg('card_modality'), sqlc.narg('card_installments'), sqlc.narg('card_fee_percent'),
+        sqlc.narg('card_fee'), sqlc.narg('card_net'), sqlc.narg('card_authorization'))
 RETURNING id;
+
+-- name: CreateCardSettlement :exec
+INSERT INTO card_settlements (receipt_id, number, expected_on, amount) VALUES (@receipt_id, @number, @expected_on, @amount);
+
+-- name: ListSaleCardSettlements :many
+SELECT cs.receipt_id, cs.number, cs.expected_on, cs.amount
+FROM card_settlements cs JOIN receipts r ON r.id = cs.receipt_id
+WHERE r.sale_id = @sale_id
+ORDER BY cs.receipt_id, cs.number;
+
+-- name: CountActiveCardAcquirers :one
+SELECT count(*)::int FROM card_acquirers WHERE active;
+
+-- name: GetCardRateForReceipt :one
+-- A maquininha (ativa) e a taxa da modalidade/parcelas, para o recebimento.
+SELECT a.id, a.name, a.anticipate_installments, r.fee_percent, r.settlement_days
+FROM card_acquirers a
+JOIN card_fee_rates r ON r.acquirer_id = a.id AND r.modality = @modality AND r.installments = @installments
+WHERE a.id = @acquirer_id AND a.active;
+
+-- name: ListCardSettlements :many
+-- Repasses previstos num período (recebimentos não estornados).
+SELECT cs.id, cs.receipt_id, cs.number, cs.expected_on, cs.amount,
+       r.amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
+       r.card_fee AS receipt_fee, r.received_on, r.card_authorization, s.id AS sale_id, s.number AS sale_number,
+       a.id AS acquirer_id, a.name AS acquirer_name,
+       coalesce(p.trade_name, p.legal_name, '')::text AS customer_name
+FROM card_settlements cs
+JOIN receipts r ON r.id = cs.receipt_id
+JOIN sales s ON s.id = r.sale_id
+JOIN card_acquirers a ON a.id = r.card_acquirer_id
+LEFT JOIN parties p ON p.id = s.customer_id
+WHERE r.reversed_at IS NULL
+  AND cs.expected_on BETWEEN @date_from AND @date_to
+  AND (sqlc.narg('acquirer_id')::bigint IS NULL OR a.id = sqlc.narg('acquirer_id'))
+ORDER BY cs.expected_on, a.name, s.number, cs.number;
+
 
 -- name: GetReceiptForUpdate :one
 SELECT r.*, c.status AS check_status, cs.closed_at AS session_closed_at, cs.user_id AS session_user_id
@@ -85,6 +125,8 @@ WHERE id = @id AND reversed_at IS NULL;
 -- name: ListSaleReceipts :many
 SELECT r.id, r.installment_id, r.amount, r.method, r.received_on, r.check_id, r.notes, r.created_at,
        r.reversed_at, r.reverse_reason, r.cash_session_id,
+       r.card_acquirer_id, r.card_modality, r.card_installments, r.card_fee_percent, r.card_fee, r.card_net, r.card_authorization,
+       ca.name AS card_acquirer_name,
        i.number AS installment_number, u.name AS created_by_name, ru.name AS reversed_by_name,
        c.number AS check_number, c.status AS check_status
 FROM receipts r
@@ -92,6 +134,7 @@ JOIN sale_installments i ON i.id = r.installment_id
 LEFT JOIN users u ON u.id = r.created_by
 LEFT JOIN users ru ON ru.id = r.reversed_by
 LEFT JOIN checks c ON c.id = r.check_id
+LEFT JOIN card_acquirers ca ON ca.id = r.card_acquirer_id
 WHERE r.sale_id = @sale_id
 ORDER BY r.created_at, r.id;
 

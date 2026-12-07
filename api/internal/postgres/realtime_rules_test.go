@@ -154,6 +154,7 @@ var notAudited = map[string]string{
 	"financial_institutions_sync": "situação da sincronização, muda a cada rodada",
 	"sale_numbers":                "contador da numeração",
 	"sale_item_lots":              "de que lote saiu cada item: o histórico do lote já tem a movimentação de venda",
+	"card_settlements":            "repasses previstos, calculados do recebimento em cartão (que já entra no histórico da venda)",
 	"invoice_items":               "cópia dos itens da venda na nota; o histórico fica na nota e na venda",
 }
 

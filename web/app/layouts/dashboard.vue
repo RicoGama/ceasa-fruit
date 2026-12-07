@@ -36,6 +36,7 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
 const financeLinks = computed<NavigationMenuItem[]>(() => {
   const items: NavigationMenuItem[] = [
     ...(auth.can('receivables.view') ? [{ label: 'Contas a receber', icon: 'i-lucide-hand-coins', to: '/app/finance/receivables' }] : []),
+    ...(auth.can('receivables.view') ? [{ label: 'Cartões a receber', icon: 'i-lucide-credit-card', to: '/app/finance/card-settlements' }] : []),
     ...(auth.can('cash.operate') ? [{ label: 'Caixa', icon: 'i-lucide-wallet', to: '/app/finance/cash' }] : []),
     ...(auth.can('checks.view') ? [{ label: 'Cheques', icon: 'i-lucide-receipt-text', to: '/app/finance/checks' }] : []),
     ...(auth.can('invoices.view') ? [{ label: 'Notas fiscais', icon: 'i-lucide-file-text', to: '/app/fiscal/invoices' }] : []),

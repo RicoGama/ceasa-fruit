@@ -1,6 +1,9 @@
 <script setup lang="ts">
 // Receber uma parcela (toda ou parte). Com cheque, o cheque é cadastrado na
-// mesma hora, junto com o recebimento.
+// mesma hora, junto com o recebimento. Cartão (e Pix pela maquininha): escolhe
+// a maquininha, débito/crédito e as parcelas; a prévia mostra a taxa, o
+// líquido e quando o dinheiro cai (a taxa da hora fica gravada).
+import type { CardAcquirer } from '~/types'
 //   <FinanceReceiveDialog v-model:open="open" :installment="x" @received="..." />
 export interface InstallmentToReceive {
   id: number
@@ -37,6 +40,11 @@ const form = reactive({
   goodFor: '',
   issuerName: '',
   issuerDocument: '',
+  // maquininha
+  acquirerId: undefined as number | undefined,
+  cardKey: '', // "debit:1", "credit:3"
+  pixOnMachine: false,
+  authorization: '',
 })
 const saving = ref(false)
 const error = ref('')
@@ -50,9 +58,51 @@ watch(open, (o) => {
     amount: Number(i.remaining), method: planned[i.method] ?? 'cash', receivedOn: today(), notes: '',
     bank: null, branch: '', account: '', number: '', checkAmount: Number(i.remaining), goodFor: '',
     issuerName: i.customerName ?? '', issuerDocument: '',
+    acquirerId: acquirers.value.length === 1 ? acquirers.value[0]!.id : undefined, cardKey: '', pixOnMachine: false, authorization: '',
   })
   error.value = ''
+  loadAcquirers()
 })
+
+// --- Maquininha -------------------------------------------------------------------------------
+const acquirers = ref<CardAcquirer[]>([])
+async function loadAcquirers() {
+  const { data } = await api.GET('/card-acquirers')
+  acquirers.value = (data?.items ?? []) as CardAcquirer[]
+  if (!form.acquirerId && acquirers.value.length === 1) form.acquirerId = acquirers.value[0]!.id
+}
+const usesMachine = computed(() => (form.method === 'card' && acquirers.value.length > 0) || (form.method === 'pix' && form.pixOnMachine))
+const acquirer = computed(() => acquirers.value.find(a => a.id === form.acquirerId) ?? null)
+const acquirerItems = computed(() => acquirers.value
+  .filter(a => form.method !== 'pix' || a.rates.some(r => r.modality === 'pix'))
+  .map(a => ({ value: a.id, label: a.name })))
+const pixMachines = computed(() => acquirers.value.filter(a => a.rates.some(r => r.modality === 'pix')))
+const cardKeyItems = computed(() => (acquirer.value?.rates ?? [])
+  .filter(r => r.modality !== 'pix')
+  .map(r => ({ value: `${r.modality}:${r.installments}`, label: r.modality === 'debit' ? 'Débito' : r.installments === 1 ? 'Crédito à vista' : `Crédito ${r.installments}x` })))
+watch(cardKeyItems, (items) => {
+  if (!items.some(i => i.value === form.cardKey)) form.cardKey = items[0]?.value ?? ''
+})
+const cardChoice = computed(() => {
+  if (form.method === 'pix') return { modality: 'pix' as const, installments: 1 }
+  const [m, n] = form.cardKey.split(':')
+  return m ? { modality: m as 'debit' | 'credit', installments: Number(n) } : null
+})
+
+// Prévia: taxa, líquido e repasses (mesma conta que a API faz ao gravar).
+const preview = ref<{ feePercent: string, fee: string, net: string, settlements: { number: number, date: string, amount: string }[] } | null>(null)
+let previewSeq = 0
+watch(() => [open.value, usesMachine.value, form.acquirerId, form.cardKey, form.method, form.amount], async () => {
+  preview.value = null
+  const c = cardChoice.value
+  if (!open.value || !usesMachine.value || !form.acquirerId || !c || !form.amount || form.amount <= 0) return
+  const seq = ++previewSeq
+  const { data } = await api.GET('/card-acquirers/{id}/simulate', {
+    params: { path: { id: form.acquirerId }, query: { amount: form.amount.toFixed(2), modality: c.modality, installments: c.installments } },
+  })
+  if (seq === previewSeq) preview.value = data ?? null
+})
+const shortDate = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 watch(() => form.amount, (a) => { if (form.method === 'check') form.checkAmount = a })
 
 const methodItems = Object.entries(receiptMethodLabels).map(([value, label]) => ({ value, label }))
@@ -65,6 +115,7 @@ async function save() {
   if (!form.amount || form.amount <= 0) return void (error.value = 'Informe o valor')
   if (form.amount > Number(i.remaining)) return void (error.value = `Falta receber só ${brl(i.remaining)}`)
   if (form.method === 'check' && !form.bank) return void (error.value = 'Escolha o banco do cheque')
+  if (usesMachine.value && (!form.acquirerId || !cardChoice.value)) return void (error.value = 'Escolha a maquininha e a modalidade')
   saving.value = true
   const t = (s: string) => (s.trim() ? s.trim() : undefined)
   const { error: err } = await api.POST('/receivables/{id}/receipts', {
@@ -86,6 +137,9 @@ async function save() {
             issuerName: form.issuerName.trim(),
             issuerDocument: t(form.issuerDocument),
           }
+        : undefined,
+      card: usesMachine.value && form.acquirerId && cardChoice.value
+        ? { acquirerId: form.acquirerId, modality: cardChoice.value.modality, installments: cardChoice.value.installments, authorization: t(form.authorization) }
         : undefined,
     },
   })
@@ -147,6 +201,36 @@ async function save() {
           <UFormField label="CPF/CNPJ do emitente" class="col-span-6 sm:col-span-2">
             <UInput v-model="form.issuerDocument" class="w-full" @blur="form.issuerDocument = formatDocument(form.issuerDocument)" />
           </UFormField>
+        </template>
+
+        <template v-if="form.method === 'pix' && pixMachines.length">
+          <UCheckbox v-model="form.pixOnMachine" label="Pix pela maquininha (tem taxa)" class="col-span-6" data-testid="receive-pix-machine" />
+        </template>
+        <template v-if="usesMachine">
+          <UFormField label="Maquininha" class="col-span-6 sm:col-span-3">
+            <USelect v-model="form.acquirerId" :items="acquirerItems" placeholder="Escolha" class="w-full" data-testid="receive-acquirer" />
+          </UFormField>
+          <UFormField v-if="form.method === 'card'" label="Modalidade" class="col-span-6 sm:col-span-3">
+            <USelect v-model="form.cardKey" :items="cardKeyItems" :disabled="!acquirer" placeholder="Escolha" class="w-full" data-testid="receive-card-modality" />
+          </UFormField>
+          <UFormField label="NSU / autorização" help="Do comprovante (opcional)" class="col-span-6 sm:col-span-3">
+            <UInput v-model="form.authorization" maxlength="40" class="w-full" />
+          </UFormField>
+          <div v-if="preview" class="col-span-6 rounded-lg bg-elevated px-3 py-2 text-sm" data-testid="receive-card-preview">
+            <p>
+              Taxa {{ Number(preview.feePercent).toLocaleString('pt-BR', { maximumFractionDigits: 4 }) }}%:
+              <span class="font-medium text-error">− {{ brl(preview.fee) }}</span> ·
+              líquido <span class="font-semibold text-highlighted">{{ brl(preview.net) }}</span>
+            </p>
+            <p class="text-xs text-muted">
+              <template v-if="preview.settlements.length === 1">
+                Cai em {{ shortDate(preview.settlements[0]!.date) }}
+              </template>
+              <template v-else>
+                Cai em {{ preview.settlements.length }} parcelas de {{ brl(preview.settlements[0]!.amount) }}, a partir de {{ shortDate(preview.settlements[0]!.date) }}
+              </template>
+            </p>
+          </div>
         </template>
 
         <UFormField label="Observações" class="col-span-6">

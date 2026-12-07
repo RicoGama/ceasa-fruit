@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
+	"github.com/RicoGama/ceasa-fruit/api/internal/cardfee"
 	"github.com/RicoGama/ceasa-fruit/api/internal/check"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
@@ -60,22 +61,51 @@ type ReceivableTotals struct {
 
 // Receipt: um recebimento.
 type Receipt struct {
-	ID                int64       `json:"id"`
-	InstallmentID     int64       `json:"installmentId"`
-	InstallmentNumber int16       `json:"installmentNumber"`
-	Amount            money.Money `json:"amount"`
-	Method            string      `json:"method" enum:"cash,pix,card,check,boleto,transfer"`
-	ReceivedOn        string      `json:"receivedOn" format:"date"`
-	CheckID           *int64      `json:"checkId"`
-	CheckNumber       *string     `json:"checkNumber"`
-	CheckStatus       *string     `json:"checkStatus"`
-	CashSessionID     *int64      `json:"cashSessionId"`
-	Notes             *string     `json:"notes"`
-	CreatedBy         *string     `json:"createdBy"`
-	CreatedAt         time.Time   `json:"createdAt"`
-	ReversedAt        *time.Time  `json:"reversedAt"`
-	ReversedBy        *string     `json:"reversedBy"`
-	ReverseReason     *string     `json:"reverseReason"`
+	ID                int64        `json:"id"`
+	InstallmentID     int64        `json:"installmentId"`
+	InstallmentNumber int16        `json:"installmentNumber"`
+	Amount            money.Money  `json:"amount"`
+	Method            string       `json:"method" enum:"cash,pix,card,check,boleto,transfer"`
+	ReceivedOn        string       `json:"receivedOn" format:"date"`
+	CheckID           *int64       `json:"checkId"`
+	CheckNumber       *string      `json:"checkNumber"`
+	CheckStatus       *string      `json:"checkStatus"`
+	CashSessionID     *int64       `json:"cashSessionId"`
+	Notes             *string      `json:"notes"`
+	CreatedBy         *string      `json:"createdBy"`
+	CreatedAt         time.Time    `json:"createdAt"`
+	ReversedAt        *time.Time   `json:"reversedAt"`
+	ReversedBy        *string      `json:"reversedBy"`
+	ReverseReason     *string      `json:"reverseReason"`
+	Card              *ReceiptCard `json:"card" doc:"Card (or Pix on the card machine): machine, fee and when the money arrives"`
+}
+
+// ReceiptCard: o que a maquininha fez com o recebimento.
+type ReceiptCard struct {
+	AcquirerID    int64              `json:"acquirerId"`
+	AcquirerName  string             `json:"acquirerName"`
+	Modality      string             `json:"modality" enum:"debit,credit,pix"`
+	Installments  int16              `json:"installments"`
+	FeePercent    money.Percent      `json:"feePercent" doc:"The fee at the time of the receipt"`
+	Fee           money.Money        `json:"fee"`
+	Net           money.Money        `json:"net" doc:"What arrives in the bank account"`
+	Authorization *string            `json:"authorization" doc:"NSU / authorization code on the slip"`
+	Settlements   []CardSettlementIn `json:"settlements"`
+}
+
+// CardSettlementIn: um repasse previsto.
+type CardSettlementIn struct {
+	Number     int16       `json:"number"`
+	ExpectedOn string      `json:"expectedOn" format:"date"`
+	Amount     money.Money `json:"amount"`
+}
+
+// ReceiveCard: a maquininha usada no recebimento.
+type ReceiveCard struct {
+	AcquirerID    int64   `json:"acquirerId" minimum:"1"`
+	Modality      string  `json:"modality" enum:"debit,credit,pix"`
+	Installments  int16   `json:"installments,omitempty" minimum:"1" maximum:"12" doc:"Credit: number of installments (empty = 1)"`
+	Authorization *string `json:"authorization,omitempty" maxLength:"40" doc:"NSU / authorization code on the slip"`
 }
 
 // CustomerCredit: a situação de crédito do cliente.
@@ -123,6 +153,7 @@ type receiveInput struct {
 		CheckID    *int64             `json:"checkId,omitempty" minimum:"1" doc:"Method check: a check already registered"`
 		Check      *check.CheckFields `json:"check,omitempty" doc:"Method check: register the check now, in the same transaction"`
 		Notes      *string            `json:"notes,omitempty" maxLength:"300"`
+		Card       *ReceiveCard       `json:"card,omitempty" doc:"Method card (required when there are card machines registered) or Pix on the card machine"`
 	}
 }
 
@@ -278,6 +309,21 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 	if b.Method != "check" && (b.CheckID != nil || b.Check != nil) {
 		return nil, fieldError("body.method", "a check was informed but the method is not check", b.Method)
 	}
+	if b.Card != nil {
+		if b.Card.Installments == 0 {
+			b.Card.Installments = 1
+		}
+		switch {
+		case b.Method == "card" && b.Card.Modality == cardfee.Pix:
+			return nil, fieldError("body.card.modality", "Pix on the card machine is received as Pix", b.Card.Modality)
+		case b.Method == "pix" && b.Card.Modality != cardfee.Pix:
+			return nil, fieldError("body.card.modality", "a Pix receipt can only use the Pix modality", b.Card.Modality)
+		case b.Method != "card" && b.Method != "pix":
+			return nil, fieldError("body.card", "a card machine was informed but the method is not card", b.Method)
+		case b.Card.Modality != cardfee.Credit && b.Card.Installments != 1:
+			return nil, fieldError("body.card.installments", "debit and Pix are always 1 installment", b.Card.Installments)
+		}
+	}
 	notes := trim(b.Notes)
 	var out Receipt
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
@@ -348,12 +394,51 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 			checkID = &id
 		}
 
-		id, err := tx.CreateReceipt(ctx, db.CreateReceiptParams{
+		// Cartão: com maquininha cadastrada, ela é obrigatória; a taxa da
+		// época fica gravada (mudar a taxa depois não muda o passado).
+		params := db.CreateReceiptParams{
 			SaleID: inst.SaleID, InstallmentID: inst.ID, Amount: b.Amount, Method: b.Method, ReceivedOn: on,
 			CashSessionID: sessionID, CheckID: checkID, Notes: notes, CreatedBy: actor(ctx),
-		})
+		}
+		var settlements []cardfee.Settlement
+		if b.Card == nil && b.Method == "card" {
+			n, err := tx.CountActiveCardAcquirers(ctx)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return fieldError("body.card", "choose the card machine", nil)
+			}
+		}
+		if c := b.Card; c != nil {
+			rate, err := tx.GetCardRateForReceipt(ctx, db.GetCardRateForReceiptParams{AcquirerID: c.AcquirerID, Modality: c.Modality, Installments: c.Installments})
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fieldError("body.card", "this card machine has no fee for this modality", c)
+			}
+			if err != nil {
+				return err
+			}
+			res, err := cardfee.Simulate(b.Amount, cardfee.Rate{Modality: c.Modality, Installments: int(c.Installments),
+				FeePercent: rate.FeePercent, SettlementDays: int(rate.SettlementDays)}, rate.AnticipateInstallments, on)
+			if err != nil {
+				return err
+			}
+			mod := c.Modality
+			params.CardAcquirerID, params.CardModality, params.CardInstallments = &rate.ID, &mod, &c.Installments
+			params.CardFeePercent, params.CardFee, params.CardNet = &rate.FeePercent, &res.Fee, &res.Net
+			params.CardAuthorization = trim(c.Authorization)
+			settlements = res.Settlements
+		}
+		id, err := tx.CreateReceipt(ctx, params)
 		if err != nil {
 			return err
+		}
+		for _, st := range settlements {
+			if err := tx.CreateCardSettlement(ctx, db.CreateCardSettlementParams{
+				ReceiptID: id, Number: int16(st.Number), ExpectedOn: st.Date, Amount: st.Amount,
+			}); err != nil {
+				return err
+			}
 		}
 		if err := tx.AddInstallmentPaid(ctx, db.AddInstallmentPaidParams{ID: inst.ID, Delta: b.Amount}); err != nil {
 			return err
@@ -474,14 +559,34 @@ func saleReceipts(ctx context.Context, tx postgres.Tx, saleID int64) ([]Receipt,
 	if err != nil {
 		return nil, err
 	}
+	sets, err := tx.ListSaleCardSettlements(ctx, saleID)
+	if err != nil {
+		return nil, err
+	}
+	bySettle := map[int64][]CardSettlementIn{}
+	for _, st := range sets {
+		bySettle[st.ReceiptID] = append(bySettle[st.ReceiptID], CardSettlementIn{Number: st.Number, ExpectedOn: st.ExpectedOn.Format(time.DateOnly), Amount: st.Amount})
+	}
 	out := []Receipt{}
 	for _, r := range rows {
-		out = append(out, Receipt{
+		rec := Receipt{
 			ID: r.ID, InstallmentID: r.InstallmentID, InstallmentNumber: r.InstallmentNumber, Amount: r.Amount,
 			Method: r.Method, ReceivedOn: r.ReceivedOn.Format(time.DateOnly), CheckID: r.CheckID, CheckNumber: r.CheckNumber,
 			CheckStatus: r.CheckStatus, CashSessionID: r.CashSessionID, Notes: r.Notes, CreatedBy: r.CreatedByName,
 			CreatedAt: r.CreatedAt, ReversedAt: r.ReversedAt, ReversedBy: r.ReversedByName, ReverseReason: r.ReverseReason,
-		})
+		}
+		if r.CardAcquirerID != nil {
+			st := bySettle[r.ID]
+			if st == nil {
+				st = []CardSettlementIn{}
+			}
+			rec.Card = &ReceiptCard{
+				AcquirerID: *r.CardAcquirerID, AcquirerName: deref(r.CardAcquirerName), Modality: deref(r.CardModality),
+				Installments: deref16(r.CardInstallments), FeePercent: derefP(r.CardFeePercent), Fee: derefM(r.CardFee),
+				Net: derefM(r.CardNet), Authorization: r.CardAuthorization, Settlements: st,
+			}
+		}
+		out = append(out, rec)
 	}
 	return out, nil
 }
@@ -507,6 +612,27 @@ func trim(s *string) *string {
 		return &t
 	}
 	return nil
+}
+
+func deref16(v *int16) int16 {
+	if v == nil {
+		return 0
+	}
+	return *v
+}
+
+func derefP(v *money.Percent) money.Percent {
+	if v == nil {
+		return 0
+	}
+	return *v
+}
+
+func derefM(v *money.Money) money.Money {
+	if v == nil {
+		return 0
+	}
+	return *v
 }
 
 func deref(s *string) string {
