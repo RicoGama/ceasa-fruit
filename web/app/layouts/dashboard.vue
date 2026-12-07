@@ -119,6 +119,63 @@ watch(() => realtime.status, (status) => {
   else offlineTimer = setTimeout(() => { showOffline.value = realtime.status !== 'live' }, 4000)
 })
 
+// --- Seções que abrem e fecham ------------------------------------------------------------
+// Cada seção (Gestão comercial, Cadastros...) é um grupo que abre e fecha. A
+// seção da tela atual abre sozinha; o que a pessoa abriu ou fechou fica
+// guardado no aparelho. Seção fechada com aviso (pedidos do site, certificado)
+// mostra um ponto no título. Com o menu recolhido (só ícones), aparece tudo.
+interface MenuSection { id: string, label: string, items: NavigationMenuItem[], popover: boolean }
+const route = useRoute()
+const sections = computed<MenuSection[]>(() => [
+  { id: 'commercial', list: commercialLinks.value, popover: true },
+  { id: 'registry', list: registryLinks.value, popover: true },
+  { id: 'finance', list: financeLinks.value, popover: true },
+  { id: 'fleet', list: fleetLinks.value, popover: true },
+  { id: 'admin', list: adminLinks.value, popover: false },
+]
+  .filter(s => s.list.length)
+  .map(s => ({
+    id: s.id,
+    label: String(s.list[0]?.type === 'label' ? s.list[0].label : ''),
+    items: s.list.filter(i => i.type !== 'label'),
+    popover: s.popover,
+  })))
+
+const MENU_KEY = 'ceasa-menu-open'
+const openSections = ref<string[]>(['commercial'])
+onMounted(() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MENU_KEY) ?? 'null')
+    if (Array.isArray(saved)) openSections.value = saved
+  }
+  catch { /* sem localStorage: fica o padrão */ }
+  openActive()
+})
+watch(openSections, (v) => {
+  try {
+    localStorage.setItem(MENU_KEY, JSON.stringify(v))
+  }
+  catch { /* modo privado: segue sem guardar */ }
+}, { deep: true })
+
+const matches = (item: NavigationMenuItem, path: string) => {
+  const to = typeof item.to === 'string' ? item.to : ''
+  if (!to || item.external) return false
+  return item.exact ? path === to : path === to || path.startsWith(`${to}/`)
+}
+const activeSection = computed(() => sections.value.find(s => s.items.some(i => matches(i, route.path)))?.id)
+function openActive() {
+  const id = activeSection.value
+  if (id && !openSections.value.includes(id)) openSections.value = [...openSections.value, id]
+}
+watch(() => route.path, openActive)
+
+const isOpen = (id: string) => openSections.value.includes(id)
+function toggleSection(id: string) {
+  openSections.value = isOpen(id) ? openSections.value.filter(x => x !== id) : [...openSections.value, id]
+}
+const hasAlert = (s: MenuSection) => s.items.some(i => !!i.badge && !i.disabled)
+
 // Estilo dos itens do menu: o item ativo ganha fundo suave na cor do tema.
 const menuUi = {
   label: 'text-[11px] font-bold uppercase tracking-[0.12em] text-dimmed px-2.5 pt-4',
@@ -163,18 +220,33 @@ const menuUi = {
       </template>
 
       <template #default="{ collapsed }">
-        <UNavigationMenu :collapsed="collapsed" :items="commercialLinks" orientation="vertical" tooltip popover :ui="menuUi" />
-        <UNavigationMenu :collapsed="collapsed" :items="registryLinks" orientation="vertical" tooltip popover :ui="menuUi" />
- <UNavigationMenu v-if="financeLinks.length" :collapsed="collapsed" :items="financeLinks" orientation="vertical" tooltip popover :ui="menuUi" />
-        <UNavigationMenu v-if="fleetLinks.length" :collapsed="collapsed" :items="fleetLinks" orientation="vertical" tooltip popover :ui="menuUi" />
-        <UNavigationMenu
-          v-if="adminLinks.length"
-          :collapsed="collapsed"
-          :items="adminLinks"
-          orientation="vertical"
-          tooltip
-          :ui="menuUi"
-        />
+        <nav class="flex flex-col" aria-label="Menu principal">
+        <template v-for="sec in sections" :key="sec.id">
+          <button
+            v-if="!collapsed"
+            type="button"
+            class="group mt-2 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-dimmed transition hover:bg-elevated/60 hover:text-muted"
+            :aria-expanded="isOpen(sec.id)"
+            :aria-controls="`menu-${sec.id}`"
+            :data-testid="`menu-section-${sec.id}`"
+            @click="toggleSection(sec.id)"
+          >
+            <span class="flex-1">{{ sec.label }}</span>
+            <span v-if="!isOpen(sec.id) && hasAlert(sec)" class="size-2 rounded-full bg-warning" aria-label="Tem aviso" />
+            <UIcon name="i-lucide-chevron-down" class="size-4 transition-transform" :class="isOpen(sec.id) ? '' : '-rotate-90'" />
+          </button>
+          <div v-show="collapsed || isOpen(sec.id)" :id="`menu-${sec.id}`" class="mb-1" :data-testid="`menu-items-${sec.id}`">
+            <UNavigationMenu
+              :collapsed="collapsed"
+              :items="sec.items"
+              orientation="vertical"
+              tooltip
+              :popover="sec.popover"
+              :ui="menuUi"
+            />
+          </div>
+        </template>
+        </nav>
       </template>
 
       <template #footer="{ collapsed }">
