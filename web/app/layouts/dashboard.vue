@@ -220,7 +220,8 @@ const menuUi = {
       </template>
 
       <template #default="{ collapsed }">
-        <nav class="flex flex-col" aria-label="Menu principal">
+        <!-- Recolhido (só ícones): o mesmo espaço de antes entre as seções. -->
+        <nav class="flex flex-col" :class="{ 'gap-4': collapsed }" aria-label="Menu principal">
         <template v-for="sec in sections" :key="sec.id">
           <button
             v-if="!collapsed"
@@ -235,7 +236,7 @@ const menuUi = {
             <span v-if="!isOpen(sec.id) && hasAlert(sec)" class="size-2 rounded-full bg-warning" aria-label="Tem aviso" />
             <UIcon name="i-lucide-chevron-down" class="size-4 transition-transform" :class="isOpen(sec.id) ? '' : '-rotate-90'" />
           </button>
-          <div v-show="collapsed || isOpen(sec.id)" :id="`menu-${sec.id}`" class="mb-1" :data-testid="`menu-items-${sec.id}`">
+          <div v-show="collapsed || isOpen(sec.id)" :id="`menu-${sec.id}`" :class="{ 'mb-1': !collapsed }" :data-testid="`menu-items-${sec.id}`">
             <UNavigationMenu
               :collapsed="collapsed"
               :items="sec.items"
