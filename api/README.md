@@ -681,7 +681,7 @@ Próximas partes: **5c** web services da SEFAZ (autorizar, consultar, cancelar, 
 inutilizar) e QR Code da NFC-e; **5d** DANFE em PDF, envio ao cliente e
 contingência.
 
-## Faisão Select (partes 1 e 2: classificação no estoque e venda)
+## Faisão Select (classificação no estoque, venda, site e área do cliente)
 
 A linha premium sai do mesmo estoque: parte das caixas de um lote passa nos
 critérios e vira Select.
@@ -712,8 +712,15 @@ critérios e vira Select.
   próprios da tabela valem só para o convencional.
 - **Etiqueta:** o lote Select sai com a faixa "FAISÃO SELECT" e o lote de
   origem (`/app/stock/labels?lots=ID&copies=N`, até 200 cópias: uma por caixa).
-- Próxima parte: Select disponível/esgotado no site e na área do cliente, e
-  pedido do site já marcado como Select (parte 3).
+- **Site e área do cliente (parte 3, migration `00042`):** a área do cliente
+  mostra, no produto elegível, o bloco "Faisão Select" com o preço do dia
+  Select (com o ajuste % da tabela do cliente) e se há caixa Select livre
+  (lotes Select − pedidos Select confirmados). O pedido do site guarda a
+  linha do item (`web_order_items.line`); ao confirmar, a venda já vem em
+  Select. O catálogo enviado ao site leva `selectStatus` (`available`,
+  `sold_out` ou vazio) nos itens cotados na linha Select de produto
+  elegível; o envio acontece também quando muda o estoque ou uma venda (só se
+  o catálogo mudou).
 
 ## Estoque por lote (vendas, etapa 4)
 

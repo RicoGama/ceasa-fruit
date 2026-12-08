@@ -391,6 +391,10 @@ type CatalogItem struct {
 	Description  *string `json:"description"`
 	SelectOption bool    `json:"selectOption"`
 	Line         *string `json:"line"`
+	// Faisão Select hoje: "available" (tem caixa Select livre), "sold_out"
+	// ou vazio (o item não é cotado na linha Select, ou o produto não é
+	// elegível no cadastro).
+	SelectStatus *string `json:"selectStatus"`
 }
 
 func buildCatalog(ctx context.Context, tx postgres.Tx) (Catalog, error) {
@@ -400,9 +404,17 @@ func buildCatalog(ctx context.Context, tx postgres.Tx) (Catalog, error) {
 	}
 	c := Catalog{Items: make([]CatalogItem, 0, len(rows))}
 	for _, r := range rows {
-		c.Items = append(c.Items, CatalogItem{
+		it := CatalogItem{
 			ID: r.ProductID, Name: r.DisplayName, Category: r.Category, Description: r.Description, SelectOption: r.SelectOption, Line: r.Line,
-		})
+		}
+		if r.SelectOption && r.SelectEligible {
+			st := "sold_out"
+			if r.SelectAvailable {
+				st = "available"
+			}
+			it.SelectStatus = &st
+		}
+		c.Items = append(c.Items, it)
 	}
 	b, err := json.Marshal(c.Items)
 	if err != nil {
@@ -448,11 +460,13 @@ func (p *Pusher) Kick() {
 
 // Notify recebe os avisos de mudança do banco (os mesmos que atualizam as
 // telas em tempo real) e pede um envio quando o que mudou aparece no site:
-// os itens do catálogo, os produtos (nome, inativar) e o preço do dia (ordem
-// por preço). "resync": o aviso pode ter se perdido; confere de novo.
+// os itens do catálogo, os produtos (nome, inativar), o preço do dia (ordem
+// por preço) e o estoque e as vendas (Select disponível ou esgotado). Só
+// envia de novo se o catálogo mudou (o hash). "resync": o aviso pode ter se
+// perdido; confere de novo.
 func (p *Pusher) Notify(topic string) {
 	switch topic {
-	case "site", "products", "daily_prices", "resync":
+	case "site", "products", "daily_prices", "stock", "sales", "resync":
 		p.Kick()
 	}
 }

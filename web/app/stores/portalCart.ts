@@ -5,6 +5,7 @@ import { defineStore } from 'pinia'
 export interface CartItem {
   productId: number
   productName: string
+  line?: 'conventional' | 'select' // Faisão Select (vazio = convencional, carrinhos antigos)
   unitKind: 'stock' | 'kg' | 'packaging'
   packagingId: number | null
   unitLabel: string
@@ -12,7 +13,8 @@ export interface CartItem {
   quantity: number
 }
 
-const keyOf = (i: Pick<CartItem, 'productId' | 'unitKind' | 'packagingId'>) => `${i.productId}/${i.unitKind}/${i.packagingId ?? 0}`
+type ItemKey = Pick<CartItem, 'productId' | 'unitKind' | 'packagingId' | 'line'>
+const keyOf = (i: ItemKey) => `${i.line ?? 'conventional'}/${i.productId}/${i.unitKind}/${i.packagingId ?? 0}`
 
 export const usePortalCartStore = defineStore('portalCart', () => {
   const items = ref<CartItem[]>([])
@@ -41,7 +43,7 @@ export const usePortalCartStore = defineStore('portalCart', () => {
   const estimated = computed(() => items.value.reduce((s, i) => s + (i.price ? Number(i.price) * i.quantity : 0), 0))
   const unpriced = computed(() => items.value.filter(i => !i.price).length)
 
-  function quantityOf(i: Pick<CartItem, 'productId' | 'unitKind' | 'packagingId'>) {
+  function quantityOf(i: ItemKey) {
     return items.value.find(x => keyOf(x) === keyOf(i))?.quantity ?? 0
   }
   function set(item: Omit<CartItem, 'quantity'>, quantity: number) {

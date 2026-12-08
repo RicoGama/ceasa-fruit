@@ -28,6 +28,13 @@ type PortalProduct struct {
 	Category  string             `json:"category"`
 	Available bool               `json:"available" doc:"Has stock not promised to other orders"`
 	Prices    []PortalPriceOffer `json:"prices"`
+	Select    *PortalSelect      `json:"select,omitempty" doc:"Faisão Select line (only eligible products)"`
+}
+
+// PortalSelect: a linha Faisão Select de um produto.
+type PortalSelect struct {
+	Available bool               `json:"available" doc:"Has Select boxes not promised to other orders"`
+	Prices    []PortalPriceOffer `json:"prices"`
 }
 
 // PortalPriceOffer: uma forma de comprar (caixa, kg, embalagem) e o preço.
@@ -69,6 +76,12 @@ func (h *handler) products(ctx context.Context, in *productsInput) (*productsOut
 			pp := PortalProduct{ID: p.ID, Name: p.Name, Category: p.Category, Available: p.Available, Prices: []PortalPriceOffer{}}
 			for _, f := range p.Forms {
 				pp.Prices = append(pp.Prices, PortalPriceOffer{UnitKind: f.UnitKind, PackagingID: f.PackagingID, UnitLabel: f.UnitLabel, Price: f.Price})
+			}
+			if p.SelectEligible {
+				pp.Select = &PortalSelect{Available: p.SelectAvailable, Prices: []PortalPriceOffer{}}
+				for _, f := range p.SelectForms {
+					pp.Select.Prices = append(pp.Select.Prices, PortalPriceOffer{UnitKind: f.UnitKind, PackagingID: f.PackagingID, UnitLabel: f.UnitLabel, Price: f.Price})
+				}
 			}
 			out.Body.Items = append(out.Body.Items, pp)
 		}

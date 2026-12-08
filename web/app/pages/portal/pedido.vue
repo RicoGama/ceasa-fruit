@@ -26,7 +26,7 @@ async function send() {
   const { data, error } = await api.POST('/portal/orders', {
     body: {
       deliveryMode: form.deliveryMode, desiredDate: form.desiredDate, notes: form.notes.trim() || undefined,
-      items: cart.items.map(i => ({ productId: i.productId, unitKind: i.unitKind, packagingId: i.packagingId ?? undefined, quantity: String(i.quantity) })),
+      items: cart.items.map(i => ({ productId: i.productId, line: i.line ?? 'conventional', unitKind: i.unitKind, packagingId: i.packagingId ?? undefined, quantity: String(i.quantity) })),
     },
   })
   sending.value = false
@@ -51,10 +51,10 @@ async function send() {
     <template v-else>
       <UPageCard variant="subtle" title="Itens">
         <ul class="divide-y divide-default" data-testid="portal-cart-items">
-          <li v-for="i in cart.items" :key="`${i.productId}/${i.unitKind}/${i.packagingId}`" class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+          <li v-for="i in cart.items" :key="`${i.line ?? 'conventional'}/${i.productId}/${i.unitKind}/${i.packagingId}`" class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <div class="min-w-0 basis-full sm:flex-1 sm:basis-auto">
               <p class="font-medium text-highlighted">
-                {{ i.productName }}
+                {{ i.productName }} <UBadge v-if="i.line === 'select'" label="Faisão Select" color="success" variant="subtle" size="sm" class="ml-1 align-middle" />
               </p>
               <p class="text-xs text-muted">
                 {{ i.unitKind === 'kg' ? 'por kg' : `por ${i.unitLabel}` }} ·

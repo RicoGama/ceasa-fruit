@@ -1114,7 +1114,9 @@ SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shel
        coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
        coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = pr.id AND s.status = 'confirmed'), 0)::quantity_amount AS reserved
+                 WHERE i.product_id = pr.id AND i.line = 'conventional' AND s.status = 'confirmed'), 0)::quantity_amount AS reserved,
+       coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
+                 WHERE i.product_id = pr.id AND i.line = 'select' AND s.status = 'confirmed'), 0)::quantity_amount AS select_reserved
 FROM products pr
 LEFT JOIN lots l ON l.product_id = pr.id AND l.balance > 0
 WHERE pr.active
@@ -1139,6 +1141,7 @@ type StockByProductRow struct {
 	OldestReceived time.Time
 	NextExpiry     time.Time
 	Reserved       quantity.Quantity
+	SelectReserved quantity.Quantity
 }
 
 // Resumo por produto ---------------------------------------------------------------
@@ -1168,6 +1171,7 @@ func (q *Queries) StockByProduct(ctx context.Context, search *string) ([]StockBy
 			&i.OldestReceived,
 			&i.NextExpiry,
 			&i.Reserved,
+			&i.SelectReserved,
 		); err != nil {
 			return nil, err
 		}

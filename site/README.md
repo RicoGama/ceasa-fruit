@@ -18,8 +18,10 @@ box (api/internal/site)  ── PUT https://SITE/api/catalog ──►  VPS (est
 ```
 
 - O box envia **na hora** (em geral em menos de 1 segundo) quando muda algo
-  que aparece no site: item do catálogo, produto (nome, inativar) ou preço do
-  dia (ordem por preço). Se o site estiver fora, tenta de novo em segundos.
+  que aparece no site: item do catálogo, produto (nome, inativar), preço do
+  dia (ordem por preço) ou o estoque Select (`selectStatus`: "Faisão Select
+  disponível hoje" ou "esgotado no momento"). Se o site estiver fora, tenta
+  de novo em segundos.
   Para garantir, confere a cada minuto e reenvia tudo a cada 30 minutos.
 - `GET /api/catalog` não fica guardado no navegador (`no-cache`, com ETag:
   sem mudança, a resposta é um 304 sem corpo). Com `/produtos` ou a página da

@@ -58,6 +58,7 @@ type WebOrder struct {
 type WebOrderItem struct {
 	ProductID   int64             `json:"productId"`
 	ProductName string            `json:"productName"`
+	Line        string            `json:"line" enum:"conventional,select" doc:"Faisão Select: confirmed only from Select stock"`
 	UnitKind    string            `json:"unitKind" enum:"stock,kg,packaging"`
 	PackagingID *int64            `json:"packagingId"`
 	UnitLabel   string            `json:"unitLabel"`
@@ -68,6 +69,7 @@ type WebOrderItem struct {
 // WebOrderItemInput: um item que o cliente pede.
 type WebOrderItemInput struct {
 	ProductID   int64             `json:"productId" minimum:"1"`
+	Line        string            `json:"line,omitempty" enum:"conventional,select" doc:"Faisão Select (eligible products only). Empty = conventional"`
 	UnitKind    string            `json:"unitKind" enum:"stock,kg,packaging"`
 	PackagingID *int64            `json:"packagingId,omitempty" minimum:"1"`
 	Quantity    quantity.Quantity `json:"quantity"`
@@ -183,10 +185,14 @@ func (h *handler) create(ctx context.Context, in *createInput) (*orderOutput, er
 		if err != nil {
 			return err
 		}
+		// Forma de comprar por linha: "select/12/stock".
 		forms := map[string]price.CatalogForm{}
 		for _, p := range catalog {
 			for _, f := range p.Forms {
-				forms[fmt.Sprintf("%d/%s", p.ID, price.Key(f.UnitKind, f.PackagingID))] = f
+				forms[fmt.Sprintf("%s/%d/%s", price.LineConventional, p.ID, price.Key(f.UnitKind, f.PackagingID))] = f
+			}
+			for _, f := range p.SelectForms {
+				forms[fmt.Sprintf("%s/%d/%s", price.LineSelect, p.ID, price.Key(f.UnitKind, f.PackagingID))] = f
 			}
 		}
 		id, err := tx.CreateWebOrder(ctx, db.CreateWebOrderParams{
@@ -200,12 +206,19 @@ func (h *handler) create(ctx context.Context, in *createInput) (*orderOutput, er
 			if !it.Quantity.IsPositive() {
 				return fieldError(loc+"quantity", "quantity must be positive", it.Quantity)
 			}
-			f, ok := forms[fmt.Sprintf("%d/%s", it.ProductID, price.Key(it.UnitKind, it.PackagingID))]
+			line := it.Line
+			if line == "" {
+				line = price.LineConventional
+			}
+			f, ok := forms[fmt.Sprintf("%s/%d/%s", line, it.ProductID, price.Key(it.UnitKind, it.PackagingID))]
 			if !ok {
+				if line == price.LineSelect {
+					return fieldError(loc+"line", "this product is not Faisão Select eligible", it.ProductID)
+				}
 				return fieldError(loc+"productId", "product not available for orders", it.ProductID)
 			}
 			if err := tx.CreateWebOrderItem(ctx, db.CreateWebOrderItemParams{
-				OrderID: id, Position: int16(i + 1), ProductID: it.ProductID, UnitKind: it.UnitKind, PackagingID: it.PackagingID,
+				OrderID: id, Position: int16(i + 1), ProductID: it.ProductID, Line: line, UnitKind: it.UnitKind, PackagingID: it.PackagingID,
 				UnitLabel: f.UnitLabel, Quantity: it.Quantity, QuotedPrice: f.Price,
 			}); err != nil {
 				return err
@@ -454,7 +467,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (WebOrder, error) {
 	}
 	for _, it := range items {
 		o.Items = append(o.Items, WebOrderItem{
-			ProductID: it.ProductID, ProductName: price.ProductName(it.ProductName, it.ProductVariety, it.ProductGrade),
+			ProductID: it.ProductID, Line: it.Line, ProductName: price.ProductName(it.ProductName, it.ProductVariety, it.ProductGrade),
 			UnitKind: it.UnitKind, PackagingID: it.PackagingID, UnitLabel: it.UnitLabel, Quantity: it.Quantity, QuotedPrice: it.QuotedPrice,
 		})
 		if it.QuotedPrice == nil {

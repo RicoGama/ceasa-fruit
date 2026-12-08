@@ -170,7 +170,11 @@ func (q *Queries) GetSiteSync(ctx context.Context) (SiteSync, error) {
 }
 
 const listActiveSiteItems = `-- name: ListActiveSiteItems :many
-SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
+SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name,
+       p.select_eligible,
+       (coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = p.id AND l.line = 'select' AND l.balance > 0), 0)
+        - coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales sa ON sa.id = i.sale_id
+                    WHERE i.product_id = p.id AND i.line = 'select' AND sa.status = 'confirmed'), 0) > 0)::boolean AS select_available
 FROM site_items s
 JOIN products p ON p.id = s.product_id
 CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
@@ -183,22 +187,26 @@ ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p
 `
 
 type ListActiveSiteItemsRow struct {
-	ID           int64
-	Name         *string
-	Category     string
-	Description  *string
-	SelectOption bool
-	Line         *string
-	Position     int32
-	Active       bool
-	Version      int32
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	ProductID    int64
-	DisplayName  string
+	ID              int64
+	Name            *string
+	Category        string
+	Description     *string
+	SelectOption    bool
+	Line            *string
+	Position        int32
+	Active          bool
+	Version         int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ProductID       int64
+	DisplayName     string
+	SelectEligible  bool
+	SelectAvailable bool
 }
 
 // Só o que aparece no site (item visível e produto ativo), na ordem do site.
+// select_available: tem caixa Select livre (lotes Select − pedidos Select
+// confirmados); só conta para produto elegível.
 func (q *Queries) ListActiveSiteItems(ctx context.Context, today time.Time) ([]ListActiveSiteItemsRow, error) {
 	rows, err := q.db.Query(ctx, listActiveSiteItems, today)
 	if err != nil {
@@ -222,6 +230,8 @@ func (q *Queries) ListActiveSiteItems(ctx context.Context, today time.Time) ([]L
 			&i.UpdatedAt,
 			&i.ProductID,
 			&i.DisplayName,
+			&i.SelectEligible,
+			&i.SelectAvailable,
 		); err != nil {
 			return nil, err
 		}

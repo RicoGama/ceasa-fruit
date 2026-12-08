@@ -891,4 +891,5 @@ type WebOrderItem struct {
 	UnitLabel   string
 	Quantity    quantity.Quantity
 	QuotedPrice *money.Money
+	Line        string
 }

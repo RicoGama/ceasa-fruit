@@ -312,6 +312,8 @@ type Querier interface {
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
 	// Só o que aparece no site (item visível e produto ativo), na ordem do site.
+	// select_available: tem caixa Select livre (lotes Select − pedidos Select
+	// confirmados); só conta para produto elegível.
 	ListActiveSiteItems(ctx context.Context, today time.Time) ([]ListActiveSiteItemsRow, error)
 	// Histórico geral (tela do administrador), com filtros.
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)

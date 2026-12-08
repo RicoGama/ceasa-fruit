@@ -119,14 +119,15 @@ func (q *Queries) CreateWebOrder(ctx context.Context, arg CreateWebOrderParams) 
 }
 
 const createWebOrderItem = `-- name: CreateWebOrderItem :exec
-INSERT INTO web_order_items (order_id, position, product_id, unit_kind, packaging_id, unit_label, quantity, quoted_price)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO web_order_items (order_id, position, product_id, line, unit_kind, packaging_id, unit_label, quantity, quoted_price)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type CreateWebOrderItemParams struct {
 	OrderID     int64
 	Position    int16
 	ProductID   int64
+	Line        string
 	UnitKind    string
 	PackagingID *int64
 	UnitLabel   string
@@ -139,6 +140,7 @@ func (q *Queries) CreateWebOrderItem(ctx context.Context, arg CreateWebOrderItem
 		arg.OrderID,
 		arg.Position,
 		arg.ProductID,
+		arg.Line,
 		arg.UnitKind,
 		arg.PackagingID,
 		arg.UnitLabel,
@@ -219,7 +221,7 @@ func (q *Queries) GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWe
 }
 
 const listWebOrderItems = `-- name: ListWebOrderItems :many
-SELECT i.id, i.order_id, i.position, i.product_id, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.quoted_price, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
+SELECT i.id, i.order_id, i.position, i.product_id, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.quoted_price, i.line, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
 FROM web_order_items i JOIN products pr ON pr.id = i.product_id
 WHERE i.order_id = $1 ORDER BY i.position
 `
@@ -234,6 +236,7 @@ type ListWebOrderItemsRow struct {
 	UnitLabel      string
 	Quantity       quantity.Quantity
 	QuotedPrice    *money.Money
+	Line           string
 	ProductName    string
 	ProductVariety *string
 	ProductGrade   *string
@@ -258,6 +261,7 @@ func (q *Queries) ListWebOrderItems(ctx context.Context, orderID int64) ([]ListW
 			&i.UnitLabel,
 			&i.Quantity,
 			&i.QuotedPrice,
+			&i.Line,
 			&i.ProductName,
 			&i.ProductVariety,
 			&i.ProductGrade,

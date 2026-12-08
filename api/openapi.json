@@ -7906,6 +7906,10 @@
               "$ref": "#/components/schemas/PortalPriceOffer"
             },
             "type": "array"
+          },
+          "select": {
+            "$ref": "#/components/schemas/PortalSelect",
+            "description": "Faisão Select line (only eligible products)"
           }
         },
         "required": [
@@ -8363,6 +8367,26 @@
           "unitPrice",
           "discount",
           "total"
+        ],
+        "type": "object"
+      },
+      "PortalSelect": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "Has Select boxes not promised to other orders",
+            "type": "boolean"
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPriceOffer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "prices"
         ],
         "type": "object"
       },
@@ -14786,6 +14810,14 @@
       "WebOrderItem": {
         "additionalProperties": false,
         "properties": {
+          "line": {
+            "description": "Faisão Select: confirmed only from Select stock",
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
           "packagingId": {
             "format": "int64",
             "type": [
@@ -14831,6 +14863,7 @@
         "required": [
           "productId",
           "productName",
+          "line",
           "unitKind",
           "packagingId",
           "unitLabel",
@@ -14842,6 +14875,14 @@
       "WebOrderItemInput": {
         "additionalProperties": false,
         "properties": {
+          "line": {
+            "description": "Faisão Select (eligible products only). Empty = conventional",
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
           "packagingId": {
             "format": "int64",
             "minimum": 1,

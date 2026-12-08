@@ -5092,6 +5092,8 @@ export interface components {
             id: number;
             name: string;
             prices: components["schemas"]["PortalPriceOffer"][];
+            /** @description Faisão Select line (only eligible products) */
+            select?: components["schemas"]["PortalSelect"];
         };
         PortalProfile: {
             /**
@@ -5258,6 +5260,11 @@ export interface components {
              * @example 1234.56
              */
             unitPrice: string;
+        };
+        PortalSelect: {
+            /** @description Has Select boxes not promised to other orders */
+            available: boolean;
+            prices: components["schemas"]["PortalPriceOffer"][];
         };
         PriceQuote: {
             /**
@@ -7575,6 +7582,11 @@ export interface components {
             version: number;
         };
         WebOrderItem: {
+            /**
+             * @description Faisão Select: confirmed only from Select stock
+             * @enum {string}
+             */
+            line: "conventional" | "select";
             /** Format: int64 */
             packagingId: number | null;
             /** Format: int64 */
@@ -7595,6 +7607,11 @@ export interface components {
             unitLabel: string;
         };
         WebOrderItemInput: {
+            /**
+             * @description Faisão Select (eligible products only). Empty = conventional
+             * @enum {string}
+             */
+            line?: "conventional" | "select";
             /** Format: int64 */
             packagingId?: number;
             /** Format: int64 */

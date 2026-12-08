@@ -3,7 +3,11 @@
 // A lista "Frutas para cotar na linha Select" vem do catálogo enviado pelo
 // box: os itens marcados com a opção Select na tela "Catálogo do site".
 const { data } = await useCatalog()
-const items = computed(() => (data.value?.items ?? []).filter(i => i.selectOption))
+// Os disponíveis hoje primeiro; a ordem do catálogo vale dentro de cada grupo.
+const items = computed(() => (data.value?.items ?? []).filter(i => i.selectOption)
+  .map((i, n) => ({ i, n }))
+  .sort((a, b) => Number(b.i.selectStatus === 'available') - Number(a.i.selectStatus === 'available') || a.n - b.n)
+  .map(x => x.i))
 const quote = useQuote()
 
 const pillars = [

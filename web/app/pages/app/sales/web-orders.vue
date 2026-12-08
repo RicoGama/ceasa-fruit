@@ -154,7 +154,7 @@ async function reject() {
               <li v-for="(it, i) in order.items" :key="i" class="flex items-baseline justify-between gap-3 p-3 text-sm">
                 <div class="min-w-0">
                   <p class="font-medium text-highlighted">
-                    {{ it.productName }}
+                    {{ it.productName }} <UBadge v-if="it.line === 'select'" label="Faisão Select" color="success" variant="subtle" size="sm" class="ml-1 align-middle" />
                   </p>
                   <p class="text-xs text-muted">
                     {{ qty(it.quantity) }} {{ it.unitLabel }}<template v-if="it.quotedPrice">

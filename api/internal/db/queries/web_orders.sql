@@ -6,8 +6,8 @@ VALUES (@customer_id, sqlc.narg('account_id'), @delivery_mode, @desired_date, sq
 RETURNING id;
 
 -- name: CreateWebOrderItem :exec
-INSERT INTO web_order_items (order_id, position, product_id, unit_kind, packaging_id, unit_label, quantity, quoted_price)
-VALUES (@order_id, @position, @product_id, @unit_kind, sqlc.narg('packaging_id'), @unit_label, @quantity, sqlc.narg('quoted_price'));
+INSERT INTO web_order_items (order_id, position, product_id, line, unit_kind, packaging_id, unit_label, quantity, quoted_price)
+VALUES (@order_id, @position, @product_id, @line, @unit_kind, sqlc.narg('packaging_id'), @unit_label, @quantity, sqlc.narg('quoted_price'));
 
 -- name: GetWebOrder :one
 SELECT o.*, coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, a.email AS account_email,

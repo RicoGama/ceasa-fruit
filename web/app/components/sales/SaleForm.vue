@@ -58,6 +58,7 @@ if (wo) {
     ...emptyRow(),
     product: { id: it.productId, displayName: it.productName },
     unit: it.unitKind === 'packaging' ? `pk:${it.packagingId}` : it.unitKind,
+    line: it.line, // o cliente pediu Faisão Select: o preço e o estoque vêm do Select
     quantity: Number(it.quantity),
     // O preço que o cliente viu vale; "a confirmar" fica com o sugerido de hoje.
     unitPrice: it.quotedPrice != null ? Number(it.quotedPrice) : null,
@@ -70,7 +71,7 @@ if (wo) {
     }
   })
 }
-const unpricedFromOrder = (row: Row) => !!wo && !row.priceTouched && (wo.items ?? []).some(it => it.productId === row.product?.id && it.quotedPrice == null)
+const unpricedFromOrder = (row: Row) => !!wo && !row.priceTouched && (wo.items ?? []).some(it => it.productId === row.product?.id && it.line === row.line && it.quotedPrice == null)
 const saving = ref(false)
 const error = ref('')
 

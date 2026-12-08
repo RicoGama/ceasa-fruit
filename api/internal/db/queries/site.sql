@@ -18,7 +18,13 @@ ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p
 
 -- Só o que aparece no site (item visível e produto ativo), na ordem do site.
 -- name: ListActiveSiteItems :many
-SELECT s.*, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name
+-- select_available: tem caixa Select livre (lotes Select − pedidos Select
+-- confirmados); só conta para produto elegível.
+SELECT s.*, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name,
+       p.select_eligible,
+       (coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = p.id AND l.line = 'select' AND l.balance > 0), 0)
+        - coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales sa ON sa.id = i.sale_id
+                    WHERE i.product_id = p.id AND i.line = 'select' AND sa.status = 'confirmed'), 0) > 0)::boolean AS select_available
 FROM site_items s
 JOIN products p ON p.id = s.product_id
 CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg

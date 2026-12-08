@@ -9,14 +9,16 @@ type Product = components['schemas']['PortalProduct']
 // Os produtos com o preço que vale HOJE para este cliente (a tabela dele já
 // aplicada). Sem preço publicado hoje: "preço a confirmar". O preço muda ao
 // longo do dia: a lista se atualiza sozinha a cada 2 minutos e ao voltar
-// para a aba.
+// para a aba. Produto da linha Faisão Select tem um segundo bloco, com o
+// preço Select e se há caixa Select disponível.
 const api = useApi()
 const cart = usePortalCartStore()
 type Offer = Product['prices'][number]
-const cartItem = (p: Product, f: Offer) => ({
-  productId: p.id, productName: p.name, unitKind: f.unitKind, packagingId: f.packagingId ?? null, unitLabel: f.unitLabel, price: f.price ?? null,
+type Line = 'conventional' | 'select'
+const cartItem = (p: Product, f: Offer, line: Line = 'conventional') => ({
+  productId: p.id, productName: p.name, line, unitKind: f.unitKind, packagingId: f.packagingId ?? null, unitLabel: f.unitLabel, price: f.price ?? null,
 })
-const inCart = (p: Product, f: Offer) => cart.quantityOf({ productId: p.id, unitKind: f.unitKind, packagingId: f.packagingId ?? null })
+const inCart = (p: Product, f: Offer, line: Line = 'conventional') => cart.quantityOf({ productId: p.id, line, unitKind: f.unitKind, packagingId: f.packagingId ?? null })
 const search = ref('')
 const debounced = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -26,6 +28,7 @@ watch(search, (v) => {
 })
 const category = ref<string>('all')
 const onlyAvailable = ref(false)
+const onlySelect = ref(false)
 
 const { data, refresh, pending } = await useAsyncData('portal-products', async () => {
   const { data } = await api.GET('/portal/products', { params: { query: { search: debounced.value || undefined } } })
@@ -51,7 +54,9 @@ const categories = computed(() => {
 })
 const items = computed(() => (data.value?.items ?? [])
   .filter(p => category.value === 'all' || p.category === category.value)
-  .filter(p => !onlyAvailable.value || p.available))
+  .filter(p => !onlySelect.value || !!p.select)
+  .filter(p => !onlyAvailable.value || (onlySelect.value ? !!p.select?.available : p.available || !!p.select?.available)))
+const hasSelect = computed(() => (data.value?.items ?? []).some(p => p.select))
 const money = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const today = computed(() => data.value?.date ? formatDate(`${data.value.date}T12:00:00`) : '')
 </script>
@@ -73,7 +78,10 @@ const today = computed(() => data.value?.date ? formatDate(`${data.value.date}T1
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
       <UInput v-model="search" icon="i-lucide-search" placeholder="Buscar produto" class="w-full sm:max-w-xs" data-testid="portal-product-search" />
       <UTabs v-model="category" :items="categories" :content="false" size="sm" class="w-full overflow-x-auto sm:w-fit" />
-      <USwitch v-model="onlyAvailable" label="Só disponíveis" class="sm:ml-auto" />
+      <div class="flex flex-wrap items-center gap-4 sm:ml-auto">
+        <USwitch v-if="hasSelect" v-model="onlySelect" label="Faisão Select" color="success" data-testid="portal-only-select" />
+        <USwitch v-model="onlyAvailable" label="Só disponíveis" />
+      </div>
     </div>
 
     <div v-if="items.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -81,7 +89,7 @@ const today = computed(() => data.value?.date ? formatDate(`${data.value.date}T1
         v-for="p in items"
         :key="p.id"
         class="rounded-xl border border-default bg-default p-4"
-        :class="{ 'opacity-70': !p.available }"
+        :class="{ 'opacity-70': !p.available && !p.select?.available }"
         data-testid="portal-product"
       >
         <div class="flex items-start justify-between gap-2">
@@ -132,6 +140,49 @@ const today = computed(() => data.value?.date ? formatDate(`${data.value.date}T1
             </span>
           </li>
         </ul>
+        <!-- Faisão Select: preço e estoque próprios -->
+        <div v-if="p.select" class="mt-3 rounded-lg border border-success/30 bg-success/5 p-2.5" data-testid="portal-product-select">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-success">Faisão Select</span>
+            <UBadge
+              :label="p.select.available ? 'Disponível' : 'Esgotado'"
+              :color="p.select.available ? 'success' : 'neutral'"
+              variant="subtle"
+              size="sm"
+              data-testid="portal-select-availability"
+            />
+          </div>
+          <ul class="mt-1.5 space-y-1">
+            <li v-for="f in p.select.prices" :key="`s-${f.unitKind}-${f.packagingId}`" class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
+              <span class="text-muted">{{ f.unitKind === 'kg' ? 'Quilo' : `Por ${f.unitLabel}` }}</span>
+              <span class="ml-auto flex items-center gap-2">
+                <span v-if="f.price" class="text-base font-semibold text-highlighted">{{ money(f.price) }}</span>
+                <span v-else class="italic text-muted">preço a confirmar</span>
+                <UInputNumber
+                  v-if="inCart(p, f, 'select')"
+                  :model-value="inCart(p, f, 'select')"
+                  :min="0"
+                  :step="1"
+                  :step-snapping="false"
+                  size="xs"
+                  class="w-28"
+                  :aria-label="`Quantidade de ${p.name} Faisão Select (${f.unitLabel})`"
+                  @update:model-value="(v) => cart.set(cartItem(p, f, 'select'), Number(v ?? 0))"
+                />
+                <UButton
+                  v-else
+                  icon="i-lucide-plus"
+                  size="xs"
+                  color="success"
+                  variant="outline"
+                  :aria-label="`Adicionar ${p.name} Faisão Select (${f.unitLabel}) ao pedido`"
+                  data-testid="portal-add-select"
+                  @click="cart.set(cartItem(p, f, 'select'), 1)"
+                />
+              </span>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
     <p v-else-if="!pending" class="py-10 text-center text-sm text-muted">

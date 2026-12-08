@@ -18,6 +18,12 @@ type CatalogProduct struct {
 	StockUnit string
 	Available bool // tem saldo livre (o que não está prometido em pedidos)
 	Forms     []CatalogForm
+	// Faisão Select (só produto elegível): preço do dia Select com o ajuste
+	// da tabela (o preço próprio da tabela é do convencional) e se tem caixa
+	// Select livre.
+	SelectEligible  bool
+	SelectAvailable bool
+	SelectForms     []CatalogForm
 }
 
 // CatalogForm: uma forma de comprar o produto e o preço para o cliente.
@@ -62,11 +68,19 @@ func Catalog(ctx context.Context, tx postgres.Tx, tableID *int64, date time.Time
 		return nil, err
 	}
 	dailyBy := map[string]money.Money{}
+	selectBy := map[string]money.Money{}
 	for _, d := range daily {
-		if d.Line != LineConventional {
-			continue // o catálogo do cliente ainda é só da linha convencional (Select: parte 3)
+		if d.Line == LineSelect {
+			selectBy[key(d.ProductID, d.UnitKind, d.PackagingID)] = d.Price
+			continue
 		}
 		dailyBy[key(d.ProductID, d.UnitKind, d.PackagingID)] = d.Price
+	}
+	adjust := func(v money.Money) (money.Money, error) {
+		if table != nil && table.AdjustmentPercent != 0 {
+			return Adjust(v, table.AdjustmentPercent)
+		}
+		return v, nil
 	}
 	own := map[string]money.Money{}
 	if table != nil {
@@ -82,16 +96,17 @@ func Catalog(ctx context.Context, tx postgres.Tx, tableID *int64, date time.Time
 	if err != nil {
 		return nil, err
 	}
-	available := map[int64]bool{}
+	available, selectAvailable := map[int64]bool{}, map[int64]bool{}
 	for _, s := range stock {
 		available[s.ID] = s.Balance.Sub(s.Reserved).IsPositive()
+		selectAvailable[s.ID] = s.SelectBalance.Sub(s.SelectReserved).IsPositive()
 	}
 
 	out := make([]CatalogProduct, 0, len(products))
 	for _, p := range products {
 		cp := CatalogProduct{
 			ID: p.ID, Name: productName(p.Name, p.Variety, p.Grade), Category: p.Category, StockUnit: p.StockUnit,
-			Available: available[p.ID],
+			Available: available[p.ID], SelectEligible: p.SelectEligible, SelectAvailable: p.SelectEligible && selectAvailable[p.ID],
 		}
 		for _, f := range forms(p.StockUnit, p.SellsByWeight, packsBy[p.ID]) {
 			cf := CatalogForm{UnitKind: f.kind, PackagingID: f.packagingID, UnitLabel: f.label}
@@ -99,15 +114,24 @@ func Catalog(ctx context.Context, tx postgres.Tx, tableID *int64, date time.Time
 			if v, ok := own[k]; ok {
 				cf.Price = &v
 			} else if d, ok := dailyBy[k]; ok {
-				v := d
-				if table != nil && table.AdjustmentPercent != 0 {
-					if v, err = Adjust(d, table.AdjustmentPercent); err != nil {
-						return nil, err
-					}
+				v, err := adjust(d)
+				if err != nil {
+					return nil, err
 				}
 				cf.Price = &v
 			}
 			cp.Forms = append(cp.Forms, cf)
+			if p.SelectEligible {
+				sf := CatalogForm{UnitKind: f.kind, PackagingID: f.packagingID, UnitLabel: f.label}
+				if d, ok := selectBy[k]; ok {
+					v, err := adjust(d)
+					if err != nil {
+						return nil, err
+					}
+					sf.Price = &v
+				}
+				cp.SelectForms = append(cp.SelectForms, sf)
+			}
 		}
 		out = append(out, cp)
 	}

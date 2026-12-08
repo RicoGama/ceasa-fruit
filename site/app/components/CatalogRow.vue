@@ -11,7 +11,11 @@ const quote = useQuote()
   <li class="flex flex-col gap-4 py-7 sm:flex-row sm:items-center sm:justify-between" data-testid="site-item">
     <div class="min-w-0">
       <p class="text-[0.65rem] text-site-rust">
-        {{ categoryLabel[item.category] }}<template v-if="item.selectOption">
+        {{ categoryLabel[item.category] }}<template v-if="item.selectStatus === 'available'">
+          / <span class="font-bold text-site-green" data-testid="site-select-status">Faisão Select disponível hoje</span>
+        </template><template v-else-if="item.selectStatus === 'sold_out'">
+          / <span class="text-site-ink/60" data-testid="site-select-status">Faisão Select esgotado no momento · sob consulta</span>
+        </template><template v-else-if="item.selectOption">
           / Disponível para consulta Select
         </template>
       </p>
