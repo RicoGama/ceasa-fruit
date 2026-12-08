@@ -63,6 +63,9 @@ func Catalog(ctx context.Context, tx postgres.Tx, tableID *int64, date time.Time
 	}
 	dailyBy := map[string]money.Money{}
 	for _, d := range daily {
+		if d.Line != LineConventional {
+			continue // o catálogo do cliente ainda é só da linha convencional (Select: parte 3)
+		}
 		dailyBy[key(d.ProductID, d.UnitKind, d.PackagingID)] = d.Price
 	}
 	own := map[string]money.Money{}

@@ -93,13 +93,14 @@ func (q *Queries) CreatePriceTableItem(ctx context.Context, arg CreatePriceTable
 
 const deleteDailyPrice = `-- name: DeleteDailyPrice :exec
 DELETE FROM daily_prices
-WHERE price_date = $1 AND product_id = $2 AND unit_kind = $3
-  AND coalesce(packaging_id, 0) = coalesce($4::bigint, 0)
+WHERE price_date = $1 AND product_id = $2 AND line = $3 AND unit_kind = $4
+  AND coalesce(packaging_id, 0) = coalesce($5::bigint, 0)
 `
 
 type DeleteDailyPriceParams struct {
 	PriceDate   time.Time
 	ProductID   int64
+	Line        string
 	UnitKind    string
 	PackagingID *int64
 }
@@ -108,6 +109,7 @@ func (q *Queries) DeleteDailyPrice(ctx context.Context, arg DeleteDailyPricePara
 	_, err := q.db.Exec(ctx, deleteDailyPrice,
 		arg.PriceDate,
 		arg.ProductID,
+		arg.Line,
 		arg.UnitKind,
 		arg.PackagingID,
 	)
@@ -144,7 +146,7 @@ func (q *Queries) GetPriceTable(ctx context.Context, id int64) (PriceTable, erro
 }
 
 const listDailyPricesOn = `-- name: ListDailyPricesOn :many
-SELECT d.product_id, d.unit_kind, d.packaging_id, d.price, d.updated_at, u.name AS updated_by_name
+SELECT d.product_id, d.line, d.unit_kind, d.packaging_id, d.price, d.updated_at, u.name AS updated_by_name
 FROM daily_prices d
 LEFT JOIN users u ON u.id = d.updated_by
 WHERE d.price_date = $1
@@ -152,6 +154,7 @@ WHERE d.price_date = $1
 
 type ListDailyPricesOnRow struct {
 	ProductID     int64
+	Line          string
 	UnitKind      string
 	PackagingID   *int64
 	Price         money.Money
@@ -159,7 +162,7 @@ type ListDailyPricesOnRow struct {
 	UpdatedByName *string
 }
 
-// Os preços publicados num dia.
+// Os preços publicados num dia (das duas linhas: convencional e Select).
 func (q *Queries) ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([]ListDailyPricesOnRow, error) {
 	rows, err := q.db.Query(ctx, listDailyPricesOn, priceDate)
 	if err != nil {
@@ -171,6 +174,7 @@ func (q *Queries) ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([
 		var i ListDailyPricesOnRow
 		if err := rows.Scan(
 			&i.ProductID,
+			&i.Line,
 			&i.UnitKind,
 			&i.PackagingID,
 			&i.Price,
@@ -191,12 +195,13 @@ const listEffectiveDailyPrices = `-- name: ListEffectiveDailyPrices :many
 SELECT DISTINCT ON (d.unit_kind, coalesce(d.packaging_id, 0))
        d.unit_kind, d.packaging_id, d.price, d.price_date
 FROM daily_prices d
-WHERE d.product_id = $1 AND d.price_date <= $2
+WHERE d.product_id = $1 AND d.line = $2 AND d.price_date <= $3
 ORDER BY d.unit_kind, coalesce(d.packaging_id, 0), d.price_date DESC
 `
 
 type ListEffectiveDailyPricesParams struct {
 	ProductID int64
+	Line      string
 	PriceDate time.Time
 }
 
@@ -210,7 +215,7 @@ type ListEffectiveDailyPricesRow struct {
 // O preço que vale num dia para cada forma de vender um produto: o do
 // próprio dia ou, se não houver, o do último dia que teve.
 func (q *Queries) ListEffectiveDailyPrices(ctx context.Context, arg ListEffectiveDailyPricesParams) ([]ListEffectiveDailyPricesRow, error) {
-	rows, err := q.db.Query(ctx, listEffectiveDailyPrices, arg.ProductID, arg.PriceDate)
+	rows, err := q.db.Query(ctx, listEffectiveDailyPrices, arg.ProductID, arg.Line, arg.PriceDate)
 	if err != nil {
 		return nil, err
 	}
@@ -235,15 +240,16 @@ func (q *Queries) ListEffectiveDailyPrices(ctx context.Context, arg ListEffectiv
 }
 
 const listLatestPricesBefore = `-- name: ListLatestPricesBefore :many
-SELECT DISTINCT ON (d.product_id, d.unit_kind, coalesce(d.packaging_id, 0))
-       d.product_id, d.unit_kind, d.packaging_id, d.price, d.price_date
+SELECT DISTINCT ON (d.product_id, d.line, d.unit_kind, coalesce(d.packaging_id, 0))
+       d.product_id, d.line, d.unit_kind, d.packaging_id, d.price, d.price_date
 FROM daily_prices d
 WHERE d.price_date < $1
-ORDER BY d.product_id, d.unit_kind, coalesce(d.packaging_id, 0), d.price_date DESC
+ORDER BY d.product_id, d.line, d.unit_kind, coalesce(d.packaging_id, 0), d.price_date DESC
 `
 
 type ListLatestPricesBeforeRow struct {
 	ProductID   int64
+	Line        string
 	UnitKind    string
 	PackagingID *int64
 	Price       money.Money
@@ -263,6 +269,7 @@ func (q *Queries) ListLatestPricesBefore(ctx context.Context, priceDate time.Tim
 		var i ListLatestPricesBeforeRow
 		if err := rows.Scan(
 			&i.ProductID,
+			&i.Line,
 			&i.UnitKind,
 			&i.PackagingID,
 			&i.Price,
@@ -318,7 +325,7 @@ func (q *Queries) ListPricePackagings(ctx context.Context, productIds []int64) (
 
 const listPriceProducts = `-- name: ListPriceProducts :many
 
-SELECT p.id, p.name, p.variety, p.grade, p.category, p.stock_unit, p.nominal_weight_kg, p.sells_by_weight
+SELECT p.id, p.name, p.variety, p.grade, p.category, p.stock_unit, p.nominal_weight_kg, p.sells_by_weight, p.select_eligible
 FROM products p
 WHERE p.active
   AND ($1::text IS NULL
@@ -336,6 +343,7 @@ type ListPriceProductsRow struct {
 	StockUnit       string
 	NominalWeightKg *quantity.Quantity
 	SellsByWeight   bool
+	SelectEligible  bool
 }
 
 // Preço do dia ----------------------------------------------------------------
@@ -358,6 +366,7 @@ func (q *Queries) ListPriceProducts(ctx context.Context, search *string) ([]List
 			&i.StockUnit,
 			&i.NominalWeightKg,
 			&i.SellsByWeight,
+			&i.SelectEligible,
 		); err != nil {
 			return nil, err
 		}
@@ -548,9 +557,9 @@ func (q *Queries) UpdatePriceTable(ctx context.Context, arg UpdatePriceTablePara
 }
 
 const upsertDailyPrice = `-- name: UpsertDailyPrice :exec
-INSERT INTO daily_prices (price_date, product_id, unit_kind, packaging_id, price, updated_by)
-VALUES ($1, $2, $3, $4, $5, $6)
-ON CONFLICT (product_id, unit_kind, coalesce(packaging_id, 0), price_date)
+INSERT INTO daily_prices (price_date, product_id, line, unit_kind, packaging_id, price, updated_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (product_id, line, unit_kind, coalesce(packaging_id, 0), price_date)
 DO UPDATE SET price = EXCLUDED.price, updated_by = EXCLUDED.updated_by, updated_at = now()
 WHERE daily_prices.price IS DISTINCT FROM EXCLUDED.price
 `
@@ -558,6 +567,7 @@ WHERE daily_prices.price IS DISTINCT FROM EXCLUDED.price
 type UpsertDailyPriceParams struct {
 	PriceDate   time.Time
 	ProductID   int64
+	Line        string
 	UnitKind    string
 	PackagingID *int64
 	Price       money.Money
@@ -568,6 +578,7 @@ func (q *Queries) UpsertDailyPrice(ctx context.Context, arg UpsertDailyPricePara
 	_, err := q.db.Exec(ctx, upsertDailyPrice,
 		arg.PriceDate,
 		arg.ProductID,
+		arg.Line,
 		arg.UnitKind,
 		arg.PackagingID,
 		arg.Price,

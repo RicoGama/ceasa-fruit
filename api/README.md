@@ -681,7 +681,7 @@ Próximas partes: **5c** web services da SEFAZ (autorizar, consultar, cancelar, 
 inutilizar) e QR Code da NFC-e; **5d** DANFE em PDF, envio ao cliente e
 contingência.
 
-## Faisão Select (parte 1: classificação no estoque)
+## Faisão Select (partes 1 e 2: classificação no estoque e venda)
 
 A linha premium sai do mesmo estoque: parte das caixas de um lote passa nos
 critérios e vira Select.
@@ -699,14 +699,21 @@ critérios e vira Select.
 - **Desclassificar** (`POST /stock/lots/{id}/unselect`, no lote Select): as
   caixas voltam ao lote de origem, também registrado. As duas operações travam
   os lotes na mesma ordem (origem, depois Select).
-- **Venda:** por enquanto só convencional. A baixa (`LockProductLots`), a
-  sugestão de separação e a disponibilidade usam só lotes convencionais; ler a
-  etiqueta de um lote Select na separação é recusado. O resumo por produto
-  mostra `balance` (convencional) e `selectBalance`.
+- **Venda (parte 2, migration `00041`):** cada item tem a linha
+  (`sale_items.line`: `conventional` ou `select`, só para produto elegível).
+  A baixa (`LockProductLots` por produto e linha), a sugestão de separação e a
+  disponibilidade (`?line=select`) usam só os lotes da linha do item; ler na
+  separação a etiqueta de um lote da outra linha é recusado com a mensagem
+  certa. Na nota, o item Select sai como "… - Faisão Select". O resumo por
+  produto mostra `balance` (convencional) e `selectBalance`.
+- **Preço do dia Select:** `daily_prices.line`; na grade, o produto elegível
+  tem `selectPrice` (e o último antes do dia). A cotação (`/prices/quote?line=select`)
+  usa o preço do dia Select com o ajuste % da tabela do cliente; os preços
+  próprios da tabela valem só para o convencional.
 - **Etiqueta:** o lote Select sai com a faixa "FAISÃO SELECT" e o lote de
   origem (`/app/stock/labels?lots=ID&copies=N`, até 200 cópias: uma por caixa).
-- Próximas partes: preço do dia Select e item Select na venda (parte 2);
-  Select disponível/esgotado no site e na área do cliente (parte 3).
+- Próxima parte: Select disponível/esgotado no site e na área do cliente, e
+  pedido do site já marcado como Select (parte 3).
 
 ## Estoque por lote (vendas, etapa 4)
 

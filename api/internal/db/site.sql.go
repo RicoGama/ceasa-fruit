@@ -174,7 +174,7 @@ SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.posit
 FROM site_items s
 JOIN products p ON p.id = s.product_id
 CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
-LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.price_date = $1
+LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.line = 'conventional' AND dp.price_date = $1
 WHERE s.active AND p.active
 ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade)) END COLLATE "pt-BR-x-icu",
          CASE WHEN cfg.sort_mode = 'price_asc' THEN dp.price END ASC NULLS LAST,
@@ -275,7 +275,7 @@ SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.posit
 FROM site_items s
 JOIN products p ON p.id = s.product_id
 CROSS JOIN (SELECT sort_mode FROM site_sync WHERE id = 1) cfg
-LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.price_date = $1
+LEFT JOIN daily_prices dp ON dp.product_id = p.id AND dp.unit_kind = 'stock' AND dp.line = 'conventional' AND dp.price_date = $1
 ORDER BY CASE WHEN cfg.sort_mode = 'name' THEN coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade)) END COLLATE "pt-BR-x-icu",
          CASE WHEN cfg.sort_mode = 'price_asc' THEN dp.price END ASC NULLS LAST,
          CASE WHEN cfg.sort_mode = 'price_desc' THEN dp.price END DESC NULLS LAST,

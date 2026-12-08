@@ -116,6 +116,7 @@ const translations: Record<string, string> = {
   'describe the return reason': 'Descreva o motivo da devolução nas observações',
   // Vendas
   'sale not found': 'Venda não encontrada',
+  'this product is not Faisão Select eligible': 'Este produto não é elegível à Faisão Select',
   'say why': 'Diga o motivo',
   'only pallets of a customer go with a sale': 'Só pallet de cliente vai junto com uma venda',
   'the sale has no customer': 'A venda não tem cliente',
@@ -289,6 +290,8 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/^amount above what is left to receive \((\S+)\)$/, a => `Valor acima do que falta receber (${brl(a)})`],
   [/^the check has only (\S+) left to use$/, a => `Sobra só ${brl(a)} deste cheque`],
   [/^the customer has overdue installments \((\S+)\): sell for cash or ask a manager$/, a => `O cliente tem ${brl(a)} vencido: venda à vista ou peça a liberação do gerente`],
+  [/^lot (\S+) is conventional, but the item is Faisão Select$/, a => `O lote ${a} é convencional, mas o item é Faisão Select`],
+  [/^lot (\S+) is Faisão Select, but the item is conventional$/, a => `O lote ${a} é Faisão Select, mas o item é convencional`],
   [/^over the customer's credit limit: available (\S+), this sale on credit (\S+)$/, (a, b) => `Acima do limite de crédito do cliente: disponível ${brl(a)}, esta venda a prazo ${brl(b)}`],
   [/^the sale already has receipts; reverse them before it can be (changed|cancelled)$/, w => `A venda já tem recebimento: estorne antes de ${w === 'changed' ? 'alterar' : 'cancelar'}`],
   [/^the lot has only (\S+) left$/, a => `O lote só tem ${a}`],

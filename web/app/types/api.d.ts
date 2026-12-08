@@ -3481,6 +3481,11 @@ export interface components {
             rows: components["schemas"]["DailyPriceRow"][];
         };
         DailyPriceInput: {
+            /**
+             * @description Empty = conventional
+             * @enum {string}
+             */
+            line?: "conventional" | "select";
             /** Format: int64 */
             packagingId?: number;
             /**
@@ -3513,6 +3518,19 @@ export interface components {
             productId: number;
             /** @example Tomate Italiano (Extra AA) */
             productName: string;
+            selectEligible: boolean;
+            /** Format: date */
+            selectLastDate: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            selectLastPrice: string;
+            /**
+             * @description Faisão Select price on the date
+             * @example 1234.56
+             */
+            selectPrice: string;
             /** @enum {string} */
             unitKind: "stock" | "kg" | "packaging";
             /** @example caixa */
@@ -4950,7 +4968,12 @@ export interface components {
             weekday: string;
         };
         PickingLine: {
-            /** @description Every lot of the product with balance (to choose the one read on the label) */
+            /**
+             * @description Faisão Select: only Select lots
+             * @enum {string}
+             */
+            line: "conventional" | "select";
+            /** @description Every lot of the product and line with balance (to choose the one read on the label) */
             options: components["schemas"]["PickLot"][];
             /** @description Suggested: the lots that expire first */
             plan: components["schemas"]["PickLot"][];
@@ -6158,6 +6181,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             /**
+             * @description Faisão Select leaves only from Select lots
+             * @enum {string}
+             */
+            line: "conventional" | "select";
+            /**
              * @description Price list at the time of the sale (daily price with the customer's table)
              * @example 1234.56
              */
@@ -6206,6 +6234,11 @@ export interface components {
              * @example 1234.56
              */
             discount?: string;
+            /**
+             * @description Faisão Select (only eligible products; leaves only from Select lots). Empty = conventional
+             * @enum {string}
+             */
+            line?: "conventional" | "select";
             /**
              * Format: int64
              * @description Required when unitKind = packaging
@@ -10811,6 +10844,8 @@ export interface operations {
                 customerId?: number;
                 /** @description Empty = today */
                 date?: string;
+                /** @description Faisão Select has its own daily price */
+                line?: "conventional" | "select";
             };
             header?: never;
             path?: never;
@@ -12423,6 +12458,8 @@ export interface operations {
             query?: {
                 /** @description The sale being edited (its items do not count as reserved) */
                 excludeSaleId?: number;
+                /** @description Conventional or Faisão Select stock */
+                line?: "conventional" | "select";
             };
             header?: never;
             path: {

@@ -49,7 +49,7 @@ function readLabel() {
       return
     }
   }
-  toast.add({ title: `${code} não é de nenhum produto desta venda (ou está sem saldo)`, color: 'warning' })
+  toast.add({ title: `${code} não serve para nenhum item desta venda`, description: 'É de outro produto, está sem saldo ou é da outra linha (Select × convencional).', color: 'warning' })
 }
 
 const shortTotal = computed(() => lines.value.filter(l => Number(l.shortfall) > 0))
@@ -94,6 +94,7 @@ async function confirm() {
             <div class="flex flex-wrap items-baseline justify-between gap-2">
               <p class="font-medium text-highlighted">
                 {{ l.productName }}
+                <UBadge v-if="l.line === 'select'" label="Faisão Select · só lote Select" color="success" variant="subtle" size="sm" class="ml-1 align-middle" />
               </p>
               <p class="text-sm text-muted">
                 {{ Number(l.quantity).toLocaleString('pt-BR') }} {{ l.unitLabel }}<template v-if="l.stockQuantity && l.unitLabel !== unit(l.stockUnit)">

@@ -242,6 +242,7 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
               <div class="min-w-0">
                 <p class="font-medium text-highlighted">
                   {{ it.productName }}
+                  <UBadge v-if="it.line === 'select'" label="Faisão Select" color="success" variant="subtle" size="sm" class="ml-1 align-middle" data-testid="sale-item-select" />
                 </p>
                 <p class="text-xs text-muted">
                   {{ qty(it.quantity) }} {{ it.unitLabel }} × {{ money(it.unitPrice) }}

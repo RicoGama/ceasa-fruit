@@ -6,7 +6,8 @@ useHead({ title: 'Preço do dia · CEASA Fruit' })
 
 // Preço do dia (api/internal/price): o preço de cada produto em cada forma de
 // vender. Muda todo dia; quando um dia não tem preço, as vendas usam o do
-// último dia que teve. Só muda quem tem prices.edit.
+// último dia que teve. Só muda quem tem prices.edit. Produto elegível à
+// Faisão Select tem um segundo preço, o da linha Select.
 
 const api = useApi()
 const auth = useAuthStore()
@@ -22,19 +23,32 @@ const { data, refresh, pending } = await useAsyncData('daily-prices', async () =
   return (data?.rows ?? []) as DailyPriceRow[]
 }, { watch: [date] })
 
+type Line = 'conventional' | 'select'
 const rowKey = (r: DailyPriceRow) => `${r.productId}/${r.unitKind}/${r.packagingId ?? ''}`
+const selKey = (r: DailyPriceRow) => `select:${rowKey(r)}`
 const edits = reactive<Record<string, number | null>>({})
 function resetEdits() {
   for (const k of Object.keys(edits)) delete edits[k]
-  for (const r of data.value ?? []) edits[rowKey(r)] = r.price != null ? Number(r.price) : null
+  for (const r of data.value ?? []) {
+    edits[rowKey(r)] = r.price != null ? Number(r.price) : null
+    if (r.selectEligible) edits[selKey(r)] = r.selectPrice != null ? Number(r.selectPrice) : null
+  }
 }
 watch(data, resetEdits, { immediate: true })
 
-const changed = computed(() => (data.value ?? []).filter((r) => {
-  const now = edits[rowKey(r)] ?? null
-  const was = r.price != null ? Number(r.price) : null
-  return now !== was
-}))
+// O que mudou: cada linha (convencional e Select) conta à parte.
+const changed = computed(() => {
+  const out: { r: DailyPriceRow, line: Line, key: string }[] = []
+  for (const r of data.value ?? []) {
+    const was = r.price != null ? Number(r.price) : null
+    if ((edits[rowKey(r)] ?? null) !== was) out.push({ r, line: 'conventional', key: rowKey(r) })
+    if (r.selectEligible) {
+      const wasSel = r.selectPrice != null ? Number(r.selectPrice) : null
+      if ((edits[selKey(r)] ?? null) !== wasSel) out.push({ r, line: 'select', key: selKey(r) })
+    }
+  }
+  return out
+})
 const dirty = computed(() => changed.value.length > 0)
 
 // Alguém publicou preço em outro aparelho: atualiza, a não ser que haja
@@ -66,10 +80,11 @@ const published = computed(() => (data.value ?? []).filter(r => r.price != null)
 
 const money = (s: string | number) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const shortDate = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-function variation(r: DailyPriceRow) {
-  const now = edits[rowKey(r)]
-  if (now == null || r.lastPrice == null || Number(r.lastPrice) === 0) return null
-  const pct = (now / Number(r.lastPrice) - 1) * 100
+function variation(r: DailyPriceRow, line: Line = 'conventional') {
+  const now = edits[line === 'select' ? selKey(r) : rowKey(r)]
+  const last = line === 'select' ? r.selectLastPrice : r.lastPrice
+  if (now == null || last == null || Number(last) === 0) return null
+  const pct = (now / Number(last) - 1) * 100
   if (Math.abs(pct) < 0.05) return null
   return { pct, label: `${pct > 0 ? '+' : ''}${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` }
 }
@@ -79,6 +94,7 @@ const unitText = (r: DailyPriceRow) => r.unitKind === 'kg' ? 'Quilo (kg)' : r.un
 function rowNote(r: DailyPriceRow) {
   const parts: string[] = []
   if (r.lastPrice) parts.push(`antes: ${money(r.lastPrice)} (${shortDate(r.lastDate!)})`)
+  if (r.selectLastPrice) parts.push(`Select antes: ${money(r.selectLastPrice)}`)
   if (r.updatedBy) parts.push(`publicado por ${r.updatedBy}`)
   return parts.join(' · ')
 }
@@ -92,6 +108,10 @@ function copyLast() {
       edits[k] = Number(r.lastPrice)
       n++
     }
+    if (r.selectEligible && edits[selKey(r)] == null && r.selectLastPrice != null) {
+      edits[selKey(r)] = Number(r.selectLastPrice)
+      n++
+    }
   }
   toast.add({ title: n ? `${n} ${n === 1 ? 'preço repetido' : 'preços repetidos'} do último dia` : 'Nada para repetir', color: n ? 'info' : 'neutral' })
 }
@@ -102,11 +122,12 @@ async function save() {
   const { data: res, error } = await api.PUT('/prices/daily', {
     body: {
       date: date.value,
-      prices: changed.value.map(r => ({
+      prices: changed.value.map(({ r, line, key }) => ({
         productId: r.productId,
         unitKind: r.unitKind,
         packagingId: r.packagingId ?? undefined,
-        price: edits[rowKey(r)] == null ? undefined : edits[rowKey(r)]!.toFixed(2),
+        line,
+        price: edits[key] == null ? undefined : edits[key]!.toFixed(2),
       })),
     },
   })
@@ -183,6 +204,20 @@ useUnsavedChangesGuard(() => dirty.value && !saving.value)
               <span v-if="variation(r)" class="text-xs font-medium" :class="variation(r)!.pct > 0 ? 'text-error' : 'text-success'">
                 {{ variation(r)!.label }}
               </span>
+              <template v-if="r.selectEligible">
+                <UBadge label="Select" color="success" variant="subtle" size="sm" class="ml-0 sm:ml-2" />
+                <MoneyInput
+                  v-model="edits[selKey(r)]"
+                  :disabled="!canEdit"
+                  placeholder="Sem preço"
+                  class="w-40"
+                  :aria-label="`Preço Faisão Select de ${g.name} por ${r.unitLabel}`"
+                  data-testid="select-price"
+                />
+                <span v-if="variation(r, 'select')" class="text-xs font-medium" :class="variation(r, 'select')!.pct > 0 ? 'text-error' : 'text-success'">
+                  {{ variation(r, 'select')!.label }}
+                </span>
+              </template>
               <span class="ml-auto text-xs text-muted">{{ rowNote(r) }}</span>
             </li>
           </ul>

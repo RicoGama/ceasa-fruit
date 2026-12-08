@@ -77,9 +77,9 @@ ORDER BY i.position;
 DELETE FROM sale_items WHERE sale_id = @sale_id;
 
 -- name: CreateSaleItem :exec
-INSERT INTO sale_items (sale_id, position, product_id, unit_kind, packaging_id, unit_label, quantity,
+INSERT INTO sale_items (sale_id, position, product_id, line, unit_kind, packaging_id, unit_label, quantity,
                         stock_quantity, unit_price, gross, discount, total, list_price)
-VALUES (@sale_id, @position, @product_id, @unit_kind, sqlc.narg('packaging_id'), @unit_label, @quantity,
+VALUES (@sale_id, @position, @product_id, @line, @unit_kind, sqlc.narg('packaging_id'), @unit_label, @quantity,
         sqlc.narg('stock_quantity'), @unit_price, @gross, @discount, @total, sqlc.narg('list_price'));
 
 -- name: ListSaleInstallments :many
@@ -94,7 +94,7 @@ VALUES (@sale_id, @number, @due_date, @amount, @method);
 
 -- name: GetSaleProduct :one
 -- O que a venda precisa saber do produto.
-SELECT id, name, variety, grade, stock_unit, nominal_weight_kg, sells_by_weight, active
+SELECT id, name, variety, grade, stock_unit, nominal_weight_kg, sells_by_weight, active, select_eligible
 FROM products WHERE id = @id;
 
 -- name: GetSalePackaging :one

@@ -216,6 +216,7 @@ type DailyPrice struct {
 	Price       money.Money
 	UpdatedBy   *int64
 	UpdatedAt   time.Time
+	Line        string
 }
 
 type DayColor struct {
@@ -650,6 +651,7 @@ type SaleItem struct {
 	Discount      money.Money
 	Total         money.Money
 	ListPrice     *money.Money
+	Line          string
 }
 
 type SaleItemLot struct {

@@ -243,6 +243,8 @@ type Querier interface {
 	// Multa e juros de atraso ---------------------------------------------------------
 	GetLateChargeRules(ctx context.Context) (GetLateChargeRulesRow, error)
 	GetLot(ctx context.Context, id int64) (GetLotRow, error)
+	// De que produto e linha é um lote (sem travar: só para a mensagem de erro).
+	GetLotLine(ctx context.Context, id int64) (GetLotLineRow, error)
 	// O próximo número (1 se a série ainda não tem sequência).
 	GetNextInvoiceNumber(ctx context.Context, arg GetNextInvoiceNumberParams) (int32, error)
 	// Caixa do turno -----------------------------------------------------------------
@@ -336,7 +338,7 @@ type Querier interface {
 	ListCompanyAccountOptions(ctx context.Context) ([]ListCompanyAccountOptionsRow, error)
 	ListCompanyBankAccounts(ctx context.Context) ([]ListCompanyBankAccountsRow, error)
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
-	// Os preços publicados num dia.
+	// Os preços publicados num dia (das duas linhas: convencional e Select).
 	ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([]ListDailyPricesOnRow, error)
 	// Cores do dia -------------------------------------------------------------------
 	ListDayColors(ctx context.Context) ([]ListDayColorsRow, error)
@@ -404,6 +406,7 @@ type Querier interface {
 	ListSaleLots(ctx context.Context, saleID int64) ([]ListSaleLotsRow, error)
 	ListSaleReceipts(ctx context.Context, saleID int64) ([]ListSaleReceiptsRow, error)
 	// Os itens da venda com a quantidade em estoque (para a baixa).
+	// Ordem: produto, linha (a mesma em que os lotes são travados).
 	ListSaleStockItems(ctx context.Context, saleID int64) ([]ListSaleStockItemsRow, error)
 	ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error)
 	ListSessionReceipts(ctx context.Context, sessionID *int64) ([]ListSessionReceiptsRow, error)
@@ -450,10 +453,10 @@ type Querier interface {
 	LockLoginEmail(ctx context.Context, email string) error
 	LockLot(ctx context.Context, id int64) (LockLotRow, error)
 	LockLots(ctx context.Context, ids []int64) ([]LockLotsRow, error)
-	// Trava os lotes convencionais com saldo de um produto (a venda ainda não
-	// tem item Select), sempre na ordem do id (assim duas separações ao mesmo
-	// tempo não se travam uma à outra).
-	LockProductLots(ctx context.Context, productID int64) ([]LockProductLotsRow, error)
+	// Trava os lotes com saldo de um produto numa linha (o item convencional sai
+	// de lote convencional; o Select, de lote Select), sempre na ordem do id
+	// (assim duas separações ao mesmo tempo não se travam uma à outra).
+	LockProductLots(ctx context.Context, arg LockProductLotsParams) ([]LockProductLotsRow, error)
 	LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error)
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).

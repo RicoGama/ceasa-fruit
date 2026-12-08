@@ -2,6 +2,7 @@ package sale
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -32,13 +33,14 @@ type PickingLine struct {
 	SaleItemID    int64              `json:"saleItemId"`
 	ProductID     int64              `json:"productId"`
 	ProductName   string             `json:"productName"`
+	Line          string             `json:"line" enum:"conventional,select" doc:"Faisão Select: only Select lots"`
 	UnitLabel     string             `json:"unitLabel"`
 	Quantity      quantity.Quantity  `json:"quantity"`
 	StockQuantity *quantity.Quantity `json:"stockQuantity" doc:"Empty = packaging that varies: no automatic stock withdrawal"`
 	StockUnit     string             `json:"stockUnit"`
 	Plan          []PickLot          `json:"plan" doc:"Suggested: the lots that expire first"`
 	Shortfall     quantity.Quantity  `json:"shortfall" doc:"Not in stock"`
-	Options       []PickLot          `json:"options" doc:"Every lot of the product with balance (to choose the one read on the label)"`
+	Options       []PickLot          `json:"options" doc:"Every lot of the product and line with balance (to choose the one read on the label)"`
 }
 
 type pickingOutput struct {
@@ -65,23 +67,25 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 		if err != nil {
 			return err
 		}
-		// Saldos por produto, compartilhados entre os itens do mesmo produto.
-		cands := map[int64][]stock.Candidate{}
+		// Saldos por produto e linha, compartilhados entre os itens iguais. O
+		// item Select só sai de lote Select; o convencional, de convencional.
+		key := func(pid int64, line string) string { return fmt.Sprintf("%d/%s", pid, line) }
+		cands := map[string][]stock.Candidate{}
 		info := map[int64]PickLot{}
 		units := map[int64]string{}
 		for _, it := range items {
-			if _, ok := cands[it.ProductID]; ok {
+			k := key(it.ProductID, it.Line)
+			if _, ok := cands[k]; ok {
 				continue
 			}
-			pid := it.ProductID
-			conventional := "conventional" // a venda ainda não tem item Select (parte 2)
-			rows, err := tx.ListLots(ctx, db.ListLotsParams{OnlyAvailable: true, ProductID: &pid, MaxRows: 200, Line: &conventional})
+			pid, line := it.ProductID, it.Line
+			rows, err := tx.ListLots(ctx, db.ListLotsParams{OnlyAvailable: true, ProductID: &pid, MaxRows: 200, Line: &line})
 			if err != nil {
 				return err
 			}
-			cands[pid] = []stock.Candidate{}
+			cands[k] = []stock.Candidate{}
 			for _, r := range rows {
-				cands[pid] = append(cands[pid], stock.Candidate{ID: r.ID, Balance: r.Balance, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn})
+				cands[k] = append(cands[k], stock.Candidate{ID: r.ID, Balance: r.Balance, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn})
 				sup := r.SupplierLegalName
 				if r.SupplierTradeName != nil && *r.SupplierTradeName != "" {
 					sup = *r.SupplierTradeName
@@ -94,12 +98,13 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 			}
 		}
 		for _, it := range items {
+			k := key(it.ProductID, it.Line)
 			ln := PickingLine{
-				SaleItemID: it.ID, ProductID: it.ProductID, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
+				SaleItemID: it.ID, ProductID: it.ProductID, Line: it.Line, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
 				UnitLabel: it.UnitLabel, Quantity: it.Quantity, StockQuantity: it.StockQuantity, StockUnit: units[it.ProductID],
 				Plan: []PickLot{}, Options: []PickLot{},
 			}
-			for _, c := range cands[it.ProductID] {
+			for _, c := range cands[k] {
 				o := info[c.ID]
 				o.Quantity = c.Balance
 				if c.Balance.IsPositive() {
@@ -107,14 +112,14 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 				}
 			}
 			if it.StockQuantity != nil {
-				takes, short := stock.Plan(cands[it.ProductID], *it.StockQuantity, nil)
+				takes, short := stock.Plan(cands[k], *it.StockQuantity, nil)
 				for _, t := range takes {
 					p := info[t.LotID]
 					p.Quantity = t.Quantity
 					ln.Plan = append(ln.Plan, p)
-					for i := range cands[it.ProductID] {
-						if cands[it.ProductID][i].ID == t.LotID {
-							cands[it.ProductID][i].Balance = cands[it.ProductID][i].Balance.Sub(t.Quantity)
+					for i := range cands[k] {
+						if cands[k][i].ID == t.LotID {
+							cands[k][i].Balance = cands[k][i].Balance.Sub(t.Quantity)
 						}
 					}
 				}

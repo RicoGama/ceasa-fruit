@@ -53,6 +53,7 @@ type SaleItem struct {
 	ID            int64              `json:"id"`
 	ProductID     int64              `json:"productId"`
 	ProductName   string             `json:"productName" example:"Banana prata (2ª)"`
+	Line          string             `json:"line" enum:"conventional,select" doc:"Faisão Select leaves only from Select lots"`
 	UnitKind      string             `json:"unitKind" enum:"stock,kg,packaging"`
 	PackagingID   *int64             `json:"packagingId"`
 	UnitLabel     string             `json:"unitLabel" example:"caixa"`
@@ -130,6 +131,7 @@ type SaleDetail struct {
 // SaleItemInput: um item como a tela manda.
 type SaleItemInput struct {
 	ProductID   int64             `json:"productId" minimum:"1"`
+	Line        string            `json:"line,omitempty" enum:"conventional,select" doc:"Faisão Select (only eligible products; leaves only from Select lots). Empty = conventional"`
 	UnitKind    string            `json:"unitKind" enum:"stock,kg,packaging" doc:"stock = the product's stock unit; kg = by weight (average weight); packaging = one of the product's packagings"`
 	PackagingID *int64            `json:"packagingId,omitempty" minimum:"1" doc:"Required when unitKind = packaging"`
 	Quantity    quantity.Quantity `json:"quantity"`
@@ -649,7 +651,7 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 	if err != nil {
 		return nil, err
 	}
-	quotes := map[int64]map[string]price.Quote{}
+	quotes := map[string]map[string]price.Quote{} // por produto e linha
 
 	// Itens.
 	for i, in := range f.Items {
@@ -663,6 +665,13 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 		}
 		if !prod.Active {
 			return nil, fieldError(loc+"productId", "this product is inactive", in.ProductID)
+		}
+		line := in.Line
+		if line == "" {
+			line = price.LineConventional
+		}
+		if line == price.LineSelect && !prod.SelectEligible {
+			return nil, fieldError(loc+"line", "this product is not Faisão Select eligible", in.ProductID)
 		}
 		var packQty *quantity.Quantity
 		label := price.UnitName(prod.StockUnit)
@@ -690,12 +699,13 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 		if err != nil {
 			return nil, fieldError(loc+"discount", err.Error(), in.Discount)
 		}
-		if _, ok := quotes[prod.ID]; !ok {
-			if quotes[prod.ID], err = price.ProductQuotes(ctx, tx, prod.ID, table, sold); err != nil {
+		qk := fmt.Sprintf("%d/%s", prod.ID, line)
+		if _, ok := quotes[qk]; !ok {
+			if quotes[qk], err = price.ProductQuotes(ctx, tx, prod.ID, table, sold, line); err != nil {
 				return nil, err
 			}
 		}
-		listPrice := quotes[prod.ID][price.Key(in.UnitKind, in.PackagingID)].Price
+		listPrice := quotes[qk][price.Key(in.UnitKind, in.PackagingID)].Price
 		listGross := gross
 		if listPrice != nil {
 			if listGross, err = listPrice.Times(in.Quantity); err != nil {
@@ -704,7 +714,7 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 		}
 		p.listBase = p.listBase.Add(max(listGross, gross))
 		p.items = append(p.items, db.CreateSaleItemParams{
-			Position: int16(i + 1), ProductID: prod.ID, UnitKind: in.UnitKind, PackagingID: in.PackagingID,
+			Position: int16(i + 1), ProductID: prod.ID, Line: line, UnitKind: in.UnitKind, PackagingID: in.PackagingID,
 			UnitLabel: label, Quantity: in.Quantity, StockQuantity: stockQty, UnitPrice: in.UnitPrice,
 			Gross: gross, Discount: in.Discount, Total: total, ListPrice: listPrice,
 		})
@@ -892,7 +902,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 	}
 	for _, it := range items {
 		out.Items = append(out.Items, SaleItem{
-			ID: it.ID, ProductID: it.ProductID, Lots: []SaleItemLot{}, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
+			ID: it.ID, ProductID: it.ProductID, Line: it.Line, Lots: []SaleItemLot{}, ProductName: productName(it.ProductName, it.ProductVariety, it.ProductGrade),
 			UnitKind: it.UnitKind, PackagingID: it.PackagingID, UnitLabel: it.UnitLabel, Quantity: it.Quantity,
 			StockQuantity: it.StockQuantity, UnitPrice: it.UnitPrice, ListPrice: it.ListPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
 		})

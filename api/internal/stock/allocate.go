@@ -21,7 +21,8 @@ type StockShortfall struct {
 
 // Allocate dá baixa no estoque dos itens da venda, na mesma transação da
 // mudança de situação. picks: o lote lido na etiqueta para um item (id do
-// item → id do lote); os outros saem do lote que vence primeiro. Item sem
+// item → id do lote); os outros saem do lote que vence primeiro. O item
+// Select só sai de lote Select; o convencional, de lote convencional. Item sem
 // quantidade em estoque (embalagem que varia) fica sem baixa. O que faltar
 // volta em shortfall: a venda sem estoque é permitida, com aviso.
 func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64]int64, by *int64) ([]StockShortfall, error) {
@@ -30,18 +31,19 @@ func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64
 		return nil, err
 	}
 	var shortfalls []StockShortfall
-	var lots map[int64]*Candidate // lotes travados do produto da vez
+	var lots map[int64]*Candidate // lotes travados do produto e da linha da vez
 	var order []int64
-	current := int64(-1)
+	current, currentLine := int64(-1), ""
 	for _, it := range items {
 		if it.StockQuantity == nil || !it.StockQuantity.IsPositive() {
 			continue
 		}
-		// Trava os lotes do produto uma vez, na ordem do id (produtos em ordem
-		// crescente): duas separações ao mesmo tempo não se travam.
-		if it.ProductID != current {
-			current = it.ProductID
-			rows, err := tx.LockProductLots(ctx, it.ProductID)
+		// Trava os lotes do produto (e da linha) uma vez, na ordem do id
+		// (produtos em ordem crescente, convencional antes de Select): duas
+		// separações ao mesmo tempo não se travam.
+		if it.ProductID != current || it.Line != currentLine {
+			current, currentLine = it.ProductID, it.Line
+			rows, err := tx.LockProductLots(ctx, db.LockProductLotsParams{ProductID: it.ProductID, Line: it.Line})
 			if err != nil {
 				return nil, err
 			}
@@ -54,6 +56,11 @@ func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64
 		var preferred *int64
 		if lot, ok := picks[it.ID]; ok {
 			if _, has := lots[lot]; !has {
+				if l, err := tx.GetLotLine(ctx, lot); err == nil && l.ProductID == it.ProductID && l.Line != it.Line {
+					return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
+						Location: "body.picks", Message: wrongLine(lot, it.Line), Value: lot,
+					})
+				}
 				return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
 					Location: "body.picks", Message: fmt.Sprintf("lot %s is not of this product or has no balance", Code(lot)), Value: lot,
 				})
@@ -112,4 +119,13 @@ func Release(ctx context.Context, tx postgres.Tx, saleID int64, by *int64) error
 		}
 	}
 	return tx.DeleteSaleLots(ctx, saleID)
+}
+
+// wrongLine: o lote lido é da outra linha (Select no item convencional ou o
+// contrário): a caixa Select não sai pelo preço normal.
+func wrongLine(lot int64, itemLine string) string {
+	if itemLine == "select" {
+		return fmt.Sprintf("lot %s is conventional, but the item is Faisão Select", Code(lot))
+	}
+	return fmt.Sprintf("lot %s is Faisão Select, but the item is conventional", Code(lot))
 }

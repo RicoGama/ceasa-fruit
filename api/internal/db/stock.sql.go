@@ -423,6 +423,23 @@ func (q *Queries) GetLot(ctx context.Context, id int64) (GetLotRow, error) {
 	return i, err
 }
 
+const getLotLine = `-- name: GetLotLine :one
+SELECT product_id, line FROM lots WHERE id = $1
+`
+
+type GetLotLineRow struct {
+	ProductID int64
+	Line      string
+}
+
+// De que produto e linha é um lote (sem travar: só para a mensagem de erro).
+func (q *Queries) GetLotLine(ctx context.Context, id int64) (GetLotLineRow, error) {
+	row := q.db.QueryRow(ctx, getLotLine, id)
+	var i GetLotLineRow
+	err := row.Scan(&i.ProductID, &i.Line)
+	return i, err
+}
+
 const getProductSelect = `-- name: GetProductSelect :one
 
 SELECT select_eligible, select_criteria FROM products WHERE id = $1
@@ -848,17 +865,19 @@ func (q *Queries) ListSaleLots(ctx context.Context, saleID int64) ([]ListSaleLot
 }
 
 const listSaleStockItems = `-- name: ListSaleStockItems :many
-SELECT id, product_id, stock_quantity, position FROM sale_items WHERE sale_id = $1 ORDER BY product_id, position
+SELECT id, product_id, line, stock_quantity, position FROM sale_items WHERE sale_id = $1 ORDER BY product_id, line, position
 `
 
 type ListSaleStockItemsRow struct {
 	ID            int64
 	ProductID     int64
+	Line          string
 	StockQuantity *quantity.Quantity
 	Position      int16
 }
 
 // Os itens da venda com a quantidade em estoque (para a baixa).
+// Ordem: produto, linha (a mesma em que os lotes são travados).
 func (q *Queries) ListSaleStockItems(ctx context.Context, saleID int64) ([]ListSaleStockItemsRow, error) {
 	rows, err := q.db.Query(ctx, listSaleStockItems, saleID)
 	if err != nil {
@@ -871,6 +890,7 @@ func (q *Queries) ListSaleStockItems(ctx context.Context, saleID int64) ([]ListS
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProductID,
+			&i.Line,
 			&i.StockQuantity,
 			&i.Position,
 		); err != nil {
@@ -993,10 +1013,15 @@ func (q *Queries) LockLots(ctx context.Context, ids []int64) ([]LockLotsRow, err
 
 const lockProductLots = `-- name: LockProductLots :many
 SELECT id, balance, received_on, expires_on, location_id
-FROM lots WHERE product_id = $1 AND balance > 0 AND line = 'conventional'
+FROM lots WHERE product_id = $1 AND balance > 0 AND line = $2
 ORDER BY id
 FOR UPDATE
 `
+
+type LockProductLotsParams struct {
+	ProductID int64
+	Line      string
+}
 
 type LockProductLotsRow struct {
 	ID         int64
@@ -1006,11 +1031,11 @@ type LockProductLotsRow struct {
 	LocationID int64
 }
 
-// Trava os lotes convencionais com saldo de um produto (a venda ainda não
-// tem item Select), sempre na ordem do id (assim duas separações ao mesmo
-// tempo não se travam uma à outra).
-func (q *Queries) LockProductLots(ctx context.Context, productID int64) ([]LockProductLotsRow, error) {
-	rows, err := q.db.Query(ctx, lockProductLots, productID)
+// Trava os lotes com saldo de um produto numa linha (o item convencional sai
+// de lote convencional; o Select, de lote Select), sempre na ordem do id
+// (assim duas separações ao mesmo tempo não se travam uma à outra).
+func (q *Queries) LockProductLots(ctx context.Context, arg LockProductLotsParams) ([]LockProductLotsRow, error) {
+	rows, err := q.db.Query(ctx, lockProductLots, arg.ProductID, arg.Line)
 	if err != nil {
 		return nil, err
 	}
@@ -1037,14 +1062,15 @@ func (q *Queries) LockProductLots(ctx context.Context, productID int64) ([]LockP
 
 const productAvailability = `-- name: ProductAvailability :one
 SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = $1::bigint AND l.balance > 0
-                    AND l.line = 'conventional'), 0)::quantity_amount AS balance,
+                    AND l.line = $2::text), 0)::quantity_amount AS balance,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = $1::bigint AND s.status = 'confirmed'
-                   AND s.id IS DISTINCT FROM $2::bigint), 0)::quantity_amount AS reserved
+                 WHERE i.product_id = $1::bigint AND i.line = $2::text AND s.status = 'confirmed'
+                   AND s.id IS DISTINCT FROM $3::bigint), 0)::quantity_amount AS reserved
 `
 
 type ProductAvailabilityParams struct {
 	ProductID     int64
+	Line          string
 	ExcludeSaleID *int64
 }
 
@@ -1054,7 +1080,7 @@ type ProductAvailabilityRow struct {
 }
 
 func (q *Queries) ProductAvailability(ctx context.Context, arg ProductAvailabilityParams) (ProductAvailabilityRow, error) {
-	row := q.db.QueryRow(ctx, productAvailability, arg.ProductID, arg.ExcludeSaleID)
+	row := q.db.QueryRow(ctx, productAvailability, arg.ProductID, arg.Line, arg.ExcludeSaleID)
 	var i ProductAvailabilityRow
 	err := row.Scan(&i.Balance, &i.Reserved)
 	return i, err

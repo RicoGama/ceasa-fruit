@@ -21,6 +21,7 @@ interface Row {
   product: PickedProduct | null
   info: ProductUnits | null
   unit: string // 'stock' | 'kg' | 'pk:<id>'
+  line: 'conventional' | 'select' // Faisão Select: preço próprio, sai só de lote Select
   quantity: number | null
   unitPrice: number | null
   discount: number | null
@@ -31,7 +32,7 @@ interface Row {
 
 const today = () => new Date().toLocaleDateString('sv-SE')
 let nextKey = 1
-const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', quantity: 1, unitPrice: null, discount: null, quotes: [], priceTouched: false, available: null })
+const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', line: 'conventional', quantity: 1, unitPrice: null, discount: null, quotes: [], priceTouched: false, available: null })
 
 const s = props.sale
 const form = reactive({
@@ -80,6 +81,13 @@ async function pickProduct(row: Row, p: PickedProduct | null) {
   row.product = p
   row.info = p ? await productInfo(p.id) : null
   row.unit = 'stock'
+  row.line = 'conventional'
+  row.priceTouched = false
+  await Promise.all([loadQuotes(row), loadAvailability(row)])
+}
+// Faisão Select: outro preço do dia e outro estoque (só os lotes Select).
+async function changeLine(row: Row, select: boolean) {
+  row.line = select ? 'select' : 'conventional'
   row.priceTouched = false
   await Promise.all([loadQuotes(row), loadAvailability(row)])
 }
@@ -89,7 +97,7 @@ async function loadAvailability(row: Row) {
   row.available = null
   if (!row.product) return
   const { data } = await api.GET('/stock/products/{id}/availability', {
-    params: { path: { id: row.product.id }, query: { excludeSaleId: props.sale?.id } },
+    params: { path: { id: row.product.id }, query: { excludeSaleId: props.sale?.id, line: row.line } },
   })
   row.available = data ? Number(data.available) : null
 }
@@ -105,7 +113,7 @@ function stockQty(row: Row): number | null {
 function stockHint(row: Row) {
   if (row.available == null || !row.info) return ''
   const u = stockUnitShort[row.info.stockUnit]
-  return `estoque: ${row.available.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${u} disponíveis`
+  return `${row.line === 'select' ? 'estoque Select' : 'estoque'}: ${row.available.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} ${u} disponíveis`
 }
 const overStock = (row: Row) => {
   const q = stockQty(row)
@@ -119,7 +127,7 @@ const credit = ref<CustomerCredit | null>(null) // limite e o que o cliente deve
 async function loadQuotes(row: Row) {
   if (!row.product) return void (row.quotes = [])
   const { data } = await api.GET('/prices/quote', {
-    params: { query: { productId: row.product.id, customerId: form.customerId ?? undefined, date: props.sale?.soldAt.slice(0, 10) } },
+    params: { query: { productId: row.product.id, customerId: form.customerId ?? undefined, date: props.sale?.soldAt.slice(0, 10), line: row.line } },
   })
   row.quotes = data?.items ?? []
   priceTable.value = data?.priceTable ?? null
@@ -152,8 +160,8 @@ function typePrice(row: Row, v: number | null) {
 // "Tabela R$ 99,00 (preço do dia R$ 110,00 de 29/11)"
 function priceHint(row: Row) {
   const q = quoteOf(row)
-  if (!q || q.price == null) return row.product ? 'Sem preço publicado' : ''
-  let s = `${priceSourceLabels[q.source]}: ${brl(cents(Number(q.price)))}`
+  if (!q || q.price == null) return row.product ? (row.line === 'select' ? 'Sem preço Select publicado' : 'Sem preço publicado') : ''
+  let s = `${row.line === 'select' ? `${priceSourceLabels[q.source]} Select` : priceSourceLabels[q.source]}: ${brl(cents(Number(q.price)))}`
   if (q.source !== 'daily' && q.dailyPrice != null) s += ` (dia ${brl(cents(Number(q.dailyPrice)))})`
   if (q.dailyDate && q.dailyDate !== (props.sale?.soldAt.slice(0, 10) ?? today())) {
     s += ` · último publicado em ${new Date(`${q.dailyDate}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`
@@ -187,6 +195,7 @@ if (s) {
     product: { id: it.productId, displayName: it.productName },
     info: await productInfo(it.productId),
     unit: joinUnit(it.unitKind, it.packagingId),
+    line: it.line,
     quantity: Number(it.quantity),
     unitPrice: Number(it.unitPrice),
     discount: Number(it.discount) || null,
@@ -319,6 +328,7 @@ async function save() {
     notes: form.notes.trim() || undefined,
     items: filled.map(r => ({
       productId: r.product!.id,
+      line: r.line,
       unitKind: (r.unit.startsWith('pk:') ? 'packaging' : r.unit) as 'stock' | 'kg' | 'packaging',
       packagingId: r.unit.startsWith('pk:') ? Number(r.unit.slice(3)) : undefined,
       quantity: String(r.quantity),
@@ -436,7 +446,8 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
             <li
               v-for="(row, i) in rows"
               :key="row.key"
-              class="grid grid-cols-12 gap-2 rounded-xl border border-default bg-default p-3"
+              class="grid grid-cols-12 gap-2 rounded-xl border bg-default p-3"
+              :class="row.line === 'select' ? 'border-success/60 ring-1 ring-success/30' : 'border-default'"
               data-testid="sale-row"
             >
               <div class="col-span-12 lg:col-span-4">
@@ -474,6 +485,15 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
                   </p>
                 </div>
                 <div class="flex items-center gap-2">
+                  <USwitch
+                    v-if="row.info?.selectEligible"
+                    :model-value="row.line === 'select'"
+                    label="Faisão Select"
+                    color="success"
+                    size="sm"
+                    data-testid="sale-row-select"
+                    @update:model-value="changeLine(row, $event)"
+                  />
                   <span class="font-semibold text-highlighted" data-testid="row-total">{{ brl(rowTotal(row)) }}</span>
                   <UButton v-if="rows.length > 1" icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" aria-label="Tirar item" @click="rows.splice(i, 1)" />
                 </div>

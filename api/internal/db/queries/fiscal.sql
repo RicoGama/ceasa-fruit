@@ -94,7 +94,7 @@ SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_regi
 FROM parties p LEFT JOIN cities ci ON ci.id = p.city_id WHERE p.id = @id;
 
 -- name: ListInvoiceSaleItems :many
-SELECT i.id, i.position, i.product_id, i.unit_kind, i.unit_label, i.quantity, i.unit_price, i.gross, i.discount, i.total,
+SELECT i.id, i.position, i.product_id, i.line, i.unit_kind, i.unit_label, i.quantity, i.unit_price, i.gross, i.discount, i.total,
        pr.name, pr.variety, pr.grade, pr.stock_unit, pr.ncm, pr.cest, pr.origin, pr.tax_group_id,
        tg.name AS tax_group_name
 FROM sale_items i

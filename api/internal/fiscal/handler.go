@@ -701,8 +701,12 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 	notValidated := map[string]bool{}
 	unsupported := map[string]bool{}
 	for _, it := range items {
+		desc := productName(it.Name, it.Variety, it.Grade)
+		if it.Line == "select" {
+			desc += " - Faisão Select" // a linha Select aparece na nota
+		}
 		ln := db.CreateInvoiceItemParams{
-			Position: it.Position, ProductID: it.ProductID, Description: productName(it.Name, it.Variety, it.Grade),
+			Position: it.Position, ProductID: it.ProductID, Description: desc,
 			Ncm: it.Ncm, Cest: it.Cest, Origin: it.Origin, Unit: Unit(it.UnitKind, it.StockUnit, it.UnitLabel),
 			Quantity: it.Quantity, UnitPrice: it.UnitPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
 		}

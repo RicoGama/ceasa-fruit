@@ -123,16 +123,17 @@ func (q *Queries) CreateSaleInstallment(ctx context.Context, arg CreateSaleInsta
 }
 
 const createSaleItem = `-- name: CreateSaleItem :exec
-INSERT INTO sale_items (sale_id, position, product_id, unit_kind, packaging_id, unit_label, quantity,
+INSERT INTO sale_items (sale_id, position, product_id, line, unit_kind, packaging_id, unit_label, quantity,
                         stock_quantity, unit_price, gross, discount, total, list_price)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $13)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12, $13, $14)
 `
 
 type CreateSaleItemParams struct {
 	SaleID        int64
 	Position      int16
 	ProductID     int64
+	Line          string
 	UnitKind      string
 	PackagingID   *int64
 	UnitLabel     string
@@ -150,6 +151,7 @@ func (q *Queries) CreateSaleItem(ctx context.Context, arg CreateSaleItemParams) 
 		arg.SaleID,
 		arg.Position,
 		arg.ProductID,
+		arg.Line,
 		arg.UnitKind,
 		arg.PackagingID,
 		arg.UnitLabel,
@@ -323,7 +325,7 @@ func (q *Queries) GetSalePackaging(ctx context.Context, id int64) (GetSalePackag
 }
 
 const getSaleProduct = `-- name: GetSaleProduct :one
-SELECT id, name, variety, grade, stock_unit, nominal_weight_kg, sells_by_weight, active
+SELECT id, name, variety, grade, stock_unit, nominal_weight_kg, sells_by_weight, active, select_eligible
 FROM products WHERE id = $1
 `
 
@@ -336,6 +338,7 @@ type GetSaleProductRow struct {
 	NominalWeightKg *quantity.Quantity
 	SellsByWeight   bool
 	Active          bool
+	SelectEligible  bool
 }
 
 // O que a venda precisa saber do produto.
@@ -351,6 +354,7 @@ func (q *Queries) GetSaleProduct(ctx context.Context, id int64) (GetSaleProductR
 		&i.NominalWeightKg,
 		&i.SellsByWeight,
 		&i.Active,
+		&i.SelectEligible,
 	)
 	return i, err
 }
@@ -389,7 +393,7 @@ func (q *Queries) ListSaleInstallments(ctx context.Context, saleID int64) ([]Sal
 }
 
 const listSaleItems = `-- name: ListSaleItems :many
-SELECT i.id, i.sale_id, i.position, i.product_id, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.stock_quantity, i.unit_price, i.gross, i.discount, i.total, i.list_price, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
+SELECT i.id, i.sale_id, i.position, i.product_id, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.stock_quantity, i.unit_price, i.gross, i.discount, i.total, i.list_price, i.line, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
 FROM sale_items i JOIN products pr ON pr.id = i.product_id
 WHERE i.sale_id = $1
 ORDER BY i.position
@@ -410,6 +414,7 @@ type ListSaleItemsRow struct {
 	Discount       money.Money
 	Total          money.Money
 	ListPrice      *money.Money
+	Line           string
 	ProductName    string
 	ProductVariety *string
 	ProductGrade   *string
@@ -439,6 +444,7 @@ func (q *Queries) ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleIt
 			&i.Discount,
 			&i.Total,
 			&i.ListPrice,
+			&i.Line,
 			&i.ProductName,
 			&i.ProductVariety,
 			&i.ProductGrade,

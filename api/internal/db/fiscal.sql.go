@@ -726,7 +726,7 @@ func (q *Queries) ListInvoiceItems(ctx context.Context, invoiceID int64) ([]Invo
 }
 
 const listInvoiceSaleItems = `-- name: ListInvoiceSaleItems :many
-SELECT i.id, i.position, i.product_id, i.unit_kind, i.unit_label, i.quantity, i.unit_price, i.gross, i.discount, i.total,
+SELECT i.id, i.position, i.product_id, i.line, i.unit_kind, i.unit_label, i.quantity, i.unit_price, i.gross, i.discount, i.total,
        pr.name, pr.variety, pr.grade, pr.stock_unit, pr.ncm, pr.cest, pr.origin, pr.tax_group_id,
        tg.name AS tax_group_name
 FROM sale_items i
@@ -739,6 +739,7 @@ type ListInvoiceSaleItemsRow struct {
 	ID           int64
 	Position     int16
 	ProductID    int64
+	Line         string
 	UnitKind     string
 	UnitLabel    string
 	Quantity     quantity.Quantity
@@ -770,6 +771,7 @@ func (q *Queries) ListInvoiceSaleItems(ctx context.Context, saleID int64) ([]Lis
 			&i.ID,
 			&i.Position,
 			&i.ProductID,
+			&i.Line,
 			&i.UnitKind,
 			&i.UnitLabel,
 			&i.Quantity,

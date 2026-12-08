@@ -2,7 +2,7 @@
 
 -- name: ListPriceProducts :many
 -- Produtos ativos para a grade do preço do dia.
-SELECT p.id, p.name, p.variety, p.grade, p.category, p.stock_unit, p.nominal_weight_kg, p.sells_by_weight
+SELECT p.id, p.name, p.variety, p.grade, p.category, p.stock_unit, p.nominal_weight_kg, p.sells_by_weight, p.select_eligible
 FROM products p
 WHERE p.active
   AND (sqlc.narg('search')::text IS NULL
@@ -16,8 +16,8 @@ WHERE product_id = ANY (@product_ids::bigint[])
 ORDER BY product_id, lower(name);
 
 -- name: ListDailyPricesOn :many
--- Os preços publicados num dia.
-SELECT d.product_id, d.unit_kind, d.packaging_id, d.price, d.updated_at, u.name AS updated_by_name
+-- Os preços publicados num dia (das duas linhas: convencional e Select).
+SELECT d.product_id, d.line, d.unit_kind, d.packaging_id, d.price, d.updated_at, u.name AS updated_by_name
 FROM daily_prices d
 LEFT JOIN users u ON u.id = d.updated_by
 WHERE d.price_date = @price_date;
@@ -25,22 +25,22 @@ WHERE d.price_date = @price_date;
 -- name: ListLatestPricesBefore :many
 -- O último preço de cada produto/forma antes do dia (o "de ontem", ou o
 -- último que houve).
-SELECT DISTINCT ON (d.product_id, d.unit_kind, coalesce(d.packaging_id, 0))
-       d.product_id, d.unit_kind, d.packaging_id, d.price, d.price_date
+SELECT DISTINCT ON (d.product_id, d.line, d.unit_kind, coalesce(d.packaging_id, 0))
+       d.product_id, d.line, d.unit_kind, d.packaging_id, d.price, d.price_date
 FROM daily_prices d
 WHERE d.price_date < @price_date
-ORDER BY d.product_id, d.unit_kind, coalesce(d.packaging_id, 0), d.price_date DESC;
+ORDER BY d.product_id, d.line, d.unit_kind, coalesce(d.packaging_id, 0), d.price_date DESC;
 
 -- name: UpsertDailyPrice :exec
-INSERT INTO daily_prices (price_date, product_id, unit_kind, packaging_id, price, updated_by)
-VALUES (@price_date, @product_id, @unit_kind, sqlc.narg('packaging_id'), @price, sqlc.narg('updated_by'))
-ON CONFLICT (product_id, unit_kind, coalesce(packaging_id, 0), price_date)
+INSERT INTO daily_prices (price_date, product_id, line, unit_kind, packaging_id, price, updated_by)
+VALUES (@price_date, @product_id, @line, @unit_kind, sqlc.narg('packaging_id'), @price, sqlc.narg('updated_by'))
+ON CONFLICT (product_id, line, unit_kind, coalesce(packaging_id, 0), price_date)
 DO UPDATE SET price = EXCLUDED.price, updated_by = EXCLUDED.updated_by, updated_at = now()
 WHERE daily_prices.price IS DISTINCT FROM EXCLUDED.price;
 
 -- name: DeleteDailyPrice :exec
 DELETE FROM daily_prices
-WHERE price_date = @price_date AND product_id = @product_id AND unit_kind = @unit_kind
+WHERE price_date = @price_date AND product_id = @product_id AND line = @line AND unit_kind = @unit_kind
   AND coalesce(packaging_id, 0) = coalesce(sqlc.narg('packaging_id')::bigint, 0);
 
 -- name: ListEffectiveDailyPrices :many
@@ -49,7 +49,7 @@ WHERE price_date = @price_date AND product_id = @product_id AND unit_kind = @uni
 SELECT DISTINCT ON (d.unit_kind, coalesce(d.packaging_id, 0))
        d.unit_kind, d.packaging_id, d.price, d.price_date
 FROM daily_prices d
-WHERE d.product_id = @product_id AND d.price_date <= @price_date
+WHERE d.product_id = @product_id AND d.line = @line AND d.price_date <= @price_date
 ORDER BY d.unit_kind, coalesce(d.packaging_id, 0), d.price_date DESC;
 
 -- Tabelas de preço --------------------------------------------------------------

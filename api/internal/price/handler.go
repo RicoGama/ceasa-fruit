@@ -35,6 +35,11 @@ type DailyPriceRow struct {
 	UpdatedBy   *string      `json:"updatedBy"`
 	LastPrice   *money.Money `json:"lastPrice" doc:"Last price before the date"`
 	LastDate    *string      `json:"lastDate" format:"date"`
+	// Faisão Select: só nos produtos elegíveis.
+	SelectEligible  bool         `json:"selectEligible"`
+	SelectPrice     *money.Money `json:"selectPrice" doc:"Faisão Select price on the date"`
+	SelectLastPrice *money.Money `json:"selectLastPrice"`
+	SelectLastDate  *string      `json:"selectLastDate" format:"date"`
 }
 
 // DailyPriceInput: um preço a gravar. Preço vazio apaga o preço do dia.
@@ -42,6 +47,7 @@ type DailyPriceInput struct {
 	ProductID   int64        `json:"productId" minimum:"1"`
 	UnitKind    string       `json:"unitKind" enum:"stock,kg,packaging"`
 	PackagingID *int64       `json:"packagingId,omitempty" minimum:"1"`
+	Line        string       `json:"line,omitempty" enum:"conventional,select" doc:"Empty = conventional"`
 	Price       *money.Money `json:"price,omitempty" doc:"Empty = remove the price of this day"`
 }
 
@@ -149,6 +155,7 @@ type quoteInput struct {
 	ProductID  int64  `query:"productId" minimum:"1" required:"true"`
 	CustomerID int64  `query:"customerId" minimum:"0"`
 	Date       string `query:"date" format:"date" doc:"Empty = today"`
+	Line       string `query:"line" enum:"conventional,select" default:"conventional" doc:"Faisão Select has its own daily price"`
 }
 
 type quoteOutput struct {
@@ -268,9 +275,22 @@ func (h *handler) saveDaily(ctx context.Context, in *saveDailyInput) (*dailyOutp
 			if _, err := checkForm(ctx, tx, p.ProductID, p.UnitKind, p.PackagingID, loc); err != nil {
 				return err
 			}
+			line := p.Line
+			if line == "" {
+				line = LineConventional
+			}
+			if line == LineSelect {
+				prod, err := tx.GetSaleProduct(ctx, p.ProductID)
+				if err != nil {
+					return err
+				}
+				if !prod.SelectEligible {
+					return fieldError(loc+"line", "this product is not Faisão Select eligible", p.ProductID)
+				}
+			}
 			if p.Price == nil {
 				if err := tx.DeleteDailyPrice(ctx, db.DeleteDailyPriceParams{
-					PriceDate: date, ProductID: p.ProductID, UnitKind: p.UnitKind, PackagingID: p.PackagingID,
+					PriceDate: date, ProductID: p.ProductID, Line: line, UnitKind: p.UnitKind, PackagingID: p.PackagingID,
 				}); err != nil {
 					return err
 				}
@@ -280,7 +300,7 @@ func (h *handler) saveDaily(ctx context.Context, in *saveDailyInput) (*dailyOutp
 				return fieldError(loc+"price", "price cannot be negative", *p.Price)
 			}
 			if err := tx.UpsertDailyPrice(ctx, db.UpsertDailyPriceParams{
-				PriceDate: date, ProductID: p.ProductID, UnitKind: p.UnitKind, PackagingID: p.PackagingID,
+				PriceDate: date, ProductID: p.ProductID, Line: line, UnitKind: p.UnitKind, PackagingID: p.PackagingID,
 				Price: *p.Price, UpdatedBy: actor(ctx),
 			}); err != nil {
 				return err
@@ -324,7 +344,10 @@ func (h *handler) quote(ctx context.Context, in *quoteInput) (*quoteOutput, erro
 		if table != nil {
 			out.Body.PriceTable = &table.Name
 		}
-		quotes, err := ProductQuotes(ctx, tx, prod.ID, table, date)
+		if in.Line == LineSelect && !prod.SelectEligible {
+			return fieldError("query.line", "this product is not Faisão Select eligible", prod.ID)
+		}
+		quotes, err := ProductQuotes(ctx, tx, prod.ID, table, date, in.Line)
 		if err != nil {
 			return err
 		}
@@ -528,7 +551,7 @@ func grid(ctx context.Context, tx postgres.Tx, date time.Time, search *string) (
 	}
 	todayBy := map[string]db.ListDailyPricesOnRow{}
 	for _, d := range today {
-		todayBy[fmt.Sprintf("%d/%s", d.ProductID, Key(d.UnitKind, d.PackagingID))] = d
+		todayBy[fmt.Sprintf("%s/%d/%s", d.Line, d.ProductID, Key(d.UnitKind, d.PackagingID))] = d
 	}
 	last, err := tx.ListLatestPricesBefore(ctx, date)
 	if err != nil {
@@ -536,21 +559,30 @@ func grid(ctx context.Context, tx postgres.Tx, date time.Time, search *string) (
 	}
 	lastBy := map[string]db.ListLatestPricesBeforeRow{}
 	for _, d := range last {
-		lastBy[fmt.Sprintf("%d/%s", d.ProductID, Key(d.UnitKind, d.PackagingID))] = d
+		lastBy[fmt.Sprintf("%s/%d/%s", d.Line, d.ProductID, Key(d.UnitKind, d.PackagingID))] = d
 	}
 	rows := []DailyPriceRow{}
 	for _, p := range products {
 		name := productName(p.Name, p.Variety, p.Grade)
 		for _, f := range forms(p.StockUnit, p.SellsByWeight, byProduct[p.ID]) {
-			r := DailyPriceRow{ProductID: p.ID, ProductName: name, Category: p.Category, UnitKind: f.kind, PackagingID: f.packagingID, UnitLabel: f.label}
+			r := DailyPriceRow{ProductID: p.ID, ProductName: name, Category: p.Category, UnitKind: f.kind, PackagingID: f.packagingID, UnitLabel: f.label,
+				SelectEligible: p.SelectEligible}
 			k := fmt.Sprintf("%d/%s", p.ID, Key(f.kind, f.packagingID))
-			if d, ok := todayBy[k]; ok {
+			if d, ok := todayBy[LineConventional+"/"+k]; ok {
 				pr, at := d.Price, d.UpdatedAt
 				r.Price, r.UpdatedAt, r.UpdatedBy = &pr, &at, d.UpdatedByName
 			}
-			if d, ok := lastBy[k]; ok {
+			if d, ok := lastBy[LineConventional+"/"+k]; ok {
 				pr, s := d.Price, d.PriceDate.Format(time.DateOnly)
 				r.LastPrice, r.LastDate = &pr, &s
+			}
+			if d, ok := todayBy[LineSelect+"/"+k]; ok {
+				pr := d.Price
+				r.SelectPrice = &pr
+			}
+			if d, ok := lastBy[LineSelect+"/"+k]; ok {
+				pr, s := d.Price, d.PriceDate.Format(time.DateOnly)
+				r.SelectLastPrice, r.SelectLastDate = &pr, &s
 			}
 			rows = append(rows, r)
 		}

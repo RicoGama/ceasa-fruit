@@ -5,6 +5,7 @@ export interface ProductUnits {
   sellsByWeight: boolean
   nominalWeightKg: string | null
   shelfLifeDays: number | null
+  selectEligible: boolean // pode ser vendido como Faisão Select
   packagings: { id: number, name: string, quantity: string | null }[]
 }
 
@@ -22,6 +23,7 @@ export function useProductUnits() {
       sellsByWeight: data.sellsByWeight,
       nominalWeightKg: data.nominalWeightKg ?? null,
       shelfLifeDays: data.shelfLifeDays ?? null,
+      selectEligible: !!data.selectEligible,
       packagings: (data.packagings ?? []).map(p => ({ id: p.id, name: p.name, quantity: p.quantity ?? null })),
     }
     cache.set(id, info)

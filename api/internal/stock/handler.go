@@ -193,8 +193,9 @@ type productsOutput struct {
 }
 
 type availabilityInput struct {
-	ID            int64 `path:"id"`
-	ExcludeSaleID int64 `query:"excludeSaleId" minimum:"0" doc:"The sale being edited (its items do not count as reserved)"`
+	ID            int64  `path:"id"`
+	ExcludeSaleID int64  `query:"excludeSaleId" minimum:"0" doc:"The sale being edited (its items do not count as reserved)"`
+	Line          string `query:"line" enum:"conventional,select" default:"conventional" doc:"Conventional or Faisão Select stock"`
 }
 
 type availabilityOutput struct {
@@ -332,7 +333,7 @@ func (h *handler) availability(ctx context.Context, in *availabilityInput) (*ava
 	}
 	out := &availabilityOutput{}
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		a, err := tx.ProductAvailability(ctx, db.ProductAvailabilityParams{ProductID: in.ID, ExcludeSaleID: exclude})
+		a, err := tx.ProductAvailability(ctx, db.ProductAvailabilityParams{ProductID: in.ID, Line: in.Line, ExcludeSaleID: exclude})
 		out.Body.Balance, out.Body.Reserved, out.Body.Available = a.Balance, a.Reserved, a.Balance.Sub(a.Reserved)
 		return err
 	})

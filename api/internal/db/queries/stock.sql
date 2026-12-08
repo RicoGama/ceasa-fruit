@@ -74,11 +74,11 @@ JOIN parties p ON p.id = e.supplier_id
 WHERE l.id = @id;
 
 -- name: LockProductLots :many
--- Trava os lotes convencionais com saldo de um produto (a venda ainda não
--- tem item Select), sempre na ordem do id (assim duas separações ao mesmo
--- tempo não se travam uma à outra).
+-- Trava os lotes com saldo de um produto numa linha (o item convencional sai
+-- de lote convencional; o Select, de lote Select), sempre na ordem do id
+-- (assim duas separações ao mesmo tempo não se travam uma à outra).
 SELECT id, balance, received_on, expires_on, location_id
-FROM lots WHERE product_id = @product_id AND balance > 0 AND line = 'conventional'
+FROM lots WHERE product_id = @product_id AND balance > 0 AND line = @line
 ORDER BY id
 FOR UPDATE;
 
@@ -132,9 +132,9 @@ ORDER BY (count(l.id) = 0), min(l.expires_on) NULLS LAST, lower(pr.name);
 
 -- name: ProductAvailability :one
 SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = sqlc.arg('product_id')::bigint AND l.balance > 0
-                    AND l.line = 'conventional'), 0)::quantity_amount AS balance,
+                    AND l.line = sqlc.arg('line')::text), 0)::quantity_amount AS balance,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = sqlc.arg('product_id')::bigint AND s.status = 'confirmed'
+                 WHERE i.product_id = sqlc.arg('product_id')::bigint AND i.line = sqlc.arg('line')::text AND s.status = 'confirmed'
                    AND s.id IS DISTINCT FROM sqlc.narg('exclude_sale_id')::bigint), 0)::quantity_amount AS reserved;
 
 -- Baixa da venda ---------------------------------------------------------------------
@@ -157,7 +157,8 @@ DELETE FROM sale_item_lots WHERE sale_item_id IN (SELECT id FROM sale_items WHER
 
 -- name: ListSaleStockItems :many
 -- Os itens da venda com a quantidade em estoque (para a baixa).
-SELECT id, product_id, stock_quantity, position FROM sale_items WHERE sale_id = @sale_id ORDER BY product_id, position;
+-- Ordem: produto, linha (a mesma em que os lotes são travados).
+SELECT id, product_id, line, stock_quantity, position FROM sale_items WHERE sale_id = @sale_id ORDER BY product_id, line, position;
 
 -- name: AuditLotNames :many
 SELECT l.id, ('Lote L' || l.id || ' · ' || pr.name)::text AS name
@@ -227,3 +228,7 @@ ORDER BY c.created_at, c.id;
 -- name: GetSelectLotOfRead :one
 -- O lote Select de um lote de origem (só leitura, para mostrar).
 SELECT id, balance FROM lots WHERE parent_lot_id = @parent_lot_id;
+
+-- name: GetLotLine :one
+-- De que produto e linha é um lote (sem travar: só para a mensagem de erro).
+SELECT product_id, line FROM lots WHERE id = @id;

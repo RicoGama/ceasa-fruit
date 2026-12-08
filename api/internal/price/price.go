@@ -15,6 +15,12 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 )
 
+// Linhas de produto: a convencional e a Faisão Select (preço do dia próprio).
+const (
+	LineConventional = "conventional"
+	LineSelect       = "select"
+)
+
 // De onde veio o preço sugerido.
 const (
 	SourceDaily = "daily"       // preço do dia
@@ -95,12 +101,13 @@ func LoadTable(ctx context.Context, s Store, id *int64) (*db.PriceTable, error) 
 	return &t, nil
 }
 
-// ProductQuotes: o preço sugerido de cada forma de vender o produto, por Key.
-// Ordem: preço próprio da tabela do cliente; senão o preço do dia (o do
+// ProductQuotes: o preço sugerido de cada forma de vender o produto, por Key,
+// numa linha (convencional ou Select). Ordem: preço próprio da tabela do
+// cliente (só na linha convencional); senão o preço do dia da linha (o do
 // próprio dia ou o do último dia que teve) com o ajuste da tabela.
-func ProductQuotes(ctx context.Context, s Store, productID int64, table *db.PriceTable, date time.Time) (map[string]Quote, error) {
+func ProductQuotes(ctx context.Context, s Store, productID int64, table *db.PriceTable, date time.Time, line string) (map[string]Quote, error) {
 	out := map[string]Quote{}
-	daily, err := s.ListEffectiveDailyPrices(ctx, db.ListEffectiveDailyPricesParams{ProductID: productID, PriceDate: date})
+	daily, err := s.ListEffectiveDailyPrices(ctx, db.ListEffectiveDailyPricesParams{ProductID: productID, Line: line, PriceDate: date})
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +124,7 @@ func ProductQuotes(ctx context.Context, s Store, productID int64, table *db.Pric
 		q.Price = &v
 		out[Key(d.UnitKind, d.PackagingID)] = q
 	}
-	if table != nil {
+	if table != nil && line == LineConventional {
 		own, err := s.ListPriceTableProductItems(ctx, db.ListPriceTableProductItemsParams{PriceTableID: table.ID, ProductID: productID})
 		if err != nil {
 			return nil, err

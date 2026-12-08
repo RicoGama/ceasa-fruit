@@ -3558,6 +3558,14 @@
       "DailyPriceInput": {
         "additionalProperties": false,
         "properties": {
+          "line": {
+            "description": "Empty = conventional",
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
           "packagingId": {
             "format": "int64",
             "minimum": 1,
@@ -3637,6 +3645,32 @@
             ],
             "type": "string"
           },
+          "selectEligible": {
+            "type": "boolean"
+          },
+          "selectLastDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "selectLastPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "selectPrice": {
+            "description": "Faisão Select price on the date",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
           "unitKind": {
             "enum": [
               "stock",
@@ -3676,7 +3710,11 @@
           "updatedAt",
           "updatedBy",
           "lastPrice",
-          "lastDate"
+          "lastDate",
+          "selectEligible",
+          "selectPrice",
+          "selectLastPrice",
+          "selectLastDate"
         ],
         "type": "object"
       },
@@ -7519,8 +7557,16 @@
       "PickingLine": {
         "additionalProperties": false,
         "properties": {
+          "line": {
+            "description": "Faisão Select: only Select lots",
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
           "options": {
-            "description": "Every lot of the product with balance (to choose the one read on the label)",
+            "description": "Every lot of the product and line with balance (to choose the one read on the label)",
             "items": {
               "$ref": "#/components/schemas/PickLot"
             },
@@ -7579,6 +7625,7 @@
           "saleItemId",
           "productId",
           "productName",
+          "line",
           "unitLabel",
           "quantity",
           "stockQuantity",
@@ -10925,6 +10972,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "line": {
+            "description": "Faisão Select leaves only from Select lots",
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
           "listPrice": {
             "description": "Price list at the time of the sale (daily price with the customer's table)",
             "examples": [
@@ -11016,6 +11071,7 @@
           "id",
           "productId",
           "productName",
+          "line",
           "unitKind",
           "packagingId",
           "unitLabel",
@@ -11040,6 +11096,14 @@
               "1234.56"
             ],
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "line": {
+            "description": "Faisão Select (only eligible products; leaves only from Select lots). Empty = conventional",
+            "enum": [
+              "conventional",
+              "select"
+            ],
             "type": "string"
           },
           "packagingId": {
@@ -20269,6 +20333,21 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Faisão Select has its own daily price",
+            "explode": false,
+            "in": "query",
+            "name": "line",
+            "schema": {
+              "default": "conventional",
+              "description": "Faisão Select has its own daily price",
+              "enum": [
+                "conventional",
+                "select"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -23046,6 +23125,21 @@
               "format": "int64",
               "minimum": 0,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Conventional or Faisão Select stock",
+            "explode": false,
+            "in": "query",
+            "name": "line",
+            "schema": {
+              "default": "conventional",
+              "description": "Conventional or Faisão Select stock",
+              "enum": [
+                "conventional",
+                "select"
+              ],
+              "type": "string"
             }
           }
         ],
