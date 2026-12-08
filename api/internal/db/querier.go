@@ -53,6 +53,7 @@ type Querier interface {
 	// Soma 1 na versão sem conferir (ações que não vêm de um formulário, como
 	// inativar): quem estiver com a tela aberta recebe 409 ao salvar.
 	BumpPartyVersion(ctx context.Context, id int64) error
+	CancelPalletMovement(ctx context.Context, arg CancelPalletMovementParams) (int64, error)
 	CancelWebOrder(ctx context.Context, arg CancelWebOrderParams) (int64, error)
 	// Os números do topo da tela (todos os atrasados, independente do período).
 	CardSettlementTotals(ctx context.Context, arg CardSettlementTotalsParams) (CardSettlementTotalsRow, error)
@@ -117,6 +118,7 @@ type Querier interface {
 	CreateInvoiceItem(ctx context.Context, arg CreateInvoiceItemParams) error
 	// Lotes ---------------------------------------------------------------------------
 	CreateLot(ctx context.Context, arg CreateLotParams) (int64, error)
+	CreatePalletMovement(ctx context.Context, arg CreatePalletMovementParams) (int64, error)
 	// @nome é atalho do sqlc para sqlc.arg('nome'); sqlc.narg = pode ser NULL.
 	CreateParty(ctx context.Context, arg CreatePartyParams) (int64, error)
 	CreatePartyContact(ctx context.Context, arg CreatePartyContactParams) error
@@ -245,6 +247,7 @@ type Querier interface {
 	GetNextInvoiceNumber(ctx context.Context, arg GetNextInvoiceNumberParams) (int32, error)
 	// Caixa do turno -----------------------------------------------------------------
 	GetOpenCashSession(ctx context.Context, userID int64) (CashSession, error)
+	GetPalletMovement(ctx context.Context, id int64) (GetPalletMovementRow, error)
 	// Pessoa pelo CPF/CNPJ, com os papéis que ela já tem. Usado ao cadastrar um
 	// cliente que já é fornecedor (ou o contrário): aproveita o mesmo cadastro.
 	GetPartyByDocument(ctx context.Context, document *string) (GetPartyByDocumentRow, error)
@@ -269,6 +272,7 @@ type Querier interface {
 	GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxDiscountRow, error)
 	GetSale(ctx context.Context, id int64) (GetSaleRow, error)
 	GetSaleCustomer(ctx context.Context, id int64) (GetSaleCustomerRow, error)
+	GetSaleForPallets(ctx context.Context, id int64) (GetSaleForPalletsRow, error)
 	GetSalePackaging(ctx context.Context, id int64) (GetSalePackagingRow, error)
 	// O que a venda precisa saber do produto.
 	GetSaleProduct(ctx context.Context, id int64) (GetSaleProductRow, error)
@@ -361,6 +365,7 @@ type Querier interface {
 	ListLotMovements(ctx context.Context, lotID int64) ([]ListLotMovementsRow, error)
 	// Lotes com o produto, o fornecedor e o local. only_available = só com saldo.
 	ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsRow, error)
+	ListPalletMovements(ctx context.Context, arg ListPalletMovementsParams) ([]ListPalletMovementsRow, error)
 	// Contas bancárias, com o banco da lista do Banco Central.
 	ListPartyBankAccounts(ctx context.Context, partyID *int64) ([]ListPartyBankAccountsRow, error)
 	ListPartyContacts(ctx context.Context, partyID int64) ([]PartyContact, error)
@@ -457,6 +462,12 @@ type Querier interface {
 	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
+	// Controle de pallets (internal/pallet).
+	// Saldo por cliente/fornecedor (sem os cancelados). with_customer: pallets
+	// nossos com o cliente; owed_supplier: pallets que devemos ao fornecedor.
+	PalletBalances(ctx context.Context, partyID *int64) ([]PalletBalancesRow, error)
+	// O cadastro é cliente? fornecedor?
+	PalletPartyRoles(ctx context.Context, partyID int64) (PalletPartyRolesRow, error)
 	// O que falta pagar e quanto já venceu (vendas não canceladas).
 	PortalOpenTotals(ctx context.Context, arg PortalOpenTotalsParams) (PortalOpenTotalsRow, error)
 	ProductAvailability(ctx context.Context, arg ProductAvailabilityParams) (ProductAvailabilityRow, error)

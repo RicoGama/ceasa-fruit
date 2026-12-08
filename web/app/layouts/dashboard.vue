@@ -28,6 +28,7 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
     : []),
   ...(auth.can('stock.view') ? [{ label: 'Estoque por lote', icon: 'i-lucide-package', to: '/app/stock', exact: true }] : []),
   ...(auth.can('stock.edit') ? [{ label: 'Entrada de mercadoria', icon: 'i-lucide-package-plus', to: '/app/stock/entries/new' }] : []),
+  ...(auth.can('stock.view') ? [{ label: 'Pallets', icon: 'i-lucide-layers', to: '/app/stock/pallets' }] : []),
   { label: 'Compras e vendas', icon: 'i-lucide-chart-column', ...soon },
   { label: 'Diagnóstico operacional', icon: 'i-lucide-clipboard-check', ...soon },
 ])

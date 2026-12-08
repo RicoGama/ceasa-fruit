@@ -67,7 +67,7 @@ func TestIntegrationBoxAnswers(t *testing.T) {
 	if _, out := sale(seller, http.StatusUnprocessableEntity, "boleto", true); !strings.Contains(out, "overdue installments (500.00)") {
 		t.Fatalf("blocked: %s", out)
 	}
-	sale(seller, http.StatusCreated, "pix", false)                // à vista passa
+	sale(seller, http.StatusCreated, "pix", false)                 // à vista passa
 	override, _ := sale(admin, http.StatusCreated, "boleto", true) // o gerente libera
 	var by *int64
 	if err := env.pool.QueryRow(ctx, "SELECT credit_override_by FROM sales WHERE id = $1", override.ID).Scan(&by); err != nil || by == nil {

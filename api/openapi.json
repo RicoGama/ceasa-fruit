@@ -564,6 +564,42 @@
         ],
         "type": "object"
       },
+      "BalancesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/BalancesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PalletBalance"
+            },
+            "type": "array"
+          },
+          "owedSuppliers": {
+            "description": "Total we owe suppliers",
+            "format": "int32",
+            "type": "integer"
+          },
+          "withCustomers": {
+            "description": "Total of our pallets with customers",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "withCustomers",
+          "owedSuppliers"
+        ],
+        "type": "object"
+      },
       "BankAccount": {
         "additionalProperties": false,
         "properties": {
@@ -1056,6 +1092,29 @@
           "phone",
           "email",
           "source"
+        ],
+        "type": "object"
+      },
+      "CancelInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CancelInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -2302,6 +2361,61 @@
             "readOnly": true,
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "lent",
+              "returned",
+              "received",
+              "given_back"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "occurredOn": {
+            "description": "Empty = today",
+            "format": "date",
+            "type": "string"
+          },
+          "partyId": {
+            "description": "Customer (lent, returned) or supplier (received, given_back); with saleId it can be left empty",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quantity": {
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "saleId": {
+            "description": "The sale the pallets went with (lent/returned)",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "CreateInputBody2": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateInputBody2.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
           "account": {
             "description": "Account with check digit, e.g. 12345-6",
             "maxLength": 25,
@@ -2381,13 +2495,13 @@
         ],
         "type": "object"
       },
-      "CreateInputBody2": {
+      "CreateInputBody3": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/CreateInputBody2.json"
+              "https://example.com/schemas/CreateInputBody3.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -2483,13 +2597,13 @@
         ],
         "type": "object"
       },
-      "CreateInputBody3": {
+      "CreateInputBody4": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/CreateInputBody3.json"
+              "https://example.com/schemas/CreateInputBody4.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -2526,13 +2640,13 @@
         ],
         "type": "object"
       },
-      "CreateInputBody4": {
+      "CreateInputBody5": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/CreateInputBody4.json"
+              "https://example.com/schemas/CreateInputBody5.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -6737,6 +6851,30 @@
         ],
         "type": "object"
       },
+      "MovementsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MovementsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PalletMovement"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "OffSiteProduct": {
         "additionalProperties": false,
         "properties": {
@@ -6873,6 +7011,148 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "PalletBalance": {
+        "additionalProperties": false,
+        "properties": {
+          "lastMovementOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "owedSupplier": {
+            "description": "Pallets we owe the supplier",
+            "format": "int32",
+            "type": "integer"
+          },
+          "partyId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "partyName": {
+            "type": "string"
+          },
+          "withCustomer": {
+            "description": "Our pallets that are with the customer",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "partyId",
+          "partyName",
+          "withCustomer",
+          "owedSupplier",
+          "lastMovementOn"
+        ],
+        "type": "object"
+      },
+      "PalletMovement": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PalletMovement.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "lent",
+              "returned",
+              "received",
+              "given_back"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurredOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "partyId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "partyName": {
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "saleId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "partyId",
+          "partyName",
+          "kind",
+          "quantity",
+          "occurredOn",
+          "saleId",
+          "saleNumber",
+          "notes",
+          "createdBy",
+          "createdAt",
+          "cancelledAt",
+          "cancelledBy",
+          "cancelReason"
         ],
         "type": "object"
       },
@@ -16157,7 +16437,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInputBody1"
+                "$ref": "#/components/schemas/CreateInputBody2"
               }
             }
           },
@@ -18228,6 +18508,240 @@
         ]
       }
     },
+    "/pallets/balances": {
+      "get": {
+        "operationId": "list-pallet-balances",
+        "parameters": [
+          {
+            "description": "Only this customer or supplier",
+            "explode": false,
+            "in": "query",
+            "name": "partyId",
+            "schema": {
+              "description": "Only this customer or supplier",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalancesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Pallet balance of each customer and supplier",
+        "tags": [
+          "Pallets"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
+    "/pallets/movements": {
+      "get": {
+        "operationId": "list-pallet-movements",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "partyId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "saleId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Pallet movements, newest first (cancelled ones included)",
+        "tags": [
+          "Pallets"
+        ],
+        "x-permissions": [
+          "stock.view",
+          "sales.view"
+        ]
+      },
+      "post": {
+        "operationId": "create-pallet-movement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PalletMovement"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Record pallets going out with a customer, coming back, or from/to a supplier",
+        "tags": [
+          "Pallets"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/pallets/movements/{id}/cancel": {
+      "post": {
+        "operationId": "cancel-pallet-movement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PalletMovement"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cancel a wrong movement (it is never deleted)",
+        "tags": [
+          "Pallets"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
     "/parties/by-document/{document}": {
       "get": {
         "description": "Used before registering a supplier or customer: if the person already exists, the screen offers to reuse it.",
@@ -19020,7 +19534,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInputBody3"
+                "$ref": "#/components/schemas/CreateInputBody4"
               }
             }
           },
@@ -20755,7 +21269,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInputBody2"
+                "$ref": "#/components/schemas/CreateInputBody3"
               }
             }
           },
@@ -21224,7 +21738,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateInputBody4"
+                "$ref": "#/components/schemas/CreateInputBody5"
               }
             }
           },

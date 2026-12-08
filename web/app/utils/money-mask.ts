@@ -1,13 +1,18 @@
 // Máscara de dinheiro no estilo banco: os dígitos entram pela direita e os
 // centavos aparecem sempre. Digitar 1, 5, 0, 0, 0, 0 mostra 0,01 → 0,15 →
 // 1,50 → 15,00 → 150,00 → 1.500,00. Apagar tira o último dígito; apagar
-// tudo deixa o campo vazio. Colar "1.500,50" dá 1.500,50.
+// tudo deixa o campo vazio. Colar "1.500,50" dá 1.500,50. Digitar só zeros
+// dá 0,00 (zero é um valor: gaveta vazia, multa dispensada); apagar a partir
+// de 0,00 esvazia o campo.
 
 const MAX_DIGITS = 14 // até 999.999.999.999,99
 
-export function maskMoney(raw: string): string {
-  const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_DIGITS)
-  if (!digits) return ''
+// prev: o texto antes desta digitação (para saber se foi apagar).
+export function maskMoney(raw: string, prev = ''): string {
+  const all = raw.replace(/\D/g, '')
+  if (!all) return ''
+  const digits = all.replace(/^0+/, '').slice(0, MAX_DIGITS)
+  if (!digits) return raw.length < prev.length ? '' : '0,00'
   const padded = digits.padStart(3, '0')
   const int = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   return `${int},${padded.slice(-2)}`

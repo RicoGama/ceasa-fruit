@@ -113,6 +113,7 @@ export const auditTableLabels: Record<string, string> = {
   card_acquirers: 'Maquininha de cartão',
   card_fee_rates: 'Taxa da maquininha',
   cash_registers: 'Balcão',
+  pallet_movements: 'Pallets',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -429,7 +430,7 @@ const enumLabels: Record<string, Record<string, string>> = {
   tax_regime: taxRegimeLabels,
   // "kind" existe no veículo e no local de estoque; os valores não se repetem
   // (fora "other", que é "Outro" nos dois).
-  kind: { ...vehicleKindLabels, ...stockLocationKindLabels, ...checkMovementLabels, ...stockMovementLabels },
+  kind: { ...vehicleKindLabels, ...stockLocationKindLabels, ...checkMovementLabels, ...stockMovementLabels, ...palletKindLabels },
   reason: lossReasonLabels,
   account_type: bankAccountTypeLabels,
 }

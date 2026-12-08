@@ -437,3 +437,17 @@ export const webOrderStatusColors = {
   rejected: 'error',
   cancelled: 'neutral',
 } as const
+
+// Controle de pallets (api/internal/pallet).
+export const palletKindLabels = {
+  lent: 'Saiu com o cliente',
+  returned: 'Voltou do cliente',
+  received: 'Veio do fornecedor',
+  given_back: 'Devolvido ao fornecedor',
+} as const
+export const palletKindColors = {
+  lent: 'warning',
+  returned: 'success',
+  received: 'info',
+  given_back: 'neutral',
+} as const

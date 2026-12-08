@@ -863,6 +863,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallets/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pallet balance of each customer and supplier */
+        get: operations["list-pallet-balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallets/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pallet movements, newest first (cancelled ones included) */
+        get: operations["list-pallet-movements"];
+        put?: never;
+        /** Record pallets going out with a customer, coming back, or from/to a supplier */
+        post: operations["create-pallet-movement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallets/movements/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a wrong movement (it is never deleted) */
+        post: operations["cancel-pallet-movement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/parties/by-document/{document}": {
         parameters: {
             query?: never;
@@ -2351,6 +2403,25 @@ export interface components {
              */
             reserved: string;
         };
+        BalancesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BalancesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PalletBalance"][];
+            /**
+             * Format: int32
+             * @description Total we owe suppliers
+             */
+            owedSuppliers: number;
+            /**
+             * Format: int32
+             * @description Total of our pallets with customers
+             */
+            withCustomers: number;
+        };
         BankAccount: {
             /** @enum {string} */
             accountType: "checking" | "savings" | "payment";
@@ -2508,6 +2579,15 @@ export interface components {
             status: string;
             /** @description Nome fantasia */
             tradeName: string | null;
+        };
+        CancelInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CancelInputBody.json
+             */
+            readonly $schema?: string;
+            reason: string;
         };
         CardSettlementIn: {
             /**
@@ -2963,6 +3043,34 @@ export interface components {
              * @example https://example.com/schemas/CreateInputBody1.json
              */
             readonly $schema?: string;
+            /** @enum {string} */
+            kind: "lent" | "returned" | "received" | "given_back";
+            notes?: string;
+            /**
+             * Format: date
+             * @description Empty = today
+             */
+            occurredOn?: string;
+            /**
+             * Format: int64
+             * @description Customer (lent, returned) or supplier (received, given_back); with saleId it can be left empty
+             */
+            partyId?: number;
+            /** Format: int32 */
+            quantity: number;
+            /**
+             * Format: int64
+             * @description The sale the pallets went with (lent/returned)
+             */
+            saleId?: number;
+        };
+        CreateInputBody2: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateInputBody2.json
+             */
+            readonly $schema?: string;
             /** @description Account with check digit, e.g. 12345-6 */
             account: string;
             /**
@@ -2996,11 +3104,11 @@ export interface components {
             /** Format: int64 */
             partyId?: number;
         };
-        CreateInputBody2: {
+        CreateInputBody3: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CreateInputBody2.json
+             * @example https://example.com/schemas/CreateInputBody3.json
              */
             readonly $schema?: string;
             /** @enum {string} */
@@ -3044,11 +3152,11 @@ export interface components {
              */
             webOrderId?: number;
         };
-        CreateInputBody3: {
+        CreateInputBody4: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CreateInputBody3.json
+             * @example https://example.com/schemas/CreateInputBody4.json
              */
             readonly $schema?: string;
             /** @enum {string} */
@@ -3061,11 +3169,11 @@ export interface components {
             items: components["schemas"]["WebOrderItemInput"][];
             notes?: string;
         };
-        CreateInputBody4: {
+        CreateInputBody5: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/CreateInputBody4.json
+             * @example https://example.com/schemas/CreateInputBody5.json
              */
             readonly $schema?: string;
             /** @description Shown on the site (empty = true) */
@@ -4621,6 +4729,15 @@ export interface components {
             kind: "supply" | "withdrawal";
             reason: string;
         };
+        MovementsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MovementsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PalletMovement"][];
+        };
         OffSiteProduct: {
             /** @description Product category (fruit, vegetable, leafy, egg, other) */
             category: string;
@@ -4679,6 +4796,54 @@ export interface components {
              * @example 12.5
              */
             quantity?: string;
+        };
+        PalletBalance: {
+            /** Format: date */
+            lastMovementOn: string;
+            /**
+             * Format: int32
+             * @description Pallets we owe the supplier
+             */
+            owedSupplier: number;
+            /** Format: int64 */
+            partyId: number;
+            partyName: string;
+            /**
+             * Format: int32
+             * @description Our pallets that are with the customer
+             */
+            withCustomer: number;
+        };
+        PalletMovement: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PalletMovement.json
+             */
+            readonly $schema?: string;
+            cancelReason: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelledBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "lent" | "returned" | "received" | "given_back";
+            notes: string | null;
+            /** Format: date */
+            occurredOn: string;
+            /** Format: int64 */
+            partyId: number;
+            partyName: string;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: int64 */
+            saleId: number | null;
+            /** Format: int64 */
+            saleNumber: number | null;
         };
         PartyMatch: {
             /**
@@ -8275,7 +8440,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInputBody1"];
+                "application/json": components["schemas"]["CreateInputBody2"];
             };
         };
         responses: {
@@ -9546,6 +9711,139 @@ export interface operations {
             };
         };
     };
+    "list-pallet-balances": {
+        parameters: {
+            query?: {
+                /** @description Only this customer or supplier */
+                partyId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalancesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-pallet-movements": {
+        parameters: {
+            query?: {
+                partyId?: number;
+                saleId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-pallet-movement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInputBody1"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalletMovement"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "cancel-pallet-movement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PalletMovement"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-party-by-document": {
         parameters: {
             query?: never;
@@ -10067,7 +10365,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInputBody3"];
+                "application/json": components["schemas"]["CreateInputBody4"];
             };
         };
         responses: {
@@ -11048,7 +11346,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInputBody2"];
+                "application/json": components["schemas"]["CreateInputBody3"];
             };
         };
         responses: {
@@ -11339,7 +11637,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateInputBody4"];
+                "application/json": components["schemas"]["CreateInputBody5"];
             };
         };
         responses: {

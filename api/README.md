@@ -805,6 +805,20 @@ critérios e vira Select.
 - **Ainda não:** desconto no recebimento e o boleto pela API do Itaú (emissão
   e baixa automática): esperam a carteira, o convênio e o acesso (4.4).
 
+## Controle de pallets
+
+`internal/pallet` (migration `00040`; resposta 1.12 do box: hoje é uma planilha
+do líder da logística). Cada movimentação é uma linha em `pallet_movements`:
+
+- cliente: `lent` (saiu com o cliente, pode apontar a venda) e `returned` (voltou);
+- fornecedor: `received` (veio do fornecedor) e `given_back` (devolvemos).
+
+O saldo é a soma das não canceladas: quantos pallets nossos estão com cada
+cliente e quantos devemos a cada fornecedor (`GET /pallets/balances`).
+Lançamento errado é cancelado com o motivo, nunca apagado. Ver: `stock.view`
+(as movimentações de uma venda, também `sales.view`); lançar e cancelar:
+`stock.edit`. Na tela: Comercial → Pallets, e "Lançar pallets" na venda.
+
 ## Preços (vendas, etapa 2)
 
 `internal/price` (migration `00023`): o preço do dia e as tabelas de preço.

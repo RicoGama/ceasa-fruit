@@ -47,6 +47,7 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/settings\/card-fees$/, [home, admin, { label: 'Maquininhas e taxas' }]],
   [/^\/app\/sales\/?$/, [home, { label: 'Comercial' }, { label: 'Vendas e pedidos' }]],
   [/^\/app\/stock\/?$/, [home, { label: 'Comercial' }, { label: 'Estoque por lote' }]],
+  [/^\/app\/stock\/pallets$/, [home, { label: 'Comercial' }, { label: 'Pallets' }]],
   [/^\/app\/stock\/entries\/new$/, [home, { label: 'Estoque por lote', to: '/app/stock' }, { label: 'Entrada de mercadoria' }]],
   [/^\/app\/stock\/entries\/[^/]+$/, [home, { label: 'Estoque por lote', to: '/app/stock' }, { label: 'Entrada' }]],
   [/^\/app\/sales\/prices$/, [home, { label: 'Comercial' }, { label: 'Preço do dia' }]],

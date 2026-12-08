@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Invoice, Receipt, SaleDetail } from '~/types'
+import type { Invoice, PalletMovement, Receipt, SaleDetail } from '~/types'
 import type { InstallmentToReceive } from '~/components/finance/ReceiveDialog.vue'
 
 // Detalhe de uma venda: itens, pagamento e os botões do que pode acontecer
@@ -25,7 +25,20 @@ async function load() {
   sale.value = (s.data ?? null) as SaleDetail | null
   receipts.value = (r.data?.items ?? []) as Receipt[]
   invoice.value = (n.data?.invoice ?? null) as Invoice | null
+  loadPallets()
 }
+
+// --- Pallets que saíram com a venda (e voltaram) -------------------------------------------
+const pallets = ref<PalletMovement[]>([])
+const palletOpen = ref(false)
+const canPallets = computed(() => auth.can('stock.edit') && !!sale.value?.customer && sale.value.status !== 'cancelled')
+async function loadPallets() {
+  if (!props.saleId || !(auth.can('stock.view') || auth.can('sales.view'))) return
+  const { data } = await api.GET('/pallets/movements', { params: { query: { saleId: props.saleId, limit: 50 } } })
+  pallets.value = (data?.items ?? []) as PalletMovement[]
+}
+const palletsOut = computed(() => pallets.value.filter(m => !m.cancelledAt)
+  .reduce((n, m) => n + (m.kind === 'lent' ? m.quantity : m.kind === 'returned' ? -m.quantity : 0), 0))
 
 // --- Nota fiscal ---------------------------------------------------------------------
 const invoiceOpen = ref(false)
@@ -311,6 +324,22 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
           </div>
         </div>
 
+        <!-- Pallets -->
+        <div v-if="pallets.length || canPallets" data-testid="sale-pallets">
+          <div class="mb-1 flex items-center justify-between gap-2">
+            <p class="text-sm font-medium text-highlighted">
+              Pallets<span v-if="pallets.length" class="font-normal text-muted"> · {{ palletsOut > 0 ? `${palletsOut} com o cliente` : 'todos voltaram' }}</span>
+            </p>
+            <UButton v-if="canPallets" label="Lançar pallets" size="xs" icon="i-lucide-layers" color="neutral" variant="outline" data-testid="sale-pallet-new" @click="palletOpen = true" />
+          </div>
+          <ul v-if="pallets.length" class="divide-y divide-default text-sm">
+            <li v-for="m in pallets" :key="m.id" class="flex items-center justify-between gap-2 py-1" :class="m.cancelledAt ? 'text-muted line-through' : ''">
+              <span>{{ date(m.occurredOn) }} · {{ palletKindLabels[m.kind].toLowerCase() }}</span>
+              <span class="font-medium">{{ m.quantity }}</span>
+            </li>
+          </ul>
+        </div>
+
         <!-- Recebimentos -->
         <div v-if="receipts.length">
           <p class="mb-2 text-sm font-medium text-highlighted">
@@ -350,6 +379,11 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
         </div>
       </div>
       <FinanceReceiveDialog v-model:open="receiveOpen" :installment="toReceive" @received="load" />
+      <StockPalletDialog
+        v-model:open="palletOpen"
+        :preset="sale ? { kind: 'lent', saleId: sale.id, saleNumber: sale.number, party: sale.customer ? { id: sale.customer.id, name: sale.customer.name } : null } : null"
+        @saved="loadPallets"
+      />
       <FiscalInvoicePanel v-model:open="invoiceOpen" :invoice-id="invoice?.id ?? null" @changed="(i) => invoice = i" />
       <SalesSeparateDialog v-model:open="separateOpen" :sale="sale" :action="separateAction" @done="separated" />
     </template>

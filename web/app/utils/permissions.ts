@@ -74,7 +74,7 @@ export const permissionGroups = [
     resources: [
       {
         label: 'Estoque por lote',
-        description: 'Lotes, saldos e validade. Editar: dar entrada de mercadoria, registrar perda, contar e trocar o lote de local',
+        description: 'Lotes, saldos, validade e pallets. Editar: dar entrada de mercadoria, registrar perda, contar, trocar o lote de local e lançar pallets',
         actions: [
           { permission: 'stock.view', label: 'Ver' },
           { permission: 'stock.edit', label: 'Dar entrada e movimentar' },

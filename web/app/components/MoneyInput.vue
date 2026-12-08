@@ -18,7 +18,7 @@ watch(model, (v) => {
 // Os dígitos entram pela direita (estilo banco): o cursor fica sempre no fim.
 function onInput(e: Event) {
   const el = e.target as HTMLInputElement
-  const masked = maskMoney(el.value)
+  const masked = maskMoney(el.value, text.value)
   text.value = masked
   el.value = masked // o Vue não repinta se o texto formatado não mudou
   el.setSelectionRange(masked.length, masked.length)

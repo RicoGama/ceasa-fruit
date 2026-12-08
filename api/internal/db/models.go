@@ -404,6 +404,21 @@ type Lot struct {
 	ParentLotID *int64
 }
 
+type PalletMovement struct {
+	ID           int64
+	PartyID      int64
+	Kind         string
+	Quantity     int32
+	OccurredOn   time.Time
+	SaleID       *int64
+	Notes        *string
+	CreatedBy    *int64
+	CreatedAt    time.Time
+	CancelledAt  *time.Time
+	CancelledBy  *int64
+	CancelReason *string
+}
+
 type Party struct {
 	ID                int64
 	PersonType        string
