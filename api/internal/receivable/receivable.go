@@ -47,6 +47,8 @@ type Receivable struct {
 	PaidAmount   money.Money         `json:"paidAmount"`
 	Remaining    money.Money         `json:"remaining"`
 	Method       string              `json:"method" enum:"cash,pix,card,boleto,check,credit" doc:"Planned payment method"`
+	LateFee      *money.Money        `json:"lateFee,omitempty" doc:"Overdue boleto: late fee if paid today"`
+	Interest     *money.Money        `json:"interest,omitempty" doc:"Overdue boleto: interest if paid today"`
 	PaidAt       *time.Time          `json:"paidAt"`
 	State        string              `json:"state" enum:"open,overdue,paid"`
 }
@@ -64,7 +66,10 @@ type Receipt struct {
 	ID                int64        `json:"id"`
 	InstallmentID     int64        `json:"installmentId"`
 	InstallmentNumber int16        `json:"installmentNumber"`
-	Amount            money.Money  `json:"amount"`
+	Amount            money.Money  `json:"amount" doc:"What pays the installment (without late fee and interest)"`
+	LateFee           money.Money  `json:"lateFee"`
+	Interest          money.Money  `json:"interest"`
+	Total             money.Money  `json:"total" doc:"Amount + late fee + interest: what the customer paid"`
 	Method            string       `json:"method" enum:"cash,pix,card,check,boleto,transfer"`
 	ReceivedOn        string       `json:"receivedOn" format:"date"`
 	CheckID           *int64       `json:"checkId"`
@@ -147,7 +152,9 @@ type receiptsOutput struct {
 type receiveInput struct {
 	ID   int64 `path:"id" doc:"Installment id"`
 	Body struct {
-		Amount     money.Money        `json:"amount"`
+		Amount     money.Money        `json:"amount" doc:"What pays the installment"`
+		LateFee    money.Money        `json:"lateFee,omitempty" doc:"Late fee charged on top (only after the due date)"`
+		Interest   money.Money        `json:"interest,omitempty" doc:"Interest charged on top (only after the due date)"`
 		Method     string             `json:"method" enum:"cash,pix,card,check,boleto,transfer"`
 		ReceivedOn string             `json:"receivedOn,omitempty" format:"date" doc:"Empty = today"`
 		CheckID    *int64             `json:"checkId,omitempty" minimum:"1" doc:"Method check: a check already registered"`
@@ -210,6 +217,8 @@ func Register(api huma.API, database postgres.DB) {
 	}, auth.SalesView, auth.CustomersView, auth.ReceivablesView), h.credit)
 
 	registerCash(api, h)
+	registerLateCharges(api, h)
+	registerRegisters(api, h)
 }
 
 func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) {
@@ -250,8 +259,21 @@ func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) 
 		if err != nil {
 			return err
 		}
+		rules, err := LoadLateChargeRules(ctx, tx)
+		if err != nil {
+			return err
+		}
 		for _, r := range rows {
-			out.Body.Items = append(out.Body.Items, fromRow(r, today))
+			it := fromRow(r, today)
+			// Boleto vencido: a multa e os juros se pagar hoje (o caixa pode mudar ou dispensar).
+			if it.State == "overdue" && it.Method == "boleto" {
+				fee, interest, err := rules.For(it.Remaining, r.DueDate, today)
+				if err != nil {
+					return err
+				}
+				it.LateFee, it.Interest = &fee, &interest
+			}
+			out.Body.Items = append(out.Body.Items, it)
 		}
 		if out.Body.Total, err = tx.CountReceivables(ctx, db.CountReceivablesParams{
 			DueState: state, Today: today, CustomerID: customer, DueFrom: from, DueTo: to, Search: search,
@@ -303,6 +325,11 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 	if !b.Amount.IsPositive() {
 		return nil, fieldError("body.amount", "amount must be positive", b.Amount)
 	}
+	if b.LateFee.IsNegative() || b.Interest.IsNegative() {
+		return nil, fieldError("body.lateFee", "late fee and interest cannot be negative", b.LateFee)
+	}
+	// O que o cliente paga: a parcela + multa + juros.
+	total := b.Amount.Add(b.LateFee).Add(b.Interest)
 	if b.Method == "check" && b.CheckID == nil && b.Check == nil {
 		return nil, fieldError("body.check", "inform the check", nil)
 	}
@@ -344,6 +371,9 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 		if b.Amount > remaining {
 			return fieldError("body.amount", fmt.Sprintf("amount above what is left to receive (%s)", remaining), b.Amount)
 		}
+		if (b.LateFee.IsPositive() || b.Interest.IsPositive()) && !on.After(inst.DueDate) {
+			return fieldError("body.lateFee", "late fee and interest only after the due date", b.LateFee)
+		}
 
 		// Caixa: dinheiro entra no caixa aberto de quem recebe; quem só opera
 		// caixa recebe sempre nele.
@@ -379,12 +409,12 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 			if err != nil {
 				return err
 			}
-			if used.Add(b.Amount) > c.Amount {
+			if used.Add(total) > c.Amount {
 				return fieldError("body.amount", fmt.Sprintf("the check has only %s left to use", c.Amount.Sub(used)), b.Amount)
 			}
 			checkID = b.CheckID
 		case b.Check != nil:
-			if b.Check.Amount < b.Amount {
+			if b.Check.Amount < total {
 				return fieldError("body.check.amount", "the check is smaller than the amount received", b.Check.Amount)
 			}
 			id, err := check.CreateReceived(ctx, tx, *b.Check, inst.CustomerID, "body.check")
@@ -397,7 +427,7 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 		// Cartão: com maquininha cadastrada, ela é obrigatória; a taxa da
 		// época fica gravada (mudar a taxa depois não muda o passado).
 		params := db.CreateReceiptParams{
-			SaleID: inst.SaleID, InstallmentID: inst.ID, Amount: b.Amount, Method: b.Method, ReceivedOn: on,
+			SaleID: inst.SaleID, InstallmentID: inst.ID, Amount: b.Amount, LateFee: b.LateFee, Interest: b.Interest, Method: b.Method, ReceivedOn: on,
 			CashSessionID: sessionID, CheckID: checkID, Notes: notes, CreatedBy: actor(ctx),
 		}
 		var settlements []cardfee.Settlement
@@ -418,7 +448,7 @@ func (h *handler) receive(ctx context.Context, in *receiveInput) (*receiptOutput
 			if err != nil {
 				return err
 			}
-			res, err := cardfee.Simulate(b.Amount, cardfee.Rate{Modality: c.Modality, Installments: int(c.Installments),
+			res, err := cardfee.Simulate(total, cardfee.Rate{Modality: c.Modality, Installments: int(c.Installments),
 				FeePercent: rate.FeePercent, SettlementDays: int(rate.SettlementDays)}, rate.AnticipateInstallments, on)
 			if err != nil {
 				return err
@@ -571,6 +601,7 @@ func saleReceipts(ctx context.Context, tx postgres.Tx, saleID int64) ([]Receipt,
 	for _, r := range rows {
 		rec := Receipt{
 			ID: r.ID, InstallmentID: r.InstallmentID, InstallmentNumber: r.InstallmentNumber, Amount: r.Amount,
+			LateFee: r.LateFee, Interest: r.Interest, Total: r.Amount.Add(r.LateFee).Add(r.Interest),
 			Method: r.Method, ReceivedOn: r.ReceivedOn.Format(time.DateOnly), CheckID: r.CheckID, CheckNumber: r.CheckNumber,
 			CheckStatus: r.CheckStatus, CashSessionID: r.CashSessionID, Notes: r.Notes, CreatedBy: r.CreatedByName,
 			CreatedAt: r.CreatedAt, ReversedAt: r.ReversedAt, ReversedBy: r.ReversedByName, ReverseReason: r.ReverseReason,

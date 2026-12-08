@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { CashSession } from '~/types'
+import type { CashRegister, CashSession } from '~/types'
 
 definePageMeta({ layout: 'dashboard', permission: 'cash.operate' })
 useHead({ title: 'Caixa · CEASA Fruit' })
 
 // O caixa do turno de quem está logado (api/internal/receivable/cash.go):
 // abre com o troco, recebe pelas vendas, sangria e suprimento, e fecha com o
-// valor contado. Embaixo, os caixas anteriores.
+// valor contado. O caixa abre num balcão (são dois balcões de faturamento;
+// cada um com no máximo um caixa aberto). Embaixo, os caixas anteriores.
 
 const api = useApi()
 const auth = useAuthStore()
@@ -21,7 +22,11 @@ const { data: history, refresh: refreshHistory } = await useAsyncData('cash-sess
   const { data } = await api.GET('/cash/sessions', { params: { query: { limit: 30 } } })
   return (data?.items ?? []) as CashSession[]
 })
-useLiveRefresh('cash', async () => { await Promise.all([refresh(), refreshHistory()]) })
+const { data: registers, refresh: refreshRegisters } = await useAsyncData('cash-registers', async () => {
+  const { data } = await api.GET('/cash/registers', { params: { query: { all: true } } })
+  return (data?.items ?? []) as CashRegister[]
+})
+useLiveRefresh('cash', async () => { await Promise.all([refresh(), refreshHistory(), refreshRegisters()]) })
 useLiveRefresh('receivables', refresh)
 
 const money = (s: string | number) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -30,13 +35,26 @@ const when = (s: string) => new Date(s).toLocaleString('pt-BR', { day: '2-digit'
 // --- Abrir ------------------------------------------------------------------------------
 const opening = ref<number | null>(0)
 const busy = ref(false)
+const activeRegisters = computed(() => (registers.value ?? []).filter(r => r.active))
+const registerItems = computed(() => activeRegisters.value.map(r => ({
+  value: r.id,
+  label: r.openUserName ? `${r.name} · caixa de ${r.openUserName}` : r.name,
+  disabled: !!r.openUserName,
+})))
+const registerId = ref<number | undefined>(undefined)
+// Sugere o primeiro balcão livre.
+watch(activeRegisters, (list) => {
+  if (registerId.value && list.some(r => r.id === registerId.value && !r.openUserName)) return
+  registerId.value = list.find(r => !r.openUserName)?.id
+}, { immediate: true })
 async function openCash() {
+  if (activeRegisters.value.length && !registerId.value) return void toast.add({ title: 'Escolha o balcão', color: 'error' })
   busy.value = true
-  const { error } = await api.POST('/cash/open', { body: { openingAmount: (opening.value ?? 0).toFixed(2) } })
+  const { error } = await api.POST('/cash/open', { body: { openingAmount: (opening.value ?? 0).toFixed(2), registerId: registerId.value } })
   busy.value = false
   if (error) return void toast.add({ title: apiErrorMessage(error), color: 'error' })
   toast.add({ title: 'Caixa aberto', color: 'success' })
-  await Promise.all([refresh(), refreshHistory()])
+  await Promise.all([refresh(), refreshHistory(), refreshRegisters()])
 }
 
 // --- Sangria e suprimento ---------------------------------------------------------------
@@ -89,7 +107,7 @@ async function closeCash() {
   if (error) return void (closeError.value = apiErrorMessage(error))
   closeOpen.value = false
   toast.add({ title: 'Caixa fechado', color: 'success' })
-  await Promise.all([refresh(), refreshHistory()])
+  await Promise.all([refresh(), refreshHistory(), refreshRegisters()])
 }
 
 // --- Caixas anteriores ------------------------------------------------------------------
@@ -106,6 +124,36 @@ onMounted(() => {
   if (id) openDetail(id)
 })
 const past = computed(() => (history.value ?? []).filter(s => s.id !== current.value?.id))
+
+// --- Balcões (financeiro e gerente) ------------------------------------------------------
+const regOpen = ref(false)
+const regName = ref('')
+const regError = ref('')
+const editing = ref<{ id: number, name: string } | null>(null)
+async function addRegister() {
+  regError.value = ''
+  if (!regName.value.trim()) return void (regError.value = 'Informe o nome')
+  busy.value = true
+  const { error } = await api.POST('/cash/registers', { body: { name: regName.value.trim() } })
+  busy.value = false
+  if (error) return void (regError.value = apiErrorMessage(error))
+  regName.value = ''
+  refreshRegisters()
+}
+async function saveRegister(r: CashRegister, patch: { name?: string, active?: boolean }) {
+  regError.value = ''
+  const name = (patch.name ?? r.name).trim()
+  if (!name) return void (regError.value = 'Informe o nome')
+  busy.value = true
+  const { error } = await api.PUT('/cash/registers/{id}', {
+    params: { path: { id: r.id } },
+    body: { name, active: patch.active ?? r.active, version: r.version },
+  })
+  busy.value = false
+  if (error) return void (regError.value = apiErrorMessage(error))
+  editing.value = null
+  refreshRegisters()
+}
 </script>
 
 <template>
@@ -113,6 +161,10 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
     <template #header>
       <AppNavbar>
         <template #right>
+          <template v-if="auth.can('receivables.edit')">
+            <UButton label="Balcões" icon="i-lucide-store" color="neutral" variant="ghost" class="hidden sm:inline-flex" data-testid="cash-registers" @click="regOpen = true" />
+            <UButton icon="i-lucide-store" color="neutral" variant="ghost" class="sm:hidden" aria-label="Balcões" @click="regOpen = true" />
+          </template>
           <template v-if="current">
             <UButton label="Sangria" icon="i-lucide-arrow-up-from-line" color="neutral" variant="outline" class="hidden sm:inline-flex" @click="startMove('withdrawal')" />
             <UButton label="Fechar caixa" icon="i-lucide-lock" data-testid="close-cash" @click="startClose" />
@@ -125,6 +177,9 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
       <div class="mx-auto w-full max-w-5xl space-y-6">
         <UPageCard v-if="!current" title="Seu caixa está fechado" description="Abra com o troco que está na gaveta para receber em dinheiro." variant="subtle">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <UFormField v-if="activeRegisters.length" label="Balcão">
+              <USelect v-model="registerId" :items="registerItems" placeholder="Escolha" class="w-full sm:w-64" data-testid="cash-register" />
+            </UFormField>
             <UFormField label="Troco">
               <MoneyInput v-model="opening" class="w-48" aria-label="Troco" />
             </UFormField>
@@ -135,6 +190,7 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
         <template v-else>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-sm text-muted">
+              <span v-if="current.registerName" class="font-medium text-highlighted">{{ current.registerName }}</span><template v-if="current.registerName"> · </template>
               Caixa de <span class="font-medium text-highlighted">{{ current.userName }}</span>, aberto em {{ when(current.openedAt) }}
             </p>
             <div class="flex gap-2">
@@ -153,7 +209,7 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
             <li v-for="s in past" :key="s.id">
               <button type="button" class="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-left hover:bg-elevated/40" data-testid="cash-history-row" @click="openDetail(s.id)">
                 <span class="text-sm">
-                  <span class="font-medium text-highlighted">{{ s.userName }}</span> · {{ when(s.openedAt) }}<template v-if="s.closedAt"> → {{ when(s.closedAt) }}</template>
+                  <span class="font-medium text-highlighted">{{ s.userName }}</span><template v-if="s.registerName"> · {{ s.registerName }}</template> · {{ when(s.openedAt) }}<template v-if="s.closedAt"> → {{ when(s.closedAt) }}</template>
                 </span>
                 <span class="flex items-center gap-2 text-sm">
                   <span class="text-muted">recebido {{ money(s.received) }}</span>
@@ -217,7 +273,34 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
         </template>
       </UModal>
 
-      <USlideover v-model:open="detailOpen" :title="detail ? `Caixa de ${detail.userName}` : 'Caixa'" :ui="{ content: 'sm:max-w-xl' }">
+      <UModal v-model:open="regOpen" title="Balcões" description="Cada balcão tem no máximo um caixa aberto por vez. Desativado, some da escolha ao abrir o caixa.">
+        <template #body>
+          <div class="space-y-3">
+            <ul class="divide-y divide-default rounded-lg border border-default">
+              <li v-for="r in registers ?? []" :key="r.id" class="flex flex-wrap items-center gap-2 px-3 py-2" data-testid="cash-register-row">
+                <template v-if="editing?.id === r.id">
+                  <UInput v-model="editing.name" size="sm" class="min-w-0 flex-1" aria-label="Nome do balcão" @keydown.enter.prevent="saveRegister(r, { name: editing.name })" />
+                  <UButton icon="i-lucide-check" size="sm" aria-label="Salvar" :loading="busy" @click="saveRegister(r, { name: editing.name })" />
+                  <UButton icon="i-lucide-x" size="sm" color="neutral" variant="ghost" aria-label="Cancelar" @click="editing = null" />
+                </template>
+                <template v-else>
+                  <span class="min-w-0 flex-1 text-sm" :class="r.active ? 'font-medium text-highlighted' : 'text-muted line-through'">{{ r.name }}</span>
+                  <UBadge v-if="r.openUserName" :label="`Caixa de ${r.openUserName}`" color="primary" variant="subtle" size="sm" />
+                  <UButton icon="i-lucide-pencil" size="sm" color="neutral" variant="ghost" aria-label="Renomear" @click="editing = { id: r.id, name: r.name }" />
+                  <UButton :label="r.active ? 'Desativar' : 'Ativar'" size="sm" color="neutral" variant="outline" :disabled="!!r.openUserName" @click="saveRegister(r, { active: !r.active })" />
+                </template>
+              </li>
+            </ul>
+            <div class="flex gap-2">
+              <UInput v-model="regName" placeholder="Novo balcão" class="min-w-0 flex-1" maxlength="60" aria-label="Nome do novo balcão" @keydown.enter.prevent="addRegister" />
+              <UButton label="Adicionar" icon="i-lucide-plus" :loading="busy" @click="addRegister" />
+            </div>
+            <UAlert v-if="regError" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="regError" />
+          </div>
+        </template>
+      </UModal>
+
+      <USlideover v-model:open="detailOpen" :title="detail ? `Caixa de ${detail.userName}${detail.registerName ? ` · ${detail.registerName}` : ''}` : 'Caixa'" :ui="{ content: 'sm:max-w-xl' }">
         <template #body>
           <FinanceCashSessionView v-if="detail" :session="detail" />
         </template>

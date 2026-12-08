@@ -2,8 +2,10 @@
 // Receber uma parcela (toda ou parte). Com cheque, o cheque é cadastrado na
 // mesma hora, junto com o recebimento. Cartão (e Pix pela maquininha): escolhe
 // a maquininha, débito/crédito e as parcelas; a prévia mostra a taxa, o
-// líquido e quando o dinheiro cai (a taxa da hora fica gravada).
-import type { CardAcquirer } from '~/types'
+// líquido e quando o dinheiro cai (a taxa da hora fica gravada). Parcela
+// vencida: multa e juros à parte (no boleto, já vêm calculados pela regra da
+// empresa; o caixa pode mudar ou dispensar).
+import type { CardAcquirer, LateChargeRules } from '~/types'
 //   <FinanceReceiveDialog v-model:open="open" :installment="x" @received="..." />
 export interface InstallmentToReceive {
   id: number
@@ -13,6 +15,7 @@ export interface InstallmentToReceive {
   remaining: string
   method: string // forma prevista na venda
   customerName?: string | null
+  dueDate: string
 }
 
 const open = defineModel<boolean>('open', { default: false })
@@ -28,6 +31,9 @@ type Method = keyof typeof receiptMethodLabels
 const today = () => new Date().toLocaleDateString('sv-SE')
 const form = reactive({
   amount: null as number | null,
+  lateFee: 0 as number | null,
+  interest: 0 as number | null,
+  chargesTouched: false,
   method: 'cash' as Method,
   receivedOn: today(),
   notes: '',
@@ -55,14 +61,43 @@ watch(open, (o) => {
   if (!o || !props.installment) return
   const i = props.installment
   Object.assign(form, {
-    amount: Number(i.remaining), method: planned[i.method] ?? 'cash', receivedOn: today(), notes: '',
+    amount: Number(i.remaining), lateFee: 0, interest: 0, chargesTouched: false, method: planned[i.method] ?? 'cash', receivedOn: today(), notes: '',
     bank: null, branch: '', account: '', number: '', checkAmount: Number(i.remaining), goodFor: '',
     issuerName: i.customerName ?? '', issuerDocument: '',
     acquirerId: acquirers.value.length === 1 ? acquirers.value[0]!.id : undefined, cardKey: '', pixOnMachine: false, authorization: '',
   })
   error.value = ''
   loadAcquirers()
+  loadRules()
 })
+
+// --- Multa e juros (resposta 4.7 do box) -----------------------------------------------------
+const rules = ref<LateChargeRules | null>(null)
+async function loadRules() {
+  if (rules.value) return
+  const { data } = await api.GET('/late-charge-rules')
+  rules.value = data ?? null
+}
+const daysLate = computed(() => {
+  const i = props.installment
+  if (!i) return 0
+  const ms = new Date(`${form.receivedOn}T12:00:00`).getTime() - new Date(`${i.dueDate}T12:00:00`).getTime()
+  return Math.max(0, Math.round(ms / 86400000))
+})
+// A mesma conta da API: multa = % do que paga a parcela; juros = valor fixo × dias.
+watch(() => [daysLate.value, form.amount, rules.value, open.value], () => {
+  if (form.chargesTouched) return
+  const r = rules.value
+  if (!daysLate.value || !r || props.installment?.method !== 'boleto') {
+    form.lateFee = 0
+    form.interest = 0
+    return
+  }
+  form.lateFee = Math.round((form.amount ?? 0) * Number(r.lateFeePercent)) / 100
+  form.interest = Math.round(Number(r.dailyInterest) * 100 * daysLate.value) / 100
+})
+const charges = computed(() => (form.lateFee ?? 0) + (form.interest ?? 0))
+const total = computed(() => (form.amount ?? 0) + charges.value)
 
 // --- Maquininha -------------------------------------------------------------------------------
 const acquirers = ref<CardAcquirer[]>([])
@@ -92,18 +127,18 @@ const cardChoice = computed(() => {
 // Prévia: taxa, líquido e repasses (mesma conta que a API faz ao gravar).
 const preview = ref<{ feePercent: string, fee: string, net: string, settlements: { number: number, date: string, amount: string }[] } | null>(null)
 let previewSeq = 0
-watch(() => [open.value, usesMachine.value, form.acquirerId, form.cardKey, form.method, form.amount], async () => {
+watch(() => [open.value, usesMachine.value, form.acquirerId, form.cardKey, form.method, total.value], async () => {
   preview.value = null
   const c = cardChoice.value
   if (!open.value || !usesMachine.value || !form.acquirerId || !c || !form.amount || form.amount <= 0) return
   const seq = ++previewSeq
   const { data } = await api.GET('/card-acquirers/{id}/simulate', {
-    params: { path: { id: form.acquirerId }, query: { amount: form.amount.toFixed(2), modality: c.modality, installments: c.installments } },
+    params: { path: { id: form.acquirerId }, query: { amount: total.value.toFixed(2), modality: c.modality, installments: c.installments } },
   })
   if (seq === previewSeq) preview.value = data ?? null
 })
 const shortDate = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-watch(() => form.amount, (a) => { if (form.method === 'check') form.checkAmount = a })
+watch(total, (a) => { if (form.method === 'check') form.checkAmount = a })
 
 const methodItems = Object.entries(receiptMethodLabels).map(([value, label]) => ({ value, label }))
 const brl = (n: number | string) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -113,6 +148,7 @@ async function save() {
   if (!i) return
   error.value = ''
   if (!form.amount || form.amount <= 0) return void (error.value = 'Informe o valor')
+  if ((form.lateFee ?? 0) < 0 || (form.interest ?? 0) < 0) return void (error.value = 'Multa e juros não podem ser negativos')
   if (form.amount > Number(i.remaining)) return void (error.value = `Falta receber só ${brl(i.remaining)}`)
   if (form.method === 'check' && !form.bank) return void (error.value = 'Escolha o banco do cheque')
   if (usesMachine.value && (!form.acquirerId || !cardChoice.value)) return void (error.value = 'Escolha a maquininha e a modalidade')
@@ -122,6 +158,8 @@ async function save() {
     params: { path: { id: i.id } },
     body: {
       amount: form.amount.toFixed(2),
+      lateFee: daysLate.value && form.lateFee ? form.lateFee.toFixed(2) : undefined,
+      interest: daysLate.value && form.interest ? form.interest.toFixed(2) : undefined,
       method: form.method,
       receivedOn: fullAccess.value ? form.receivedOn : undefined,
       notes: t(form.notes),
@@ -131,7 +169,7 @@ async function save() {
             branch: onlyDigits(form.branch),
             account: form.account.trim().toUpperCase().replace(/\s/g, ''),
             number: onlyDigits(form.number),
-            amount: (form.checkAmount ?? form.amount).toFixed(2),
+            amount: (form.checkAmount ?? total.value).toFixed(2),
             issueDate: today(),
             goodFor: t(form.goodFor),
             issuerName: form.issuerName.trim(),
@@ -148,7 +186,7 @@ async function save() {
     error.value = apiErrorMessage(err)
     return
   }
-  toast.add({ title: `Recebido ${brl(form.amount)} (${receiptMethodLabels[form.method].toLowerCase()})`, color: 'success' })
+  toast.add({ title: `Recebido ${brl(daysLate.value ? total.value : form.amount)} (${receiptMethodLabels[form.method].toLowerCase()})`, color: 'success' })
   open.value = false
   emit('received')
 }
@@ -172,6 +210,29 @@ async function save() {
         <UFormField v-if="fullAccess" label="Data" class="col-span-6 sm:col-span-2">
           <UInput v-model="form.receivedOn" type="date" :max="today()" class="w-full" />
         </UFormField>
+
+        <template v-if="daysLate">
+          <p class="col-span-6 text-sm font-medium text-highlighted">
+            Atraso de {{ daysLate }} {{ daysLate === 1 ? 'dia' : 'dias' }}
+            <span v-if="installment?.method === 'boleto' && rules" class="font-normal text-muted">
+              · boleto: multa de {{ Number(rules.lateFeePercent).toLocaleString('pt-BR') }}% e juros de {{ brl(rules.dailyInterest) }} por dia
+            </span>
+          </p>
+          <UFormField label="Multa" help="Zero = dispensar" class="col-span-3 sm:col-span-2">
+            <MoneyInput v-model="form.lateFee" class="w-full" aria-label="Multa" data-testid="receive-late-fee" @update:model-value="form.chargesTouched = true" />
+          </UFormField>
+          <UFormField label="Juros" class="col-span-3 sm:col-span-2">
+            <MoneyInput v-model="form.interest" class="w-full" aria-label="Juros" data-testid="receive-interest" @update:model-value="form.chargesTouched = true" />
+          </UFormField>
+          <div class="col-span-6 flex flex-col justify-end sm:col-span-2">
+            <p class="text-xs text-muted">
+              Total a receber
+            </p>
+            <p class="text-lg font-semibold text-highlighted" data-testid="receive-total">
+              {{ brl(total) }}
+            </p>
+          </div>
+        </template>
 
         <template v-if="form.method === 'check'">
           <p class="col-span-6 text-sm font-medium text-highlighted">

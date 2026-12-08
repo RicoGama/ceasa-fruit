@@ -114,7 +114,7 @@ export const permissionGroups = [
       },
       {
         label: 'Limite de crédito',
-        description: 'Vender acima do limite de crédito do cliente e mudar o limite',
+        description: 'Vender a prazo acima do limite de crédito ou para cliente com parcela vencida, e mudar o limite',
         actions: [{ permission: 'credit.override', label: 'Liberar' }],
       },
       {

@@ -101,6 +101,7 @@ async function reject() {
                     </template>
                   </p>
                 </div>
+                <UBadge v-if="o.cashOnly" label="Só à vista" color="error" variant="subtle" icon="i-lucide-wallet" />
                 <UBadge v-if="o.unpricedCount && o.status === 'pending'" :label="`${o.unpricedCount} a confirmar`" color="info" variant="subtle" />
                 <UBadge :label="o.status === 'accepted' && o.saleNumber ? `Venda nº ${o.saleNumber}` : statusLabels[o.status]" :color="statusColors[o.status]" variant="subtle" />
                 <span class="w-28 text-right font-semibold text-highlighted">{{ money(o.estimatedTotal) }}<span v-if="o.unpricedCount" class="text-muted">+</span></span>
@@ -132,6 +133,15 @@ async function reject() {
               </div>
               <UBadge :label="statusLabels[order.status]" :color="statusColors[order.status]" variant="subtle" size="lg" />
             </div>
+            <UAlert
+              v-if="order.cashOnly"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-wallet"
+              :title="`Só à vista: o cliente tem ${money(order.customerOverdue ?? '0')} vencido`"
+              description="Venda a prazo para este cliente precisa da liberação do gerente."
+              data-testid="web-order-cash-only"
+            />
             <UAlert v-if="order.notes" color="neutral" variant="subtle" icon="i-lucide-message-square" :title="order.notes" />
             <UAlert v-if="order.status === 'rejected'" color="error" variant="subtle" :title="`Recusado: ${order.rejectReason}`" :description="order.decidedBy ? `Por ${order.decidedBy}` : undefined" />
             <UAlert v-if="order.status === 'accepted'" color="success" variant="subtle" :title="`Virou a venda nº ${order.saleNumber}`" :description="order.decidedBy ? `Confirmado por ${order.decidedBy}` : undefined">

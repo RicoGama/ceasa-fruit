@@ -121,7 +121,7 @@ onMounted(() => {
           </div>
           <div class="rounded-xl border border-default bg-default p-3">
             <p class="text-xs text-muted">
-              Vencem em 2 dias
+              Vencem em até 7 dias
             </p>
             <p class="text-base font-bold sm:text-lg" :class="alerts.attention ? 'text-warning' : 'text-highlighted'">
               {{ alerts.attention }} {{ alerts.attention === 1 ? 'lote' : 'lotes' }}

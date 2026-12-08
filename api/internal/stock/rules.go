@@ -12,10 +12,13 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
 )
 
+// AttentionDays: a partir de quantos dias antes de vencer o lote fica em atenção.
+const AttentionDays = 7
+
 // Estado do lote pela validade.
 const (
 	StateOK        = "ok"        // longe de vencer
-	StateAttention = "attention" // vence em 2 dias
+	StateAttention = "attention" // vence em até 7 dias (resposta 1.14 do box)
 	StateCritical  = "critical"  // vence hoje ou amanhã: vender primeiro, pensar em promoção
 	StateExpired   = "expired"   // passou da validade
 )
@@ -31,7 +34,7 @@ func State(expiresOn *time.Time, today time.Time) string {
 		return StateExpired
 	case days <= 1:
 		return StateCritical
-	case days <= 2:
+	case days <= AttentionDays:
 		return StateAttention
 	}
 	return StateOK

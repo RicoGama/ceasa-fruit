@@ -29,9 +29,39 @@ func (q *Queries) AddInstallmentPaid(ctx context.Context, arg AddInstallmentPaid
 	return err
 }
 
+const auditCashRegisterNames = `-- name: AuditCashRegisterNames :many
+SELECT id, name FROM cash_registers WHERE id = ANY ($1::bigint[])
+`
+
+type AuditCashRegisterNamesRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) AuditCashRegisterNames(ctx context.Context, ids []int64) ([]AuditCashRegisterNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditCashRegisterNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditCashRegisterNamesRow
+	for rows.Next() {
+		var i AuditCashRegisterNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const auditCashSessionNames = `-- name: AuditCashSessionNames :many
-SELECT cs.id, ('Caixa de ' || u.name || ' · ' || to_char(cs.opened_at AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'))::text AS name
-FROM cash_sessions cs JOIN users u ON u.id = cs.user_id WHERE cs.id = ANY ($1::bigint[])
+SELECT cs.id, ('Caixa de ' || u.name || coalesce(' · ' || cr.name, '') || ' · ' || to_char(cs.opened_at AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'))::text AS name
+FROM cash_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN cash_registers cr ON cr.id = cs.register_id
+WHERE cs.id = ANY ($1::bigint[])
 `
 
 type AuditCashSessionNamesRow struct {
@@ -107,7 +137,7 @@ func (q *Queries) CashSessionMovementTotals(ctx context.Context, sessionID int64
 }
 
 const cashSessionReceiptTotals = `-- name: CashSessionReceiptTotals :many
-SELECT method, count(*)::int AS quantity, sum(amount)::money_amount AS total
+SELECT method, count(*)::int AS quantity, sum(amount + late_fee + interest)::money_amount AS total
 FROM receipts WHERE cash_session_id = $1 AND reversed_at IS NULL
 GROUP BY method ORDER BY method
 `
@@ -118,7 +148,7 @@ type CashSessionReceiptTotalsRow struct {
 	Total    money.Money
 }
 
-// Recebido no turno por forma de pagamento (sem os estornados).
+// Recebido no turno por forma de pagamento (sem os estornados), com multa e juros.
 func (q *Queries) CashSessionReceiptTotals(ctx context.Context, sessionID *int64) ([]CashSessionReceiptTotalsRow, error) {
 	rows, err := q.db.Query(ctx, cashSessionReceiptTotals, sessionID)
 	if err != nil {
@@ -177,6 +207,17 @@ func (q *Queries) CountActiveCardAcquirers(ctx context.Context) (int32, error) {
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const countActiveCashRegisters = `-- name: CountActiveCashRegisters :one
+SELECT count(*) FROM cash_registers WHERE active
+`
+
+func (q *Queries) CountActiveCashRegisters(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveCashRegisters)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countReceivables = `-- name: CountReceivables :one
@@ -276,31 +317,48 @@ func (q *Queries) CreateCashMovement(ctx context.Context, arg CreateCashMovement
 	return err
 }
 
+const createCashRegister = `-- name: CreateCashRegister :one
+INSERT INTO cash_registers (name) VALUES ($1) RETURNING id
+`
+
+func (q *Queries) CreateCashRegister(ctx context.Context, name string) (int64, error) {
+	row := q.db.QueryRow(ctx, createCashRegister, name)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createCashSession = `-- name: CreateCashSession :one
-INSERT INTO cash_sessions (user_id, opening_amount, notes) VALUES ($1, $2, $3)
+INSERT INTO cash_sessions (user_id, register_id, opening_amount, notes) VALUES ($1, $2, $3, $4)
 RETURNING id
 `
 
 type CreateCashSessionParams struct {
 	UserID        int64
+	RegisterID    *int64
 	OpeningAmount money.Money
 	Notes         *string
 }
 
 func (q *Queries) CreateCashSession(ctx context.Context, arg CreateCashSessionParams) (int64, error) {
-	row := q.db.QueryRow(ctx, createCashSession, arg.UserID, arg.OpeningAmount, arg.Notes)
+	row := q.db.QueryRow(ctx, createCashSession,
+		arg.UserID,
+		arg.RegisterID,
+		arg.OpeningAmount,
+		arg.Notes,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
 }
 
 const createReceipt = `-- name: CreateReceipt :one
-INSERT INTO receipts (sale_id, installment_id, amount, method, received_on, cash_session_id, check_id, notes, created_by,
+INSERT INTO receipts (sale_id, installment_id, amount, late_fee, interest, method, received_on, cash_session_id, check_id, notes, created_by,
                       card_acquirer_id, card_modality, card_installments, card_fee_percent, card_fee, card_net, card_authorization)
-VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9,
-        $10, $11, $12, $13,
-        $14, $15, $16)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+        $10, $11,
+        $12, $13, $14, $15,
+        $16, $17, $18)
 RETURNING id
 `
 
@@ -308,6 +366,8 @@ type CreateReceiptParams struct {
 	SaleID            int64
 	InstallmentID     int64
 	Amount            money.Money
+	LateFee           money.Money
+	Interest          money.Money
 	Method            string
 	ReceivedOn        time.Time
 	CashSessionID     *int64
@@ -328,6 +388,8 @@ func (q *Queries) CreateReceipt(ctx context.Context, arg CreateReceiptParams) (i
 		arg.SaleID,
 		arg.InstallmentID,
 		arg.Amount,
+		arg.LateFee,
+		arg.Interest,
 		arg.Method,
 		arg.ReceivedOn,
 		arg.CashSessionID,
@@ -355,6 +417,7 @@ SELECT cu.credit_limit,
                    AND s.id IS DISTINCT FROM $1::bigint), 0)::money_amount AS open_balance,
        coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s ON s.id = i.sale_id
                  WHERE s.customer_id = cu.party_id AND s.status <> 'cancelled' AND i.paid_at IS NULL
+                   AND s.id IS DISTINCT FROM $1::bigint
                    AND i.due_date < $2::date), 0)::money_amount AS overdue
 FROM customers cu WHERE cu.party_id = $3
 `
@@ -373,7 +436,8 @@ type CustomerCreditRow struct {
 
 // Crédito ----------------------------------------------------------------------
 // Limite, quanto o cliente deve (parcelas em aberto das vendas não
-// canceladas, menos a venda que está sendo alterada) e quanto está vencido.
+// canceladas, menos a venda que está sendo alterada) e quanto está vencido
+// (também sem essa venda).
 func (q *Queries) CustomerCredit(ctx context.Context, arg CustomerCreditParams) (CustomerCreditRow, error) {
 	row := q.db.QueryRow(ctx, customerCredit, arg.ExcludeSaleID, arg.Today, arg.CustomerID)
 	var i CustomerCreditRow
@@ -416,8 +480,28 @@ func (q *Queries) GetCardRateForReceipt(ctx context.Context, arg GetCardRateForR
 	return i, err
 }
 
+const getCashRegister = `-- name: GetCashRegister :one
+SELECT id, name, active, version, created_at, updated_at FROM cash_registers WHERE id = $1
+`
+
+func (q *Queries) GetCashRegister(ctx context.Context, id int64) (CashRegister, error) {
+	row := q.db.QueryRow(ctx, getCashRegister, id)
+	var i CashRegister
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getCashSession = `-- name: GetCashSession :one
-SELECT cs.id, cs.user_id, cs.opened_at, cs.opening_amount, cs.closed_at, cs.expected_amount, cs.counted_amount, cs.notes, cs.version, u.name AS user_name FROM cash_sessions cs JOIN users u ON u.id = cs.user_id WHERE cs.id = $1
+SELECT cs.id, cs.user_id, cs.opened_at, cs.opening_amount, cs.closed_at, cs.expected_amount, cs.counted_amount, cs.notes, cs.version, cs.register_id, u.name AS user_name, cr.name AS register_name
+FROM cash_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN cash_registers cr ON cr.id = cs.register_id
+WHERE cs.id = $1
 `
 
 type GetCashSessionRow struct {
@@ -430,7 +514,9 @@ type GetCashSessionRow struct {
 	CountedAmount  *money.Money
 	Notes          *string
 	Version        int32
+	RegisterID     *int64
 	UserName       string
+	RegisterName   *string
 }
 
 func (q *Queries) GetCashSession(ctx context.Context, id int64) (GetCashSessionRow, error) {
@@ -446,7 +532,9 @@ func (q *Queries) GetCashSession(ctx context.Context, id int64) (GetCashSessionR
 		&i.CountedAmount,
 		&i.Notes,
 		&i.Version,
+		&i.RegisterID,
 		&i.UserName,
+		&i.RegisterName,
 	)
 	return i, err
 }
@@ -488,9 +576,27 @@ func (q *Queries) GetInstallmentForUpdate(ctx context.Context, id int64) (GetIns
 	return i, err
 }
 
+const getLateChargeRules = `-- name: GetLateChargeRules :one
+
+SELECT late_fee_percent, daily_interest FROM company WHERE id = 1
+`
+
+type GetLateChargeRulesRow struct {
+	LateFeePercent money.Percent
+	DailyInterest  money.Money
+}
+
+// Multa e juros de atraso ---------------------------------------------------------
+func (q *Queries) GetLateChargeRules(ctx context.Context) (GetLateChargeRulesRow, error) {
+	row := q.db.QueryRow(ctx, getLateChargeRules)
+	var i GetLateChargeRulesRow
+	err := row.Scan(&i.LateFeePercent, &i.DailyInterest)
+	return i, err
+}
+
 const getOpenCashSession = `-- name: GetOpenCashSession :one
 
-SELECT id, user_id, opened_at, opening_amount, closed_at, expected_amount, counted_amount, notes, version FROM cash_sessions WHERE user_id = $1 AND closed_at IS NULL
+SELECT id, user_id, opened_at, opening_amount, closed_at, expected_amount, counted_amount, notes, version, register_id FROM cash_sessions WHERE user_id = $1 AND closed_at IS NULL
 `
 
 // Caixa do turno -----------------------------------------------------------------
@@ -507,12 +613,13 @@ func (q *Queries) GetOpenCashSession(ctx context.Context, userID int64) (CashSes
 		&i.CountedAmount,
 		&i.Notes,
 		&i.Version,
+		&i.RegisterID,
 	)
 	return i, err
 }
 
 const getReceiptForUpdate = `-- name: GetReceiptForUpdate :one
-SELECT r.id, r.sale_id, r.installment_id, r.amount, r.method, r.received_on, r.cash_session_id, r.check_id, r.notes, r.created_by, r.created_at, r.reversed_at, r.reversed_by, r.reverse_reason, r.card_acquirer_id, r.card_modality, r.card_installments, r.card_fee_percent, r.card_fee, r.card_net, r.card_authorization, c.status AS check_status, cs.closed_at AS session_closed_at, cs.user_id AS session_user_id
+SELECT r.id, r.sale_id, r.installment_id, r.amount, r.method, r.received_on, r.cash_session_id, r.check_id, r.notes, r.created_by, r.created_at, r.reversed_at, r.reversed_by, r.reverse_reason, r.card_acquirer_id, r.card_modality, r.card_installments, r.card_fee_percent, r.card_fee, r.card_net, r.card_authorization, r.late_fee, r.interest, c.status AS check_status, cs.closed_at AS session_closed_at, cs.user_id AS session_user_id
 FROM receipts r
 LEFT JOIN checks c ON c.id = r.check_id
 LEFT JOIN cash_sessions cs ON cs.id = r.cash_session_id
@@ -542,6 +649,8 @@ type GetReceiptForUpdateRow struct {
 	CardFee           *money.Money
 	CardNet           *money.Money
 	CardAuthorization *string
+	LateFee           money.Money
+	Interest          money.Money
 	CheckStatus       *string
 	SessionClosedAt   *time.Time
 	SessionUserID     *int64
@@ -572,6 +681,8 @@ func (q *Queries) GetReceiptForUpdate(ctx context.Context, id int64) (GetReceipt
 		&i.CardFee,
 		&i.CardNet,
 		&i.CardAuthorization,
+		&i.LateFee,
+		&i.Interest,
 		&i.CheckStatus,
 		&i.SessionClosedAt,
 		&i.SessionUserID,
@@ -607,7 +718,7 @@ func (q *Queries) GetReceivedCheckForReceipt(ctx context.Context, id int64) (Get
 const listCardSettlements = `-- name: ListCardSettlements :many
 SELECT cs.id, cs.receipt_id, cs.number, cs.expected_on, cs.amount,
        cs.settled_on, cs.settled_amount, cs.settled_at, cs.settle_notes, su.name AS settled_by_name,
-       r.amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
+       (r.amount + r.late_fee + r.interest)::money_amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
        r.card_fee AS receipt_fee, r.received_on, r.card_authorization, s.id AS sale_id, s.number AS sale_number,
        a.id AS acquirer_id, a.name AS acquirer_name,
        coalesce(p.trade_name, p.legal_name, '')::text AS customer_name
@@ -756,8 +867,61 @@ func (q *Queries) ListCashMovements(ctx context.Context, sessionID int64) ([]Lis
 	return items, nil
 }
 
+const listCashRegisters = `-- name: ListCashRegisters :many
+
+SELECT cr.id, cr.name, cr.active, cr.version, cr.created_at, cr.updated_at, cs.id AS open_session_id, u.name AS open_user_name
+FROM cash_registers cr
+LEFT JOIN cash_sessions cs ON cs.register_id = cr.id AND cs.closed_at IS NULL
+LEFT JOIN users u ON u.id = cs.user_id
+WHERE (NOT $1::boolean OR cr.active)
+ORDER BY cr.active DESC, lower(cr.name)
+`
+
+type ListCashRegistersRow struct {
+	ID            int64
+	Name          string
+	Active        bool
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	OpenSessionID *int64
+	OpenUserName  *string
+}
+
+// Balcões ------------------------------------------------------------------------
+// Com quem está com o caixa aberto em cada um.
+func (q *Queries) ListCashRegisters(ctx context.Context, activeOnly bool) ([]ListCashRegistersRow, error) {
+	rows, err := q.db.Query(ctx, listCashRegisters, activeOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCashRegistersRow
+	for rows.Next() {
+		var i ListCashRegistersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Active,
+			&i.Version,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OpenSessionID,
+			&i.OpenUserName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCashSessions = `-- name: ListCashSessions :many
-SELECT cs.id, cs.user_id, cs.opened_at, cs.opening_amount, cs.closed_at, cs.expected_amount, cs.counted_amount, cs.notes, cs.version, u.name AS user_name FROM cash_sessions cs JOIN users u ON u.id = cs.user_id
+SELECT cs.id, cs.user_id, cs.opened_at, cs.opening_amount, cs.closed_at, cs.expected_amount, cs.counted_amount, cs.notes, cs.version, cs.register_id, u.name AS user_name, cr.name AS register_name
+FROM cash_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN cash_registers cr ON cr.id = cs.register_id
 WHERE ($1::bigint IS NULL OR cs.user_id = $1)
 ORDER BY cs.closed_at IS NOT NULL, cs.opened_at DESC
 LIMIT $2::int
@@ -778,7 +942,9 @@ type ListCashSessionsRow struct {
 	CountedAmount  *money.Money
 	Notes          *string
 	Version        int32
+	RegisterID     *int64
 	UserName       string
+	RegisterName   *string
 }
 
 func (q *Queries) ListCashSessions(ctx context.Context, arg ListCashSessionsParams) ([]ListCashSessionsRow, error) {
@@ -800,7 +966,9 @@ func (q *Queries) ListCashSessions(ctx context.Context, arg ListCashSessionsPara
 			&i.CountedAmount,
 			&i.Notes,
 			&i.Version,
+			&i.RegisterID,
 			&i.UserName,
+			&i.RegisterName,
 		); err != nil {
 			return nil, err
 		}
@@ -951,7 +1119,7 @@ func (q *Queries) ListSaleCardSettlements(ctx context.Context, saleID int64) ([]
 }
 
 const listSaleReceipts = `-- name: ListSaleReceipts :many
-SELECT r.id, r.installment_id, r.amount, r.method, r.received_on, r.check_id, r.notes, r.created_at,
+SELECT r.id, r.installment_id, r.amount, r.late_fee, r.interest, r.method, r.received_on, r.check_id, r.notes, r.created_at,
        r.reversed_at, r.reverse_reason, r.cash_session_id,
        r.card_acquirer_id, r.card_modality, r.card_installments, r.card_fee_percent, r.card_fee, r.card_net, r.card_authorization,
        ca.name AS card_acquirer_name,
@@ -971,6 +1139,8 @@ type ListSaleReceiptsRow struct {
 	ID                int64
 	InstallmentID     int64
 	Amount            money.Money
+	LateFee           money.Money
+	Interest          money.Money
 	Method            string
 	ReceivedOn        time.Time
 	CheckID           *int64
@@ -1007,6 +1177,8 @@ func (q *Queries) ListSaleReceipts(ctx context.Context, saleID int64) ([]ListSal
 			&i.ID,
 			&i.InstallmentID,
 			&i.Amount,
+			&i.LateFee,
+			&i.Interest,
 			&i.Method,
 			&i.ReceivedOn,
 			&i.CheckID,
@@ -1040,7 +1212,7 @@ func (q *Queries) ListSaleReceipts(ctx context.Context, saleID int64) ([]ListSal
 }
 
 const listSessionReceipts = `-- name: ListSessionReceipts :many
-SELECT r.id, r.sale_id, r.amount, r.method, r.created_at, r.reversed_at, s.number AS sale_number,
+SELECT r.id, r.sale_id, (r.amount + r.late_fee + r.interest)::money_amount AS amount, r.method, r.created_at, r.reversed_at, s.number AS sale_number,
        i.number AS installment_number, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name
 FROM receipts r
 JOIN sales s ON s.id = r.sale_id
@@ -1232,7 +1404,7 @@ func (q *Queries) SettleCardSettlement(ctx context.Context, arg SettleCardSettle
 }
 
 const sumCheckActiveReceipts = `-- name: SumCheckActiveReceipts :one
-SELECT coalesce(sum(amount), 0)::money_amount FROM receipts WHERE check_id = $1 AND reversed_at IS NULL
+SELECT coalesce(sum(amount + late_fee + interest), 0)::money_amount FROM receipts WHERE check_id = $1 AND reversed_at IS NULL
 `
 
 // Quanto do cheque já foi usado em recebimentos (um cheque pode pagar várias parcelas).
@@ -1251,6 +1423,49 @@ WHERE id = ANY ($1::bigint[]) AND settled_on IS NOT NULL
 
 func (q *Queries) UnsettleCardSettlements(ctx context.Context, ids []int64) (int64, error) {
 	result, err := q.db.Exec(ctx, unsettleCardSettlements, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCashRegister = `-- name: UpdateCashRegister :execrows
+UPDATE cash_registers SET name = $1, active = $2, version = version + 1, updated_at = now()
+WHERE id = $3 AND version = $4
+`
+
+type UpdateCashRegisterParams struct {
+	Name    string
+	Active  bool
+	ID      int64
+	Version int32
+}
+
+func (q *Queries) UpdateCashRegister(ctx context.Context, arg UpdateCashRegisterParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateCashRegister,
+		arg.Name,
+		arg.Active,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateLateChargeRules = `-- name: UpdateLateChargeRules :execrows
+UPDATE company SET late_fee_percent = $1, daily_interest = $2, version = version + 1, updated_at = now()
+WHERE id = 1
+`
+
+type UpdateLateChargeRulesParams struct {
+	LateFeePercent money.Percent
+	DailyInterest  money.Money
+}
+
+func (q *Queries) UpdateLateChargeRules(ctx context.Context, arg UpdateLateChargeRulesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateLateChargeRules, arg.LateFeePercent, arg.DailyInterest)
 	if err != nil {
 		return 0, err
 	}

@@ -108,6 +108,15 @@ type CashMovement struct {
 	CreatedAt time.Time
 }
 
+type CashRegister struct {
+	ID        int64
+	Name      string
+	Active    bool
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type CashSession struct {
 	ID             int64
 	UserID         int64
@@ -118,6 +127,7 @@ type CashSession struct {
 	CountedAmount  *money.Money
 	Notes          *string
 	Version        int32
+	RegisterID     *int64
 }
 
 type Check struct {
@@ -179,6 +189,8 @@ type Company struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	Version           int32
+	LateFeePercent    money.Percent
+	DailyInterest     money.Money
 }
 
 type Customer struct {
@@ -552,6 +564,8 @@ type Receipt struct {
 	CardFee           *money.Money
 	CardNet           *money.Money
 	CardAuthorization *string
+	LateFee           money.Money
+	Interest          money.Money
 }
 
 type Role struct {

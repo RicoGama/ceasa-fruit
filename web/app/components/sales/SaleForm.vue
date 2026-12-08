@@ -246,6 +246,9 @@ const onCredit = computed(() => {
 })
 // Ao alterar, o que esta venda já devia está no saldo do cliente.
 const ownOpen = computed(() => props.sale ? cents(Number(props.sale.total)) : 0)
+// Parcela vencida bloqueia a venda a prazo (o gerente libera).
+const hasOverdue = computed(() => !!credit.value && Number(credit.value.overdue) > 0)
+const overdueBlock = computed(() => hasOverdue.value && !!onCredit.value)
 const overLimit = computed(() => {
   const c = credit.value
   if (!c || c.available == null || !onCredit.value) return false
@@ -260,6 +263,15 @@ const canDeliverNow = computed(() => !props.sale && isCounter.value && form.deli
 
 // --- Parcelas (prévia) -----------------------------------------------------------------
 const termsData = useNuxtData<{ id: number, days: number[], name: string }[]>('payment-terms-active')
+// Pedido do site de cliente com parcela vencida: já começa à vista (resposta 5.7).
+if (wo?.cashOnly) {
+  const stop = watch(() => termsData.data.value, (terms) => {
+    const t = terms?.find(t => t.days.length === 1 && t.days[0] === 0)
+    if (!t) return
+    form.paymentTermId = t.id
+    queueMicrotask(() => stop())
+  }, { immediate: true })
+}
 const effectiveTerm = computed(() => {
   const id = form.paymentTermId ?? customer.value?.termId ?? null
   return id ? termsData.data.value?.find(t => t.id === id) ?? null : null
@@ -375,7 +387,17 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
               <UBadge v-if="Number(credit.overdue)" :label="`${brl(cents(Number(credit.overdue)))} vencido`" color="error" variant="subtle" />
             </div>
             <UAlert
-              v-if="overLimit"
+              v-if="hasOverdue"
+              class="col-span-6"
+              :color="overdueBlock && !auth.can('credit.override') ? 'error' : 'warning'"
+              variant="subtle"
+              icon="i-lucide-shield-alert"
+              :title="`O cliente tem ${brl(cents(Number(credit!.overdue)))} vencido`"
+              :description="!overdueBlock ? 'Venda a prazo bloqueada: esta venda está à vista.' : auth.can('credit.override') ? 'Venda a prazo só com liberação. Você pode liberar: a venda fica registrada como liberada por você.' : 'Venda a prazo bloqueada. Venda à vista ou peça a liberação do gerente.'"
+              data-testid="overdue-alert"
+            />
+            <UAlert
+              v-else-if="overLimit"
               class="col-span-6"
               :color="auth.can('credit.override') ? 'warning' : 'error'"
               variant="subtle"

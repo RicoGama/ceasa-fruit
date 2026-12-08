@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 )
 
 const ensureCompany = `-- name: EnsureCompany :exec
@@ -24,7 +26,7 @@ func (q *Queries) EnsureCompany(ctx context.Context, name string) error {
 
 const getCompany = `-- name: GetCompany :one
 
-SELECT c.id, c.name, c.trade_name, c.document, c.state_registration, c.tax_regime, c.phone, c.email, c.postal_code, c.street, c.number, c.complement, c.district, c.city_id, c.created_at, c.updated_at, c.version, ci.name AS city_name, ci.state_code AS city_state
+SELECT c.id, c.name, c.trade_name, c.document, c.state_registration, c.tax_regime, c.phone, c.email, c.postal_code, c.street, c.number, c.complement, c.district, c.city_id, c.created_at, c.updated_at, c.version, c.late_fee_percent, c.daily_interest, ci.name AS city_name, ci.state_code AS city_state
 FROM company c
 LEFT JOIN cities ci ON ci.id = c.city_id
 WHERE c.id = 1
@@ -48,6 +50,8 @@ type GetCompanyRow struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	Version           int32
+	LateFeePercent    money.Percent
+	DailyInterest     money.Money
 	CityName          *string
 	CityState         *string
 }
@@ -74,6 +78,8 @@ func (q *Queries) GetCompany(ctx context.Context) (GetCompanyRow, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.LateFeePercent,
+		&i.DailyInterest,
 		&i.CityName,
 		&i.CityState,
 	)

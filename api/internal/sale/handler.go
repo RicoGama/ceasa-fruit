@@ -812,17 +812,12 @@ func noReceipts(ctx context.Context, tx postgres.Tx, saleID int64, what string) 
 	return nil
 }
 
-// checkCredit: o que o cliente já deve + a parte a prazo desta venda não pode
-// passar do limite dele. Quem tem credit.override libera (e fica gravado).
+// checkCredit: venda a prazo para cliente com parcela vencida é bloqueada
+// (resposta 4.9 do box), e o que o cliente já deve + a parte a prazo desta
+// venda não pode passar do limite dele. Quem tem credit.override libera (e
+// fica gravado).
 func checkCredit(ctx context.Context, tx postgres.Tx, p *prepared, customerID *int64, saleID *int64, sold time.Time) error {
 	if customerID == nil {
-		return nil
-	}
-	c, err := receivable.Credit(ctx, tx, *customerID, saleID)
-	if err != nil {
-		return err
-	}
-	if c.CreditLimit == nil {
 		return nil
 	}
 	// A prazo: o que vence depois do dia da venda, ou vai em boleto, cheque ou fiado.
@@ -832,12 +827,24 @@ func checkCredit(ctx context.Context, tx postgres.Tx, p *prepared, customerID *i
 			onCredit = onCredit.Add(in.Amount)
 		}
 	}
-	if !onCredit.IsPositive() || c.OpenBalance.Add(onCredit) <= *c.CreditLimit {
+	if !onCredit.IsPositive() {
+		return nil
+	}
+	c, err := receivable.Credit(ctx, tx, *customerID, saleID)
+	if err != nil {
+		return err
+	}
+	overdue := c.Overdue.IsPositive()
+	overLimit := c.CreditLimit != nil && c.OpenBalance.Add(onCredit) > *c.CreditLimit
+	if !overdue && !overLimit {
 		return nil
 	}
 	if s, ok := auth.FromContext(ctx); ok && s.Can(auth.CreditOverride) {
 		p.creditOverrideBy = &s.UserID
 		return nil
+	}
+	if overdue {
+		return fieldError("body.customerId", fmt.Sprintf("the customer has overdue installments (%s): sell for cash or ask a manager", c.Overdue), c.Overdue)
 	}
 	return fieldError("body.customerId", fmt.Sprintf("over the customer's credit limit: available %s, this sale on credit %s", *c.Available, onCredit), onCredit)
 }

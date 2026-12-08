@@ -53,6 +53,7 @@ async function cancel() {
       </div>
 
       <UAlert v-if="o.status === 'pending'" color="warning" variant="subtle" icon="i-lucide-clock" title="Aguardando o box confirmar" description="Os preços, o estoque e o pagamento são confirmados pelo box. Você recebe um e-mail com a resposta." />
+      <UAlert v-if="o.cashOnly" color="warning" variant="subtle" icon="i-lucide-wallet" title="Pagamento à vista" description="Há parcelas vencidas na sua conta: este pedido só pode ser pago à vista." />
       <UAlert v-if="o.status === 'rejected'" color="error" variant="subtle" icon="i-lucide-circle-x" title="Não pôde ser atendido" :description="o.rejectReason ?? undefined" data-testid="portal-order-reason" />
       <UAlert v-if="o.status === 'accepted'" color="success" variant="subtle" icon="i-lucide-circle-check" :title="`Confirmado: virou a compra nº ${o.saleNumber}`" description="Os preços e o pagamento combinados estão na compra.">
         <template #actions>

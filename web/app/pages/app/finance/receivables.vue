@@ -64,7 +64,7 @@ const toReceive = ref<InstallmentToReceive | null>(null)
 function startReceive(r: Receivable) {
   toReceive.value = {
     id: r.id, saleNumber: r.saleNumber, number: r.number, installments: r.installments,
-    remaining: r.remaining, method: r.method, customerName: r.customer?.name,
+    remaining: r.remaining, method: r.method, customerName: r.customer?.name, dueDate: r.dueDate,
   }
   receiveOpen.value = true
 }
@@ -76,12 +76,43 @@ function openSale(id: number) {
   saleId.value = id
   saleOpen.value = true
 }
+
+// --- Multa e juros (resposta 4.7 do box: 2% e R$ 2,21 por dia) ---------------------------------
+const toast = useToast()
+const rulesOpen = ref(false)
+const rules = reactive({ lateFeePercent: null as number | null, dailyInterest: null as number | null })
+const rulesError = ref('')
+const rulesSaving = ref(false)
+async function startRules() {
+  rulesError.value = ''
+  const { data } = await api.GET('/late-charge-rules')
+  Object.assign(rules, { lateFeePercent: Number(data?.lateFeePercent ?? 2), dailyInterest: Number(data?.dailyInterest ?? 2.21) })
+  rulesOpen.value = true
+}
+async function saveRules() {
+  rulesError.value = ''
+  if (rules.lateFeePercent == null || rules.lateFeePercent < 0 || rules.lateFeePercent > 100) return void (rulesError.value = 'A multa precisa ficar entre 0 e 100%')
+  if (rules.dailyInterest == null || rules.dailyInterest < 0) return void (rulesError.value = 'Informe os juros por dia')
+  rulesSaving.value = true
+  const { error } = await api.PUT('/late-charge-rules', {
+    body: { lateFeePercent: String(rules.lateFeePercent), dailyInterest: rules.dailyInterest.toFixed(2) },
+  })
+  rulesSaving.value = false
+  if (error) return void (rulesError.value = apiErrorMessage(error))
+  rulesOpen.value = false
+  toast.add({ title: 'Multa e juros salvos', color: 'success' })
+  refresh()
+}
 </script>
 
 <template>
   <UDashboardPanel id="receivables">
     <template #header>
-      <AppNavbar />
+      <AppNavbar>
+        <template v-if="auth.can('receivables.edit')" #right>
+          <UButton label="Multa e juros" icon="i-lucide-percent" color="neutral" variant="ghost" data-testid="late-charge-rules" @click="startRules" />
+        </template>
+      </AppNavbar>
     </template>
 
     <template #body>
@@ -142,6 +173,9 @@ function openSale(id: number) {
                     · pago {{ money(r.paidAmount) }}
                   </template>
                 </p>
+                <p v-if="r.lateFee != null" class="truncate text-xs text-error" data-testid="receivable-late-charges">
+                  + multa {{ money(r.lateFee) }} + juros {{ money(r.interest ?? '0') }} se pagar hoje
+                </p>
               </div>
               <div class="flex items-center gap-3">
                 <UBadge :label="receivableStateLabels[r.state]" :color="receivableStateColors[r.state]" variant="subtle" />
@@ -156,6 +190,25 @@ function openSale(id: number) {
         </UPageCard>
       </div>
 
+      <UModal v-model:open="rulesOpen" title="Multa e juros de atraso" description="Sugeridos ao receber um boleto vencido. O caixa pode mudar ou dispensar na hora.">
+        <template #body>
+          <div class="grid grid-cols-2 gap-3">
+            <UFormField label="Multa (%)" help="Sobre o valor pago com atraso">
+              <UInputNumber v-model="rules.lateFeePercent" :min="0" :max="100" :step="0.1" :format-options="{ maximumFractionDigits: 4 }" class="w-full" data-testid="late-fee-percent" />
+            </UFormField>
+            <UFormField label="Juros por dia" help="Valor fixo por dia de atraso">
+              <MoneyInput v-model="rules.dailyInterest" class="w-full" aria-label="Juros por dia" />
+            </UFormField>
+            <UAlert v-if="rulesError" class="col-span-2" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="rulesError" />
+          </div>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton label="Cancelar" color="neutral" variant="ghost" @click="rulesOpen = false" />
+            <UButton label="Salvar" icon="i-lucide-check" :loading="rulesSaving" @click="saveRules" />
+          </div>
+        </template>
+      </UModal>
       <FinanceReceiveDialog v-model:open="receiveOpen" :installment="toReceive" @received="refresh()" />
       <SalesSaleDetailPanel v-model:open="saleOpen" :sale-id="saleId" :can-edit="auth.can('sales.edit')" />
     </template>

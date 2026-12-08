@@ -65,9 +65,9 @@ SET paid_amount = paid_amount + @delta::money_amount,
 WHERE id = @id;
 
 -- name: CreateReceipt :one
-INSERT INTO receipts (sale_id, installment_id, amount, method, received_on, cash_session_id, check_id, notes, created_by,
+INSERT INTO receipts (sale_id, installment_id, amount, late_fee, interest, method, received_on, cash_session_id, check_id, notes, created_by,
                       card_acquirer_id, card_modality, card_installments, card_fee_percent, card_fee, card_net, card_authorization)
-VALUES (@sale_id, @installment_id, @amount, @method, @received_on, sqlc.narg('cash_session_id'), sqlc.narg('check_id'),
+VALUES (@sale_id, @installment_id, @amount, @late_fee, @interest, @method, @received_on, sqlc.narg('cash_session_id'), sqlc.narg('check_id'),
         sqlc.narg('notes'), sqlc.narg('created_by'),
         sqlc.narg('card_acquirer_id'), sqlc.narg('card_modality'), sqlc.narg('card_installments'), sqlc.narg('card_fee_percent'),
         sqlc.narg('card_fee'), sqlc.narg('card_net'), sqlc.narg('card_authorization'))
@@ -98,7 +98,7 @@ WHERE a.id = @acquirer_id AND a.active;
 -- passou), settled (caiu), all.
 SELECT cs.id, cs.receipt_id, cs.number, cs.expected_on, cs.amount,
        cs.settled_on, cs.settled_amount, cs.settled_at, cs.settle_notes, su.name AS settled_by_name,
-       r.amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
+       (r.amount + r.late_fee + r.interest)::money_amount AS receipt_amount, r.card_modality::text AS modality, r.card_installments::int AS installments,
        r.card_fee AS receipt_fee, r.received_on, r.card_authorization, s.id AS sale_id, s.number AS sale_number,
        a.id AS acquirer_id, a.name AS acquirer_name,
        coalesce(p.trade_name, p.legal_name, '')::text AS customer_name
@@ -155,7 +155,7 @@ UPDATE receipts SET reversed_at = now(), reversed_by = sqlc.narg('reversed_by'),
 WHERE id = @id AND reversed_at IS NULL;
 
 -- name: ListSaleReceipts :many
-SELECT r.id, r.installment_id, r.amount, r.method, r.received_on, r.check_id, r.notes, r.created_at,
+SELECT r.id, r.installment_id, r.amount, r.late_fee, r.interest, r.method, r.received_on, r.check_id, r.notes, r.created_at,
        r.reversed_at, r.reverse_reason, r.cash_session_id,
        r.card_acquirer_id, r.card_modality, r.card_installments, r.card_fee_percent, r.card_fee, r.card_net, r.card_authorization,
        ca.name AS card_acquirer_name,
@@ -175,7 +175,7 @@ SELECT count(*) FROM receipts WHERE sale_id = @sale_id AND reversed_at IS NULL;
 
 -- name: SumCheckActiveReceipts :one
 -- Quanto do cheque já foi usado em recebimentos (um cheque pode pagar várias parcelas).
-SELECT coalesce(sum(amount), 0)::money_amount FROM receipts WHERE check_id = @check_id AND reversed_at IS NULL;
+SELECT coalesce(sum(amount + late_fee + interest), 0)::money_amount FROM receipts WHERE check_id = @check_id AND reversed_at IS NULL;
 
 -- name: ReverseCheckReceipts :many
 -- Cheque devolvido: desfaz os recebimentos feitos com ele (a parcela reabre).
@@ -192,11 +192,13 @@ SELECT id, direction, status, amount, party_id FROM checks WHERE id = @id FOR UP
 SELECT * FROM cash_sessions WHERE user_id = @user_id AND closed_at IS NULL;
 
 -- name: CreateCashSession :one
-INSERT INTO cash_sessions (user_id, opening_amount, notes) VALUES (@user_id, @opening_amount, sqlc.narg('notes'))
+INSERT INTO cash_sessions (user_id, register_id, opening_amount, notes) VALUES (@user_id, sqlc.narg('register_id'), @opening_amount, sqlc.narg('notes'))
 RETURNING id;
 
 -- name: GetCashSession :one
-SELECT cs.*, u.name AS user_name FROM cash_sessions cs JOIN users u ON u.id = cs.user_id WHERE cs.id = @id;
+SELECT cs.*, u.name AS user_name, cr.name AS register_name
+FROM cash_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN cash_registers cr ON cr.id = cs.register_id
+WHERE cs.id = @id;
 
 -- name: CloseCashSession :execrows
 UPDATE cash_sessions
@@ -205,14 +207,15 @@ SET closed_at = now(), expected_amount = @expected_amount, counted_amount = @cou
 WHERE id = @id AND version = @version AND closed_at IS NULL;
 
 -- name: ListCashSessions :many
-SELECT cs.*, u.name AS user_name FROM cash_sessions cs JOIN users u ON u.id = cs.user_id
+SELECT cs.*, u.name AS user_name, cr.name AS register_name
+FROM cash_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN cash_registers cr ON cr.id = cs.register_id
 WHERE (sqlc.narg('user_id')::bigint IS NULL OR cs.user_id = sqlc.narg('user_id'))
 ORDER BY cs.closed_at IS NOT NULL, cs.opened_at DESC
 LIMIT sqlc.arg('max_rows')::int;
 
 -- name: CashSessionReceiptTotals :many
--- Recebido no turno por forma de pagamento (sem os estornados).
-SELECT method, count(*)::int AS quantity, sum(amount)::money_amount AS total
+-- Recebido no turno por forma de pagamento (sem os estornados), com multa e juros.
+SELECT method, count(*)::int AS quantity, sum(amount + late_fee + interest)::money_amount AS total
 FROM receipts WHERE cash_session_id = @session_id AND reversed_at IS NULL
 GROUP BY method ORDER BY method;
 
@@ -230,7 +233,7 @@ SELECT m.*, u.name AS created_by_name FROM cash_movements m LEFT JOIN users u ON
 WHERE m.session_id = @session_id ORDER BY m.created_at;
 
 -- name: ListSessionReceipts :many
-SELECT r.id, r.sale_id, r.amount, r.method, r.created_at, r.reversed_at, s.number AS sale_number,
+SELECT r.id, r.sale_id, (r.amount + r.late_fee + r.interest)::money_amount AS amount, r.method, r.created_at, r.reversed_at, s.number AS sale_number,
        i.number AS installment_number, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name
 FROM receipts r
 JOIN sales s ON s.id = r.sale_id
@@ -243,13 +246,15 @@ ORDER BY r.created_at;
 
 -- name: CustomerCredit :one
 -- Limite, quanto o cliente deve (parcelas em aberto das vendas não
--- canceladas, menos a venda que está sendo alterada) e quanto está vencido.
+-- canceladas, menos a venda que está sendo alterada) e quanto está vencido
+-- (também sem essa venda).
 SELECT cu.credit_limit,
        coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s ON s.id = i.sale_id
                  WHERE s.customer_id = cu.party_id AND s.status <> 'cancelled' AND i.paid_at IS NULL
                    AND s.id IS DISTINCT FROM sqlc.narg('exclude_sale_id')::bigint), 0)::money_amount AS open_balance,
        coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s ON s.id = i.sale_id
                  WHERE s.customer_id = cu.party_id AND s.status <> 'cancelled' AND i.paid_at IS NULL
+                   AND s.id IS DISTINCT FROM sqlc.narg('exclude_sale_id')::bigint
                    AND i.due_date < @today::date), 0)::money_amount AS overdue
 FROM customers cu WHERE cu.party_id = @customer_id;
 
@@ -257,5 +262,42 @@ FROM customers cu WHERE cu.party_id = @customer_id;
 UPDATE sales SET credit_override_by = sqlc.narg('credit_override_by') WHERE id = @id;
 
 -- name: AuditCashSessionNames :many
-SELECT cs.id, ('Caixa de ' || u.name || ' · ' || to_char(cs.opened_at AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'))::text AS name
-FROM cash_sessions cs JOIN users u ON u.id = cs.user_id WHERE cs.id = ANY (@ids::bigint[]);
+SELECT cs.id, ('Caixa de ' || u.name || coalesce(' · ' || cr.name, '') || ' · ' || to_char(cs.opened_at AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'))::text AS name
+FROM cash_sessions cs JOIN users u ON u.id = cs.user_id LEFT JOIN cash_registers cr ON cr.id = cs.register_id
+WHERE cs.id = ANY (@ids::bigint[]);
+
+-- Multa e juros de atraso ---------------------------------------------------------
+
+-- name: GetLateChargeRules :one
+SELECT late_fee_percent, daily_interest FROM company WHERE id = 1;
+
+-- name: UpdateLateChargeRules :execrows
+UPDATE company SET late_fee_percent = @late_fee_percent, daily_interest = @daily_interest, version = version + 1, updated_at = now()
+WHERE id = 1;
+
+-- Balcões ------------------------------------------------------------------------
+
+-- name: ListCashRegisters :many
+-- Com quem está com o caixa aberto em cada um.
+SELECT cr.*, cs.id AS open_session_id, u.name AS open_user_name
+FROM cash_registers cr
+LEFT JOIN cash_sessions cs ON cs.register_id = cr.id AND cs.closed_at IS NULL
+LEFT JOIN users u ON u.id = cs.user_id
+WHERE (NOT sqlc.arg('active_only')::boolean OR cr.active)
+ORDER BY cr.active DESC, lower(cr.name);
+
+-- name: GetCashRegister :one
+SELECT * FROM cash_registers WHERE id = @id;
+
+-- name: CountActiveCashRegisters :one
+SELECT count(*) FROM cash_registers WHERE active;
+
+-- name: CreateCashRegister :one
+INSERT INTO cash_registers (name) VALUES (@name) RETURNING id;
+
+-- name: UpdateCashRegister :execrows
+UPDATE cash_registers SET name = @name, active = @active, version = version + 1, updated_at = now()
+WHERE id = @id AND version = @version;
+
+-- name: AuditCashRegisterNames :many
+SELECT id, name FROM cash_registers WHERE id = ANY (@ids::bigint[]);

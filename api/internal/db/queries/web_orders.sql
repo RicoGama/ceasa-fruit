@@ -11,7 +11,10 @@ VALUES (@order_id, @position, @product_id, @unit_kind, sqlc.narg('packaging_id')
 
 -- name: GetWebOrder :one
 SELECT o.*, coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, a.email AS account_email,
-       s.number AS sale_number, u.name AS decided_by_name
+       s.number AS sale_number, u.name AS decided_by_name,
+       coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s2 ON s2.id = i.sale_id
+                 WHERE s2.customer_id = o.customer_id AND s2.status <> 'cancelled' AND i.paid_at IS NULL
+                   AND i.due_date < @today::date), 0)::money_amount AS customer_overdue
 FROM web_orders o
 JOIN parties p ON p.id = o.customer_id
 LEFT JOIN portal_accounts a ON a.id = o.account_id
@@ -33,7 +36,10 @@ SELECT o.id, o.customer_id, o.status, o.delivery_mode, o.desired_date, o.created
        coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, s.number AS sale_number,
        (SELECT count(*) FROM web_order_items i WHERE i.order_id = o.id)::int AS item_count,
        (SELECT count(*) FROM web_order_items i WHERE i.order_id = o.id AND i.quoted_price IS NULL)::int AS unpriced_count,
-       coalesce((SELECT sum(round(i.quantity * i.quoted_price, 2)) FROM web_order_items i WHERE i.order_id = o.id), 0)::money_amount AS estimated_total
+       coalesce((SELECT sum(round(i.quantity * i.quoted_price, 2)) FROM web_order_items i WHERE i.order_id = o.id), 0)::money_amount AS estimated_total,
+       coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s2 ON s2.id = i.sale_id
+                 WHERE s2.customer_id = o.customer_id AND s2.status <> 'cancelled' AND i.paid_at IS NULL
+                   AND i.due_date < @today::date), 0)::money_amount AS customer_overdue
 FROM web_orders o
 JOIN parties p ON p.id = o.customer_id
 LEFT JOIN portal_accounts a ON a.id = o.account_id

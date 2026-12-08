@@ -19,7 +19,8 @@ import (
 
 // ---------------------------------------------------------------------------
 // Caixa do turno: abre com o troco, recebe, tem sangria e suprimento e fecha
-// com o valor contado. Cada pessoa tem no máximo um caixa aberto.
+// com o valor contado. Cada pessoa tem no máximo um caixa aberto, e cada
+// balcão também (resposta 4.10: são dois balcões de faturamento).
 // ---------------------------------------------------------------------------
 
 // MethodTotal: quanto entrou no turno por forma de pagamento.
@@ -57,6 +58,8 @@ type CashSession struct {
 	ID            int64       `json:"id"`
 	UserID        int64       `json:"userId"`
 	UserName      string      `json:"userName"`
+	RegisterID    *int64      `json:"registerId" doc:"Counter (balcão); empty on sessions opened before counters existed"`
+	RegisterName  *string     `json:"registerName"`
 	OpenedAt      time.Time   `json:"openedAt"`
 	OpeningAmount money.Money `json:"openingAmount" doc:"Change in the drawer when opening"`
 	ClosedAt      *time.Time  `json:"closedAt"`
@@ -84,6 +87,7 @@ type currentOutput struct {
 type openInput struct {
 	Body struct {
 		OpeningAmount money.Money `json:"openingAmount" doc:"Change in the drawer"`
+		RegisterID    *int64      `json:"registerId,omitempty" minimum:"1" doc:"Counter (balcão); required when there are active counters"`
 		Notes         *string     `json:"notes,omitempty" maxLength:"300"`
 	}
 }
@@ -179,11 +183,32 @@ func (h *handler) open(ctx context.Context, in *openInput) (*sessionOutput, erro
 		return nil, fieldError("body.openingAmount", "amount cannot be negative", in.Body.OpeningAmount)
 	}
 	s, _ := auth.FromContext(ctx)
+	reg := in.Body.RegisterID
 	var out CashSession
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
-		id, err := tx.CreateCashSession(ctx, db.CreateCashSessionParams{UserID: s.UserID, OpeningAmount: in.Body.OpeningAmount, Notes: trim(in.Body.Notes)})
+		if reg == nil {
+			n, err := tx.CountActiveCashRegisters(ctx)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return fieldError("body.registerId", "choose the counter", nil)
+			}
+		} else {
+			r, err := tx.GetCashRegister(ctx, *reg)
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil && !r.Active) {
+				return fieldError("body.registerId", "counter not found or inactive", *reg)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		id, err := tx.CreateCashSession(ctx, db.CreateCashSessionParams{UserID: s.UserID, RegisterID: reg, OpeningAmount: in.Body.OpeningAmount, Notes: trim(in.Body.Notes)})
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if pgErr.ConstraintName == "cash_sessions_open_register_idx" {
+				return huma.Error409Conflict("this counter already has an open cash register; close it first")
+			}
 			return huma.Error409Conflict("your cash register is already open")
 		}
 		if err != nil {
@@ -344,7 +369,8 @@ func loadSession(ctx context.Context, tx postgres.Tx, id int64, detail bool) (Ca
 		return CashSession{}, err
 	}
 	out := CashSession{
-		ID: cs.ID, UserID: cs.UserID, UserName: cs.UserName, OpenedAt: cs.OpenedAt, OpeningAmount: cs.OpeningAmount,
+		ID: cs.ID, UserID: cs.UserID, UserName: cs.UserName, RegisterID: cs.RegisterID, RegisterName: cs.RegisterName,
+		OpenedAt: cs.OpenedAt, OpeningAmount: cs.OpeningAmount,
 		ClosedAt: cs.ClosedAt, CountedAmount: cs.CountedAmount, Notes: cs.Notes, Version: cs.Version,
 		ByMethod: []MethodTotal{}, Movements: []CashMovement{}, Receipts: []SessionReceipt{},
 	}

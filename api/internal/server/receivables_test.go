@@ -114,10 +114,32 @@ func TestIntegrationReceivables(t *testing.T) {
 	if st, out := seller.raw("POST", inst1, map[string]any{"amount": "100.00", "method": "cash"}); st != http.StatusConflict || !strings.Contains(out, "open your cash register") {
 		t.Fatalf("no cash session: %d %s", st, out)
 	}
+	// Balcões (resposta 4.10): o caixa abre num deles; um caixa aberto por balcão.
+	var regs struct {
+		Items []struct {
+			ID           int64   `json:"id"`
+			Name         string  `json:"name"`
+			OpenUserName *string `json:"openUserName"`
+		} `json:"items"`
+	}
+	seller.expect(http.StatusOK, "GET", "/cash/registers", nil, &regs)
+	if len(regs.Items) != 2 || regs.Items[0].Name != "Balcão 1" {
+		t.Fatalf("registers: %+v", regs)
+	}
+	if st, out := seller.raw("POST", "/cash/open", map[string]any{"openingAmount": "100.00"}); st != http.StatusUnprocessableEntity || !strings.Contains(out, "choose the counter") {
+		t.Fatalf("open without counter: %d %s", st, out)
+	}
 	var cash cashResp
-	seller.expect(http.StatusCreated, "POST", "/cash/open", map[string]any{"openingAmount": "100.00"}, &cash)
-	if st, _ := seller.raw("POST", "/cash/open", map[string]any{"openingAmount": "0.00"}); st != http.StatusConflict {
+	seller.expect(http.StatusCreated, "POST", "/cash/open", map[string]any{"openingAmount": "100.00", "registerId": regs.Items[0].ID}, &cash)
+	if st, _ := seller.raw("POST", "/cash/open", map[string]any{"openingAmount": "0.00", "registerId": regs.Items[1].ID}); st != http.StatusConflict {
 		t.Fatalf("second open: %d", st)
+	}
+	if st, out := admin.raw("POST", "/cash/open", map[string]any{"openingAmount": "0.00", "registerId": regs.Items[0].ID}); st != http.StatusConflict || !strings.Contains(out, "this counter already has an open cash register") {
+		t.Fatalf("counter taken: %d %s", st, out)
+	}
+	seller.expect(http.StatusOK, "GET", "/cash/registers", nil, &regs)
+	if regs.Items[0].OpenUserName == nil || regs.Items[1].OpenUserName != nil {
+		t.Fatalf("registers after open: %+v", regs)
 	}
 	var r1 receiptResp
 	seller.expect(http.StatusCreated, "POST", inst1, map[string]any{"amount": "100.00", "method": "cash"}, &r1)

@@ -31,25 +31,27 @@ import (
 
 // WebOrder: um pedido do site.
 type WebOrder struct {
-	ID             int64          `json:"id"`
-	CustomerID     int64          `json:"customerId"`
-	CustomerName   string         `json:"customerName"`
-	AccountName    *string        `json:"accountName" doc:"Who of the customer sent it"`
-	Status         string         `json:"status" enum:"pending,accepted,rejected,cancelled"`
-	DeliveryMode   string         `json:"deliveryMode" enum:"pickup,delivery"`
-	DesiredDate    string         `json:"desiredDate" format:"date"`
-	Notes          *string        `json:"notes"`
-	RejectReason   *string        `json:"rejectReason"`
-	DecidedAt      *time.Time     `json:"decidedAt"`
-	DecidedBy      *string        `json:"decidedBy"`
-	SaleID         *int64         `json:"saleId"`
-	SaleNumber     *int64         `json:"saleNumber"`
-	ItemCount      int32          `json:"itemCount"`
-	UnpricedCount  int32          `json:"unpricedCount" doc:"Items with the price to be confirmed"`
-	EstimatedTotal money.Money    `json:"estimatedTotal" doc:"Sum of the items with a price"`
-	Items          []WebOrderItem `json:"items,omitempty"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	Version        int32          `json:"version"`
+	ID              int64          `json:"id"`
+	CustomerID      int64          `json:"customerId"`
+	CustomerName    string         `json:"customerName"`
+	AccountName     *string        `json:"accountName" doc:"Who of the customer sent it"`
+	Status          string         `json:"status" enum:"pending,accepted,rejected,cancelled"`
+	DeliveryMode    string         `json:"deliveryMode" enum:"pickup,delivery"`
+	DesiredDate     string         `json:"desiredDate" format:"date"`
+	Notes           *string        `json:"notes"`
+	RejectReason    *string        `json:"rejectReason"`
+	DecidedAt       *time.Time     `json:"decidedAt"`
+	DecidedBy       *string        `json:"decidedBy"`
+	SaleID          *int64         `json:"saleId"`
+	SaleNumber      *int64         `json:"saleNumber"`
+	ItemCount       int32          `json:"itemCount"`
+	UnpricedCount   int32          `json:"unpricedCount" doc:"Items with the price to be confirmed"`
+	EstimatedTotal  money.Money    `json:"estimatedTotal" doc:"Sum of the items with a price"`
+	CashOnly        bool           `json:"cashOnly" doc:"The customer has overdue installments: the order is paid in cash (answer 5.7)"`
+	CustomerOverdue *money.Money   `json:"customerOverdue,omitempty" doc:"Staff only: how much the customer has overdue"`
+	Items           []WebOrderItem `json:"items,omitempty"`
+	CreatedAt       time.Time      `json:"createdAt"`
+	Version         int32          `json:"version"`
 }
 
 // WebOrderItem: um item pedido.
@@ -269,7 +271,7 @@ func (h *handler) cancel(ctx context.Context, in *idInput) (*orderOutput, error)
 
 // forCustomer: o cliente não vê quem do box decidiu.
 func forCustomer(o WebOrder) WebOrder {
-	o.DecidedBy = nil
+	o.DecidedBy, o.CustomerOverdue = nil, nil
 	return o
 }
 
@@ -293,7 +295,7 @@ func (h *handler) list(ctx context.Context, customerID *int64, status *string, s
 	out := &webOrdersOutput{}
 	out.Body.Items = []WebOrder{}
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		rows, err := tx.ListWebOrders(ctx, db.ListWebOrdersParams{CustomerID: customerID, Status: status, LimitRows: 200})
+		rows, err := tx.ListWebOrders(ctx, db.ListWebOrdersParams{CustomerID: customerID, Status: status, LimitRows: 200, Today: price.Today()})
 		if err != nil {
 			return err
 		}
@@ -304,6 +306,7 @@ func (h *handler) list(ctx context.Context, customerID *int64, status *string, s
 				SaleID: r.SaleID, SaleNumber: r.SaleNumber, ItemCount: r.ItemCount, UnpricedCount: r.UnpricedCount,
 				EstimatedTotal: r.EstimatedTotal, CreatedAt: r.CreatedAt,
 			})
+			setOverdue(&out.Body.Items[len(out.Body.Items)-1], r.CustomerOverdue, staff)
 		}
 		if staff {
 			out.Body.Pending, err = tx.CountPendingWebOrders(ctx)
@@ -396,7 +399,7 @@ func notify(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL 
 	if emails == nil {
 		return nil
 	}
-	row, err := tx.GetWebOrder(ctx, o.ID)
+	row, err := tx.GetWebOrder(ctx, db.GetWebOrderParams{ID: o.ID, Today: price.Today()})
 	if err != nil || row.AccountEmail == nil {
 		return err
 	}
@@ -431,7 +434,7 @@ func notify(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL 
 // ---------------------------------------------------------------------------
 
 func load(ctx context.Context, tx postgres.Tx, id int64) (WebOrder, error) {
-	r, err := tx.GetWebOrder(ctx, id)
+	r, err := tx.GetWebOrder(ctx, db.GetWebOrderParams{ID: id, Today: price.Today()})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return WebOrder{}, huma.Error404NotFound("order not found")
 	}
@@ -444,6 +447,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (WebOrder, error) {
 		DecidedAt: r.DecidedAt, DecidedBy: r.DecidedByName, SaleID: r.SaleID, SaleNumber: r.SaleNumber, CreatedAt: r.CreatedAt,
 		Version: r.Version, Items: []WebOrderItem{},
 	}
+	setOverdue(&o, r.CustomerOverdue, true)
 	items, err := tx.ListWebOrderItems(ctx, id)
 	if err != nil {
 		return o, err
@@ -465,6 +469,19 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (WebOrder, error) {
 	}
 	o.ItemCount = int32(len(items))
 	return o, nil
+}
+
+// setOverdue: cliente com parcela vencida só compra pelo site à vista
+// (resposta 5.7 do box). Só vale para o pedido em aberto; o valor vencido só o
+// box vê.
+func setOverdue(o *WebOrder, overdue money.Money, staff bool) {
+	if o.Status != "pending" || !overdue.IsPositive() {
+		return
+	}
+	o.CashOnly = true
+	if staff {
+		o.CustomerOverdue = &overdue
+	}
 }
 
 func actor(ctx context.Context) *int64 {

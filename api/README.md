@@ -718,7 +718,7 @@ critérios e vira Select.
   o local padrão), quantidade em unidades de estoque, peso total (dá o peso
   médio do lote) e custo por unidade (compra direta).
 - **Validade:** `products.shelf_life_days`; o lote vence na entrada + validade.
-  Estado: vencido, crítico (vence hoje ou amanhã), atenção (em 2 dias), ok.
+  Estado: vencido, crítico (vence hoje ou amanhã), atenção (em até 7 dias), ok.
 - **Cor do dia:** o dia da semana da entrada. A cor (e o nome do rolo) de
   cada dia fica em `day_colors` (migration `00026`), editável em
   Administração → Cores do dia (`stock.edit`); o padrão é segunda vermelho,
@@ -775,20 +775,35 @@ critérios e vira Select.
   o valor contado → esperado = troco + dinheiro recebido + suprimentos −
   sangrias, e a diferença fica gravada. Os outros meios aparecem no resumo do
   turno, para conferência.
+- **Balcões** (`cash_registers`, migration `00039`; resposta 4.10: são dois
+  balcões de faturamento): o caixa abre num balcão, e cada balcão tem no
+  máximo um caixa aberto (`cash_sessions_open_register_idx`). Vêm "Balcão 1" e
+  "Balcão 2"; `receivables.edit` cria, renomeia e desativa
+  (`/cash/registers`). Com balcão ativo, abrir o caixa sem escolher é recusado.
 - **Limite de crédito** (`customers.credit_limit`, vazio = sem limite): o que o
   cliente deve (parcelas em aberto das vendas não canceladas) + a parte a prazo
   da venda (vence depois do dia, ou boleto, cheque, fiado) não pode passar do
   limite. Quem tem `credit.override` libera, e fica gravado em
-  `sales.credit_override_by`. Parcela vencida só avisa na tela (regra de
-  bloqueio ainda a definir com o cliente, pergunta 4.3).
+  `sales.credit_override_by`.
+- **Parcela vencida bloqueia a venda a prazo** (resposta 4.9): cliente com
+  parcela vencida só compra à vista; `credit.override` libera (e fica gravado).
+  Pedido do site desse cliente vem marcado `cashOnly` (resposta 5.7): o cliente
+  vê o aviso ao fechar o pedido, e a venda que confirma o pedido começa à vista.
+- **Multa e juros** (migration `00038`; resposta 4.7: multa de 2% e juros de
+  R$ 2,21 ao dia): a regra fica na empresa (`/late-charge-rules`, muda quem tem
+  `receivables.edit`). A lista sugere multa e juros nas parcelas de boleto
+  vencidas (`lateFee`, `interest`, se pagar hoje); o recebimento grava os dois
+  à parte (`receipts.late_fee`, `receipts.interest`): a parcela conta só o
+  principal, e o caixa, o cartão (taxa) e o cheque contam o total. Só depois
+  do vencimento; o caixa pode mudar ou dispensar.
 - **Permissões:** `receivables.view` / `receivables.edit` (financeiro,
   gerente): ver e receber/estornar qualquer parcela, em qualquer data;
   `cash.operate` (vendedor, financeiro, gerente): o próprio caixa, recebendo
   só no dia e só nele, estornando só o que recebeu no caixa ainda aberto;
   `credit.override` (gerente): vender acima do limite e mudar o limite (o
   financeiro também muda o limite).
-- **Ainda não:** juros, multa e desconto no recebimento, boleto (remessa e
-  retorno) e baixa automática: esperam as respostas 4.4 a 4.8.
+- **Ainda não:** desconto no recebimento e o boleto pela API do Itaú (emissão
+  e baixa automática): esperam a carteira, o convênio e o acesso (4.4).
 
 ## Preços (vendas, etapa 2)
 

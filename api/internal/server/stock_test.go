@@ -75,7 +75,7 @@ func TestIntegrationStock(t *testing.T) {
 		"lines": []map[string]any{{"productId": tomato.ID, "quantity": "20", "unitCost": "80.00"}},
 	}, &e2)
 	lotA, lotB := e1.Lots[0], e2.Lots[0]
-	if lotB.PurchaseMode != "direct" || lotB.State != "ok" {
+	if lotB.PurchaseMode != "direct" || lotB.State != "attention" { // vence em 5 dias: atenção começa 7 dias antes
 		t.Fatalf("entry 2: %+v", e2)
 	}
 	for name, body := range map[string]map[string]any{

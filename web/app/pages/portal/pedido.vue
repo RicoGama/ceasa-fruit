@@ -12,6 +12,13 @@ const form = reactive({ deliveryMode: 'pickup' as 'pickup' | 'delivery', desired
 const sending = ref(false)
 const money = (v: number | string) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
+// Cliente com parcela vencida: o pedido é pago à vista (o box confirma).
+const { data: purchases } = useLazyAsyncData('portal-order-overdue', async () => {
+  const { data } = await api.GET('/portal/purchases', { params: { query: { page: 1, pageSize: 1 } } })
+  return data ?? null
+}, { server: false })
+const overdue = computed(() => Number(purchases.value?.overdueTotal ?? 0))
+
 async function send() {
   if (!cart.count) return
   if (form.desiredDate < today) return void toast.add({ title: 'A data não pode ser no passado', color: 'error' })
@@ -93,6 +100,15 @@ async function send() {
         </div>
       </UPageCard>
 
+      <UAlert
+        v-if="overdue"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-wallet"
+        :title="`Você tem ${money(overdue)} em parcelas vencidas`"
+        description="Enquanto houver parcela vencida, este pedido só pode ser pago à vista (dinheiro, PIX ou cartão na entrega ou na retirada)."
+        data-testid="portal-order-cash-only"
+      />
       <UAlert
         color="info"
         variant="subtle"

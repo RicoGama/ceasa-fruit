@@ -203,7 +203,8 @@ type idResp struct {
 func resetDatabase(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(),
-		"TRUNCATE users, parties, company, products, sales, card_acquirers, river_job RESTART IDENTITY CASCADE; UPDATE sale_numbers SET last = 0")
+		"TRUNCATE users, parties, company, products, sales, card_acquirers, cash_registers, river_job RESTART IDENTITY CASCADE; "+
+			"UPDATE sale_numbers SET last = 0; INSERT INTO cash_registers (name) VALUES ('Balcão 1'), ('Balcão 2')")
 	if err != nil {
 		t.Fatal(err)
 	}

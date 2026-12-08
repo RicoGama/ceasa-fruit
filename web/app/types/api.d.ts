@@ -286,6 +286,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cash/registers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counters (balcões) and who has a cash session open on each */
+        get: operations["list-cash-registers"];
+        put?: never;
+        /** Add a counter */
+        post: operations["create-cash-register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cash/registers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename or deactivate a counter */
+        put: operations["update-cash-register"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cash/sessions": {
         parameters: {
             query?: never;
@@ -803,6 +838,24 @@ export interface paths {
          */
         get: operations["preview-invoice-xml"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/late-charge-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Late fee and daily interest charged on overdue installments */
+        get: operations["get-late-charge-rules"];
+        /** Change the late fee and the daily interest */
+        put: operations["update-late-charge-rules"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2253,7 +2306,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2482,6 +2535,27 @@ export interface components {
             kind: "supply" | "withdrawal";
             reason: string;
         };
+        CashRegister: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CashRegister.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * Format: int64
+             * @description The cash session open on this counter (empty = free)
+             */
+            openSessionId: number | null;
+            /** @description Who has the cash session open */
+            openUserName: string | null;
+            /** Format: int32 */
+            version: number;
+        };
         CashSession: {
             /**
              * Format: uri
@@ -2524,6 +2598,12 @@ export interface components {
              * @example 1234.56
              */
             received: string;
+            /**
+             * Format: int64
+             * @description Counter (balcão); empty on sessions opened before counters existed
+             */
+            registerId: number | null;
+            registerName: string | null;
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -3000,6 +3080,15 @@ export interface components {
             /** Format: int64 */
             productId: number;
             selectOption?: boolean;
+        };
+        CreateRegisterInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateRegisterInputBody.json
+             */
+            readonly $schema?: string;
+            name: string;
         };
         CreateUserInputBody: {
             /**
@@ -3990,6 +4079,24 @@ export interface components {
             sortMode: "manual" | "name" | "price_asc" | "price_desc";
             sync: components["schemas"]["SiteSync"];
         };
+        LateChargeRules: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LateChargeRules.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Interest per day late, a fixed amount
+             * @example 1234.56
+             */
+            dailyInterest: string;
+            /**
+             * @description Late fee on the amount paid late (2 = 2%)
+             * @example 12.5
+             */
+            lateFeePercent: string;
+        };
         ListCustomersOutputBody: {
             /**
              * Format: uri
@@ -4534,6 +4641,11 @@ export interface components {
              * @example 1234.56
              */
             openingAmount: string;
+            /**
+             * Format: int64
+             * @description Counter (balcão); required when there are active counters
+             */
+            registerId?: number;
         };
         OrderInputBody: {
             /**
@@ -5397,7 +5509,7 @@ export interface components {
              */
             readonly $schema?: string;
             /**
-             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @description What pays the installment (without late fee and interest)
              * @example 1234.56
              */
             amount: string;
@@ -5418,6 +5530,16 @@ export interface components {
             installmentId: number;
             /** Format: int32 */
             installmentNumber: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            interest: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            lateFee: string;
             /** @enum {string} */
             method: "cash" | "pix" | "card" | "check" | "boleto" | "transfer";
             notes: string | null;
@@ -5427,6 +5549,11 @@ export interface components {
             /** Format: date-time */
             reversedAt: string | null;
             reversedBy: string | null;
+            /**
+             * @description Amount + late fee + interest: what the customer paid
+             * @example 1234.56
+             */
+            total: string;
         };
         ReceiptCard: {
             /** Format: int64 */
@@ -5483,6 +5610,16 @@ export interface components {
              * @description How many installments the sale has
              */
             installments: number;
+            /**
+             * @description Overdue boleto: interest if paid today
+             * @example 1234.56
+             */
+            interest?: string;
+            /**
+             * @description Overdue boleto: late fee if paid today
+             * @example 1234.56
+             */
+            lateFee?: string;
             /**
              * @description Planned payment method
              * @enum {string}
@@ -5559,7 +5696,7 @@ export interface components {
              */
             readonly $schema?: string;
             /**
-             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @description What pays the installment
              * @example 1234.56
              */
             amount: string;
@@ -5572,6 +5709,16 @@ export interface components {
              * @description Method check: a check already registered
              */
             checkId?: number;
+            /**
+             * @description Interest charged on top (only after the due date)
+             * @example 1234.56
+             */
+            interest?: string;
+            /**
+             * @description Late fee charged on top (only after the due date)
+             * @example 1234.56
+             */
+            lateFee?: string;
             /** @enum {string} */
             method: "cash" | "pix" | "card" | "check" | "boleto" | "transfer";
             notes?: string;
@@ -5580,6 +5727,15 @@ export interface components {
              * @description Empty = today
              */
             receivedOn?: string;
+        };
+        RegistersOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RegistersOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["CashRegister"][];
         };
         RejectInputBody: {
             /**
@@ -6999,6 +7155,18 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        UpdateRegisterInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateRegisterInputBody.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            name: string;
+            /** Format: int32 */
+            version: number;
+        };
         UpdateTableInputBody: {
             /**
              * Format: uri
@@ -7163,11 +7331,18 @@ export interface components {
             readonly $schema?: string;
             /** @description Who of the customer sent it */
             accountName: string | null;
+            /** @description The customer has overdue installments: the order is paid in cash (answer 5.7) */
+            cashOnly: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: int64 */
             customerId: number;
             customerName: string;
+            /**
+             * @description Staff only: how much the customer has overdue
+             * @example 1234.56
+             */
+            customerOverdue?: string;
             /** Format: date-time */
             decidedAt: string | null;
             decidedBy: string | null;
@@ -7301,7 +7476,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "all";
                 before?: number;
             };
             header?: never;
@@ -7338,7 +7513,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register";
                 entityId: number;
             };
             cookie?: never;
@@ -7807,6 +7982,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashSession"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-cash-registers": {
+        parameters: {
+            query?: {
+                /** @description Include inactive counters */
+                all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-cash-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRegisterInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegister"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-cash-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRegisterInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashRegister"];
                 };
             };
             /** @description Error */
@@ -9196,6 +9471,68 @@ export interface operations {
                 };
                 content: {
                     "application/xml": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-late-charge-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateChargeRules"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-late-charge-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateChargeRules"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LateChargeRules"];
                 };
             };
             /** @description Error */

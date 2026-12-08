@@ -54,7 +54,7 @@ function startReceive(p: SaleDetail['installments'][number]) {
   const v = sale.value!
   toReceive.value = {
     id: p.id, saleNumber: v.number, number: p.number, installments: v.installments.length,
-    remaining: remaining(p).toFixed(2), method: p.method, customerName: v.customer?.name,
+    remaining: remaining(p).toFixed(2), method: p.method, customerName: v.customer?.name, dueDate: p.dueDate,
   }
   receiveOpen.value = true
 }
@@ -324,10 +324,13 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                   · parcela {{ r.installmentNumber }}
                 </span>
                 <span class="flex items-center gap-2">
-                  <span class="font-medium" :class="r.reversedAt ? 'text-muted line-through' : 'text-highlighted'">{{ money(r.amount) }}</span>
+                  <span class="font-medium" :class="r.reversedAt ? 'text-muted line-through' : 'text-highlighted'">{{ money(r.total) }}</span>
                   <UButton v-if="canReceive && !r.reversedAt" label="Estornar" size="xs" color="warning" variant="ghost" @click="reverse(r)" />
                 </span>
               </div>
+              <p v-if="Number(r.lateFee) || Number(r.interest)" class="text-xs text-muted" data-testid="receipt-late-charges">
+                parcela {{ money(r.amount) }}<template v-if="Number(r.lateFee)"> + multa {{ money(r.lateFee) }}</template><template v-if="Number(r.interest)"> + juros {{ money(r.interest) }}</template>
+              </p>
               <p v-if="r.card" class="text-xs text-muted" data-testid="receipt-card">
                 {{ r.card.acquirerName }} · {{ r.card.modality === 'debit' ? 'débito' : r.card.modality === 'pix' ? 'Pix' : r.card.installments > 1 ? `crédito ${r.card.installments}x` : 'crédito à vista' }}
                 · taxa {{ money(r.card.fee) }} · líquido {{ money(r.card.net) }}<template v-if="r.card.authorization"> · NSU {{ r.card.authorization }}</template>

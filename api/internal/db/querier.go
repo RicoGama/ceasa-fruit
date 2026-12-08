@@ -25,6 +25,7 @@ type Querier interface {
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
 	AuditCardAcquirerNames(ctx context.Context, ids []int64) ([]AuditCardAcquirerNamesRow, error)
+	AuditCashRegisterNames(ctx context.Context, ids []int64) ([]AuditCashRegisterNamesRow, error)
 	AuditCashSessionNames(ctx context.Context, ids []int64) ([]AuditCashSessionNamesRow, error)
 	AuditCertificateNames(ctx context.Context, ids []int64) ([]AuditCertificateNamesRow, error)
 	AuditCheckNames(ctx context.Context, ids []int64) ([]AuditCheckNamesRow, error)
@@ -56,7 +57,7 @@ type Querier interface {
 	// Os números do topo da tela (todos os atrasados, independente do período).
 	CardSettlementTotals(ctx context.Context, arg CardSettlementTotalsParams) (CardSettlementTotalsRow, error)
 	CashSessionMovementTotals(ctx context.Context, sessionID int64) (CashSessionMovementTotalsRow, error)
-	// Recebido no turno por forma de pagamento (sem os estornados).
+	// Recebido no turno por forma de pagamento (sem os estornados), com multa e juros.
 	CashSessionReceiptTotals(ctx context.Context, sessionID *int64) ([]CashSessionReceiptTotalsRow, error)
 	// Quantos e quanto em cada situação (o resumo do topo da tela).
 	CheckTotals(ctx context.Context, direction string) ([]CheckTotalsRow, error)
@@ -83,6 +84,7 @@ type Querier interface {
 	// Usada para impedir que o sistema fique sem nenhum administrador ativo.
 	CountActiveAdmins(ctx context.Context) (int64, error)
 	CountActiveCardAcquirers(ctx context.Context) (int32, error)
+	CountActiveCashRegisters(ctx context.Context) (int64, error)
 	// O cliente existe e não está inativo (bloqueado por crédito ainda entra).
 	CountActivePortalCustomer(ctx context.Context, customerID int64) (int64, error)
 	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
@@ -101,6 +103,7 @@ type Querier interface {
 	CreateCardAcquirer(ctx context.Context, arg CreateCardAcquirerParams) (int64, error)
 	CreateCardSettlement(ctx context.Context, arg CreateCardSettlementParams) error
 	CreateCashMovement(ctx context.Context, arg CreateCashMovementParams) error
+	CreateCashRegister(ctx context.Context, name string) (int64, error)
 	CreateCashSession(ctx context.Context, arg CreateCashSessionParams) (int64, error)
 	CreateCheck(ctx context.Context, arg CreateCheckParams) (int64, error)
 	CreateCheckMovement(ctx context.Context, arg CreateCheckMovementParams) error
@@ -161,7 +164,8 @@ type Querier interface {
 	CreateWebOrderItem(ctx context.Context, arg CreateWebOrderItemParams) error
 	// Crédito ----------------------------------------------------------------------
 	// Limite, quanto o cliente deve (parcelas em aberto das vendas não
-	// canceladas, menos a venda que está sendo alterada) e quanto está vencido.
+	// canceladas, menos a venda que está sendo alterada) e quanto está vencido
+	// (também sem essa venda).
 	CustomerCredit(ctx context.Context, arg CustomerCreditParams) (CustomerCreditRow, error)
 	DeactivateCustomer(ctx context.Context, partyID int64) (int64, error)
 	DeactivateDriver(ctx context.Context, id int64) (int64, error)
@@ -209,6 +213,7 @@ type Querier interface {
 	GetCardAcquirer(ctx context.Context, id int64) (CardAcquirer, error)
 	// A maquininha (ativa) e a taxa da modalidade/parcelas, para o recebimento.
 	GetCardRateForReceipt(ctx context.Context, arg GetCardRateForReceiptParams) (GetCardRateForReceiptRow, error)
+	GetCashRegister(ctx context.Context, id int64) (CashRegister, error)
 	GetCashSession(ctx context.Context, id int64) (GetCashSessionRow, error)
 	GetCheck(ctx context.Context, id int64) (GetCheckRow, error)
 	GetCity(ctx context.Context, id int32) (City, error)
@@ -233,6 +238,8 @@ type Querier interface {
 	GetInvoiceCompany(ctx context.Context) (GetInvoiceCompanyRow, error)
 	GetInvoiceRecipient(ctx context.Context, id int64) (GetInvoiceRecipientRow, error)
 	GetInvoiceSale(ctx context.Context, id int64) (GetInvoiceSaleRow, error)
+	// Multa e juros de atraso ---------------------------------------------------------
+	GetLateChargeRules(ctx context.Context) (GetLateChargeRulesRow, error)
 	GetLot(ctx context.Context, id int64) (GetLotRow, error)
 	// O próximo número (1 se a série ainda não tem sequência).
 	GetNextInvoiceNumber(ctx context.Context, arg GetNextInvoiceNumberParams) (int32, error)
@@ -286,7 +293,7 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
 	GetVehicle(ctx context.Context, id int64) (GetVehicleRow, error)
-	GetWebOrder(ctx context.Context, id int64) (GetWebOrderRow, error)
+	GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWebOrderRow, error)
 	InsertCertificate(ctx context.Context, arg InsertCertificateParams) (int64, error)
 	InsertVehiclePosition(ctx context.Context, arg InsertVehiclePositionParams) (int64, error)
 	// Depois de redefinir, os outros links pendentes deixam de valer.
@@ -314,6 +321,9 @@ type Querier interface {
 	// passou), settled (caiu), all.
 	ListCardSettlements(ctx context.Context, arg ListCardSettlementsParams) ([]ListCardSettlementsRow, error)
 	ListCashMovements(ctx context.Context, sessionID int64) ([]ListCashMovementsRow, error)
+	// Balcões ------------------------------------------------------------------------
+	// Com quem está com o caixa aberto em cada um.
+	ListCashRegisters(ctx context.Context, activeOnly bool) ([]ListCashRegistersRow, error)
 	ListCashSessions(ctx context.Context, arg ListCashSessionsParams) ([]ListCashSessionsRow, error)
 	ListCertificates(ctx context.Context) ([]ListCertificatesRow, error)
 	ListCheckMovements(ctx context.Context, checkID int64) ([]ListCheckMovementsRow, error)
@@ -504,6 +514,7 @@ type Querier interface {
 	UnsettleCardSettlements(ctx context.Context, ids []int64) (int64, error)
 	UpdateBankAccount(ctx context.Context, arg UpdateBankAccountParams) error
 	UpdateCardAcquirer(ctx context.Context, arg UpdateCardAcquirerParams) (int64, error)
+	UpdateCashRegister(ctx context.Context, arg UpdateCashRegisterParams) (int64, error)
 	UpdateCheckData(ctx context.Context, arg UpdateCheckDataParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
@@ -513,6 +524,7 @@ type Querier interface {
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
 	UpdateFiscalExtras(ctx context.Context, arg UpdateFiscalExtrasParams) error
 	UpdateFiscalSettings(ctx context.Context, arg UpdateFiscalSettingsParams) (int64, error)
+	UpdateLateChargeRules(ctx context.Context, arg UpdateLateChargeRulesParams) (int64, error)
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)
 	UpdatePartyContact(ctx context.Context, arg UpdatePartyContactParams) error
 	UpdatePaymentTerm(ctx context.Context, arg UpdatePaymentTermParams) (PaymentTerm, error)

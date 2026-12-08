@@ -15,7 +15,7 @@ func TestState(t *testing.T) {
 	today := d("2026-12-01")
 	for exp, want := range map[string]string{
 		"2026-11-30": StateExpired, "2026-12-01": StateCritical, "2026-12-02": StateCritical,
-		"2026-12-03": StateAttention, "2026-12-04": StateOK,
+		"2026-12-03": StateAttention, "2026-12-08": StateAttention, "2026-12-09": StateOK,
 	} {
 		if got := State(dp(exp), today); got != want {
 			t.Fatalf("%s: %s want %s", exp, got, want)

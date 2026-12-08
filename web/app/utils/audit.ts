@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -33,6 +33,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   web_order: 'Pedido do site',
   site_item: 'Item do catálogo do site',
   card_acquirer: 'Maquininha de cartão',
+  cash_register: 'Balcão',
 }
 
 // Endereço da tela de cada cadastro (para o link no histórico geral).
@@ -60,6 +61,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'web_order': return `/app/sales/web-orders?pedido=${id}`
     case 'site_item': return '/app/settings/site'
     case 'card_acquirer': return '/app/settings/card-fees'
+    case 'cash_register': return '/app/finance/cash'
     default: return undefined // pessoa: pode ser fornecedor e/ou cliente
   }
 }
@@ -110,6 +112,7 @@ export const auditTableLabels: Record<string, string> = {
   site_items: 'Item do catálogo do site',
   card_acquirers: 'Maquininha de cartão',
   card_fee_rates: 'Taxa da maquininha',
+  cash_registers: 'Balcão',
 }
 
 export const auditActionLabels = { created: 'incluído', updated: 'alterado', deleted: 'removido' } as const
@@ -284,6 +287,11 @@ const fieldLabels: Record<string, string> = {
   reversed_by: 'Estornado por',
   reverse_reason: 'Motivo do estorno',
   cash_session_id: 'Caixa',
+  register_id: 'Balcão',
+  late_fee: 'Multa',
+  interest: 'Juros',
+  late_fee_percent: 'Multa de atraso (%)',
+  daily_interest: 'Juros de atraso por dia',
   opening_amount: 'Troco (abertura)',
   opened_at: 'Aberto em',
   closed_at: 'Fechado em',
@@ -291,7 +299,7 @@ const fieldLabels: Record<string, string> = {
   counted_amount: 'Contado',
   reason: 'Motivo',
   credit_limit: 'Limite de crédito',
-  credit_override_by: 'Limite de crédito liberado por',
+  credit_override_by: 'Crédito liberado por',
   user_id: 'Usuário',
   created_by: 'Criado por',
   // estoque
@@ -390,6 +398,7 @@ const refKinds: Record<string, string> = {
   related_lot_id: 'lot',
   select_lot_id: 'lot',
   acquirer_id: 'card_acquirer',
+  register_id: 'cash_register',
   entry_id: 'stock_entry',
   tax_group_id: 'tax_group',
 }
