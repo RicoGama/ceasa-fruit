@@ -2259,6 +2259,30 @@
         ],
         "type": "object"
       },
+      "ContingencyInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ContingencyInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why (15 to 256 characters), e.g. SEFAZ not answering",
+            "maxLength": 256,
+            "minLength": 15,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "CorrectionInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4140,6 +4164,47 @@
         ],
         "type": "object"
       },
+      "EmailInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmailInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "to": {
+            "description": "Empty = the recipient's email on the invoice",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EmailOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/EmailOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "type": "object"
+      },
       "EntriesOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -4571,6 +4636,17 @@
               "null"
             ]
           },
+          "danfeCopies": {
+            "description": "Copies of the A4 DANFE when printing",
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "emailInvoices": {
+            "description": "Email the authorized invoice to the customer (when the customer has an email)",
+            "type": "boolean"
+          },
           "environment": {
             "description": "Homologation = test notes, without fiscal value",
             "enum": [
@@ -4620,6 +4696,17 @@
           "operationNature": {
             "type": "string"
           },
+          "receiptAutoPrint": {
+            "description": "Print the receipt by itself when the NFC-e is authorized",
+            "type": "boolean"
+          },
+          "receiptCopies": {
+            "description": "Copies of the NFC-e receipt (80 mm)",
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
           "techResponsible": {
             "$ref": "#/components/schemas/TechResponsible",
             "description": "Who made the system (required on the invoice by some states)"
@@ -4642,6 +4729,10 @@
           "techResponsible",
           "nfceQrcodeUrl",
           "nfceConsultUrl",
+          "danfeCopies",
+          "receiptCopies",
+          "receiptAutoPrint",
+          "emailInvoices",
           "version"
         ],
         "type": "object"
@@ -5000,6 +5091,19 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "contingencyAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contingencyReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -5010,6 +5114,32 @@
               "interstate"
             ],
             "type": "string"
+          },
+          "emailedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emailedTo": {
+            "description": "Last email sent with the invoice",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emissionType": {
+            "description": "1 normal, 6 contingency SVC-AN (NF-e), 9 offline contingency (NFC-e)",
+            "enum": [
+              1,
+              6,
+              9
+            ],
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
           },
           "environment": {
             "enum": [
@@ -5193,6 +5323,11 @@
           "issuedAt",
           "authorizedAt",
           "lastError",
+          "emissionType",
+          "contingencyAt",
+          "contingencyReason",
+          "emailedTo",
+          "emailedAt",
           "events",
           "destination",
           "operationNature",
@@ -5504,6 +5639,223 @@
           "cofinsValue",
           "ibsCbsCst",
           "ibsCbsClass"
+        ],
+        "type": "object"
+      },
+      "InvoiceReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/InvoiceReceipt.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "accessKey": {
+            "description": "In groups of 4 digits",
+            "type": "string"
+          },
+          "additionalInfo": {
+            "type": "string"
+          },
+          "authorizedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoPrint": {
+            "description": "Print by itself when the NFC-e is authorized",
+            "type": "boolean"
+          },
+          "change": {
+            "type": "string"
+          },
+          "consultUrl": {
+            "type": "string"
+          },
+          "consumer": {
+            "$ref": "#/components/schemas/InvoiceReceiptConsumer",
+            "description": "Empty = consumer not identified"
+          },
+          "contingencyAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "copies": {
+            "description": "Copies to print (fiscal settings)",
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "discount": {
+            "type": "string"
+          },
+          "emitterAddress": {
+            "type": "string"
+          },
+          "emitterDocument": {
+            "type": "string"
+          },
+          "emitterIe": {
+            "type": "string"
+          },
+          "emitterName": {
+            "type": "string"
+          },
+          "emitterTradeName": {
+            "type": "string"
+          },
+          "environment": {
+            "enum": [
+              "homologation",
+              "production"
+            ],
+            "type": "string"
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceReceiptItem"
+            },
+            "type": "array"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "offline": {
+            "description": "Issued in offline contingency, still pending at SEFAZ",
+            "type": "boolean"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceReceiptPayment"
+            },
+            "type": "array"
+          },
+          "protocol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "qrCode": {
+            "type": "string"
+          },
+          "series": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "type": "string"
+          },
+          "totalProducts": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "offline",
+          "contingencyAt",
+          "number",
+          "series",
+          "issuedAt",
+          "accessKey",
+          "protocol",
+          "authorizedAt",
+          "emitterName",
+          "emitterTradeName",
+          "emitterDocument",
+          "emitterIe",
+          "emitterAddress",
+          "consumer",
+          "items",
+          "totalProducts",
+          "discount",
+          "total",
+          "payments",
+          "change",
+          "qrCode",
+          "consultUrl",
+          "additionalInfo",
+          "copies",
+          "autoPrint"
+        ],
+        "type": "object"
+      },
+      "InvoiceReceiptConsumer": {
+        "additionalProperties": false,
+        "properties": {
+          "document": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "name"
+        ],
+        "type": "object"
+      },
+      "InvoiceReceiptItem": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "description",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "total"
+        ],
+        "type": "object"
+      },
+      "InvoiceReceiptPayment": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "amount"
         ],
         "type": "object"
       },
@@ -11828,6 +12180,15 @@
             "maxLength": 2000,
             "type": "string"
           },
+          "danfeCopies": {
+            "format": "int32",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "emailInvoices": {
+            "type": "boolean"
+          },
           "environment": {
             "enum": [
               "homologation",
@@ -11881,6 +12242,15 @@
             "maxLength": 60,
             "minLength": 3,
             "type": "string"
+          },
+          "receiptAutoPrint": {
+            "type": "boolean"
+          },
+          "receiptCopies": {
+            "format": "int32",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
           },
           "techResponsible": {
             "$ref": "#/components/schemas/TechResponsible",
@@ -18789,6 +19159,85 @@
         ]
       }
     },
+    "/fiscal/xml-export": {
+      "get": {
+        "operationId": "export-fiscal-xml",
+        "parameters": [
+          {
+            "description": "First day (YYYY-MM-DD)",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "First day (YYYY-MM-DD)",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Last day (YYYY-MM-DD)",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "Last day (YYYY-MM-DD)",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "ZIP",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "ZIP with the period's fiscal XML (invoices, events, inutilizations), for the accountant",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.view"
+        ]
+      }
+    },
     "/fleet/live": {
       "get": {
         "operationId": "get-fleet-live",
@@ -19008,6 +19457,67 @@
         ]
       }
     },
+    "/invoices/{id}/contingency": {
+      "post": {
+        "description": "NFC-e: offline (the receipt prints now, the invoice goes when SEFAZ is back). NF-e: SVC-AN.",
+        "operationId": "invoice-contingency",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContingencyInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Issue in contingency (SEFAZ not answering)",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
+        ]
+      }
+    },
     "/invoices/{id}/corrections": {
       "post": {
         "operationId": "correct-invoice",
@@ -19065,6 +19575,190 @@
         ],
         "x-permissions": [
           "invoices.edit"
+        ]
+      }
+    },
+    "/invoices/{id}/danfe": {
+      "get": {
+        "operationId": "get-invoice-danfe",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "true = the copies set in the fiscal settings (to print); false = one copy",
+            "explode": false,
+            "in": "query",
+            "name": "print",
+            "schema": {
+              "description": "true = the copies set in the fiscal settings (to print); false = one copy",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "PDF",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "DANFE of an authorized NF-e (PDF, A4)",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.view"
+        ]
+      }
+    },
+    "/invoices/{id}/email": {
+      "post": {
+        "operationId": "email-invoice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOutputBody"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Email the invoice (XML and DANFE) to the customer",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
+        ]
+      }
+    },
+    "/invoices/{id}/receipt": {
+      "get": {
+        "operationId": "get-invoice-receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceReceipt"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "NFC-e receipt data (to print on the 80 mm printer)",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.view"
         ]
       }
     },

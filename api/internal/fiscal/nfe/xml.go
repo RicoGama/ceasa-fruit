@@ -94,7 +94,7 @@ func buildInfNFe(d *Document) (string, string, error) {
 	} else {
 		w.leaf("tpImp", "1") // retrato
 	}
-	w.leaf("tpEmis", "1")
+	w.leaf("tpEmis", itoa(d.emissionType()))
 	w.leaf("cDV", key[43:])
 	w.leaf("tpAmb", itoa(d.Environment))
 	w.leaf("finNFe", "1") // normal
@@ -109,6 +109,10 @@ func buildInfNFe(d *Document) (string, string, error) {
 	}
 	w.leaf("procEmi", "0")
 	w.leaf("verProc", clean(d.Software, 20))
+	if d.emissionType() != EmissionNormal {
+		w.leaf("dhCont", dateTime(d.ContingencyAt))
+		w.leaf("xJust", clean(d.ContingencyReason, 256))
+	}
 	w.close("ide")
 
 	// --- Emitente --------------------------------------------------------------------
@@ -399,6 +403,11 @@ func check(d *Document) error {
 		return errors.New("NF-e needs a recipient")
 	case d.Model == ModelNFCe && d.CSC == nil:
 		return errors.New("NFC-e needs the CSC")
+	case d.Model == ModelNFe && d.emissionType() != EmissionNormal && d.emissionType() != EmissionSVCAN,
+		d.Model == ModelNFCe && d.emissionType() != EmissionNormal && d.emissionType() != EmissionOffline:
+		return errors.New("invalid emission type for the model")
+	case d.emissionType() != EmissionNormal && (d.ContingencyAt.IsZero() || len([]rune(d.ContingencyReason)) < 15):
+		return errors.New("contingency needs the time and a reason with at least 15 characters")
 	}
 	var paid int64
 	for _, p := range d.Payments {

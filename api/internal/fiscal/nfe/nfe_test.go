@@ -2,6 +2,8 @@ package nfe
 
 import (
 	"bytes"
+	"crypto/sha1" //nolint:gosec
+	"encoding/hex"
 	"crypto/x509"
 	"os"
 	"os/exec"
@@ -110,7 +112,14 @@ func cases() map[string]*Document {
 	nfceCPF.Items = nfceCPF.Items[:1]
 	nfceCPF.Payments = []Payment{{Kind: "20", Amount: money.MustParse("10.00")}, {Kind: "03", Amount: money.MustParse("9.00")}}
 
-	return map[string]*Document{"nfe": nfe, "nfe-interstate": &interstate, "nfce": nfce, "nfce-cpf": &nfceCPF}
+	// Contingência: NF-e na SVC-AN, NFC-e offline.
+	nfeSVC := *nfe
+	nfeSVC.EmissionType, nfeSVC.ContingencyAt, nfeSVC.ContingencyReason = EmissionSVCAN, issued, "SEFAZ autorizadora fora do ar"
+	nfceOffline := *nfce
+	nfceOffline.EmissionType, nfceOffline.ContingencyAt, nfceOffline.ContingencyReason = EmissionOffline, issued, "Sem resposta da SEFAZ no balcão"
+
+	return map[string]*Document{"nfe": nfe, "nfe-interstate": &interstate, "nfce": nfce, "nfce-cpf": &nfceCPF,
+		"nfe-svc": &nfeSVC, "nfce-offline": &nfceOffline}
 }
 
 func TestSignAndValidate(t *testing.T) {
@@ -201,6 +210,44 @@ func TestQRCode(t *testing.T) {
 	parts := strings.Split(strings.SplitN(s.QRCode, "?p=", 2)[1], "|")
 	if len(parts) != 5 || parts[0] != s.Key || parts[1] != "2" || parts[2] != "2" || parts[3] != "1" || len(parts[4]) != 40 {
 		t.Fatalf("qr: %s", s.QRCode)
+	}
+}
+
+func TestContingency(t *testing.T) {
+	p := signer(t)
+	c := cases()
+	s, err := Sign(c["nfce-offline"], p.Key, p.Certificate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Key[34] != '9' || !strings.Contains(string(s.XML), "<tpEmis>9</tpEmis>") ||
+		!strings.Contains(string(s.XML), "<xJust>Sem resposta da SEFAZ no balcão</xJust>") {
+		t.Fatalf("offline: %s", s.Key)
+	}
+	// QR Code offline: chave|2|tpAmb|dia|vNF|digVal(hex)|idCSC|hash.
+	parts := strings.Split(strings.SplitN(s.QRCode, "?p=", 2)[1], "|")
+	digest, _ := between(string(s.XML), "<DigestValue>", "</DigestValue>")
+	if len(parts) != 8 || parts[0] != s.Key || parts[3] != "01" || parts[4] != "39.00" || parts[5] != hex.EncodeToString([]byte(digest)) ||
+		parts[6] != "1" || len(parts[7]) != 40 {
+		t.Fatalf("qr: %s", s.QRCode)
+	}
+	h := sha1.Sum([]byte(strings.Join(parts[:7], "|") + "ABCDEF12-3456-7890-ABCD-EF1234567890")) //nolint:gosec
+	if strings.ToUpper(hex.EncodeToString(h[:])) != parts[7] {
+		t.Fatal("qr hash")
+	}
+	if s, _ := Sign(c["nfe-svc"], p.Key, p.Certificate); s.Key[34] != '6' {
+		t.Fatalf("svc: %s", s.Key)
+	}
+	// Sem justificativa, ou tipo que não é do modelo.
+	d := *c["nfce-offline"]
+	d.ContingencyReason = "curta"
+	if _, err := Sign(&d, p.Key, p.Certificate); err == nil {
+		t.Fatal("short reason")
+	}
+	d = *c["nfe"]
+	d.EmissionType, d.ContingencyAt, d.ContingencyReason = EmissionOffline, issued, "SEFAZ autorizadora fora do ar"
+	if _, err := Sign(&d, p.Key, p.Certificate); err == nil {
+		t.Fatal("NF-e offline")
 	}
 }
 

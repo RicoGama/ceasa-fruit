@@ -158,4 +158,15 @@ func TestURLs(t *testing.T) {
 	if _, err := c.URL(35, 55, 1, Status); !errors.Is(err, ErrUnknownState) {
 		t.Fatalf("SP: %v", err)
 	}
+	// Contingência da NF-e: SVC-AN (a NFC-e não tem SVC).
+	svc := &Client{SVC: true}
+	if u, _ := svc.URL(33, 55, 2, Authorize); u != "https://hom.svc.fazenda.gov.br/NFeAutorizacao4/NFeAutorizacao4.asmx" {
+		t.Fatal(u)
+	}
+	if u, _ := svc.URL(33, 65, 2, Authorize); u != "https://nfce-homologacao.svrs.rs.gov.br/ws/NfeAutorizacao/NFeAutorizacao4.asmx" {
+		t.Fatal(u)
+	}
+	if _, err := svc.URL(33, 55, 1, Inutilize); err == nil {
+		t.Fatal("SVC has no inutilization")
+	}
 }

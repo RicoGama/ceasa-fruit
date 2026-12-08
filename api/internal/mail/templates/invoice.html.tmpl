@@ -1,0 +1,8 @@
+{{define "invoice.html"}}{{template "layout.header" .}}
+<p>Olá, {{.Data.Name}}!</p>
+<p>Segue a {{.Data.Kind}} nº {{.Data.Number}} (série {{.Data.Series}}) da sua compra na {{.Data.Company}}, no valor de <strong>R$ {{.Data.Total}}</strong>, emitida em {{.Data.Issued}}.</p>
+<p>Chave de acesso:<br><span style="font-family:monospace;font-size:13px">{{.Data.Key}}</span></p>
+{{if .Data.ConsultURL}}<p>Consulte a nota em {{.Data.ConsultURL}}</p>{{else}}<p>Consulte a nota em https://www.nfe.fazenda.gov.br/portal</p>{{end}}
+{{if .Data.Cancelled}}<p style="color:#b91c1c"><strong>ATENÇÃO: esta nota foi CANCELADA.</strong></p>{{end}}
+<p>Em anexo: o XML da nota{{if .Data.HasPDF}} e o DANFE em PDF{{end}}. Guarde o XML: ele é o documento fiscal.</p>
+{{template "layout.footer" .}}{{end}}

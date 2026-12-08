@@ -124,6 +124,9 @@ func setupIntegrationEnv(t *testing.T, opts ...func(*Deps)) *integrationEnv {
 	qopts := queue.Options{Mailer: mailer, Logger: logger, RunWorkers: true}
 	if deps.Fiscal != nil {
 		qopts.Register = deps.Fiscal.Workers
+		if deps.Fiscal.Mailer == nil {
+			deps.Fiscal.Mailer = mailer
+		}
 	}
 	q, err := queue.New(pool, qopts)
 	if err != nil {

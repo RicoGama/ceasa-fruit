@@ -278,22 +278,26 @@ type FinancialInstitutionsSync struct {
 }
 
 type FiscalSetting struct {
-	ID              int16
-	Environment     string
-	NfeSeries       int16
-	NfceSeries      int16
-	NfceCscID       *string
-	NfceCsc         []byte
-	OperationNature string
-	AdditionalInfo  *string
-	Version         int32
-	UpdatedAt       time.Time
-	TechCnpj        *string
-	TechContact     *string
-	TechEmail       *string
-	TechPhone       *string
-	NfceQrcodeUrl   string
-	NfceConsultUrl  string
+	ID               int16
+	Environment      string
+	NfeSeries        int16
+	NfceSeries       int16
+	NfceCscID        *string
+	NfceCsc          []byte
+	OperationNature  string
+	AdditionalInfo   *string
+	Version          int32
+	UpdatedAt        time.Time
+	TechCnpj         *string
+	TechContact      *string
+	TechEmail        *string
+	TechPhone        *string
+	NfceQrcodeUrl    string
+	NfceConsultUrl   string
+	DanfeCopies      int16
+	ReceiptCopies    int16
+	ReceiptAutoPrint bool
+	EmailInvoices    bool
 }
 
 type FleetSync struct {
@@ -318,35 +322,42 @@ type IdempotencyKey struct {
 }
 
 type Invoice struct {
-	ID              int64
-	SaleID          int64
-	Model           int16
-	Environment     string
-	Series          int16
-	Number          *int32
-	Status          string
-	Destination     string
-	OperationNature string
-	Recipient       []byte
-	TotalProducts   money.Money
-	TotalDiscount   money.Money
-	Total           money.Money
-	IcmsBase        money.Money
-	IcmsValue       money.Money
-	PisValue        money.Money
-	CofinsValue     money.Money
-	Issues          []byte
-	AccessKey       *string
-	Protocol        *string
-	StatusReason    *string
-	Xml             *string
-	CreatedBy       *int64
-	Version         int32
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	IssuedAt        *time.Time
-	AuthorizedAt    *time.Time
-	LastError       *string
+	ID                int64
+	SaleID            int64
+	Model             int16
+	Environment       string
+	Series            int16
+	Number            *int32
+	Status            string
+	Destination       string
+	OperationNature   string
+	Recipient         []byte
+	TotalProducts     money.Money
+	TotalDiscount     money.Money
+	Total             money.Money
+	IcmsBase          money.Money
+	IcmsValue         money.Money
+	PisValue          money.Money
+	CofinsValue       money.Money
+	Issues            []byte
+	AccessKey         *string
+	Protocol          *string
+	StatusReason      *string
+	Xml               *string
+	CreatedBy         *int64
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	IssuedAt          *time.Time
+	AuthorizedAt      *time.Time
+	LastError         *string
+	EmissionType      int16
+	ContingencyAt     *time.Time
+	ContingencyReason *string
+	ReplacedKey       *string
+	ReplacedXml       *string
+	EmailedTo         *string
+	EmailedAt         *time.Time
 }
 
 type InvoiceEvent struct {

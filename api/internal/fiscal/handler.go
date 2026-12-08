@@ -42,7 +42,12 @@ type FiscalSettings struct {
 	Tech           *TechResponsible `json:"techResponsible" doc:"Who made the system (required on the invoice by some states)"`
 	NfceQrcodeURL  string           `json:"nfceQrcodeUrl" doc:"NFC-e QR Code address published by the state SEFAZ"`
 	NfceConsultURL string           `json:"nfceConsultUrl" doc:"NFC-e consultation address printed on the receipt"`
-	Version        int32            `json:"version"`
+	// Impressão e e-mail (etapa 5d).
+	DanfeCopies      int16 `json:"danfeCopies" doc:"Copies of the A4 DANFE when printing"`
+	ReceiptCopies    int16 `json:"receiptCopies" doc:"Copies of the NFC-e receipt (80 mm)"`
+	ReceiptAutoPrint bool  `json:"receiptAutoPrint" doc:"Print the receipt by itself when the NFC-e is authorized"`
+	EmailInvoices    bool  `json:"emailInvoices" doc:"Email the authorized invoice to the customer (when the customer has an email)"`
+	Version          int32 `json:"version"`
 }
 
 // TechResponsible: o responsável técnico pelo sistema.
@@ -131,36 +136,41 @@ type InvoiceItem struct {
 
 // Invoice: a nota fiscal.
 type Invoice struct {
-	ID              int64             `json:"id"`
-	SaleID          int64             `json:"saleId"`
-	SaleNumber      int64             `json:"saleNumber"`
-	Model           int16             `json:"model" enum:"55,65" doc:"55 = NF-e, 65 = NFC-e"`
-	Environment     string            `json:"environment" enum:"homologation,production"`
-	Series          int16             `json:"series"`
-	Number          *int32            `json:"number" doc:"Given on transmission"`
-	Status          string            `json:"status" enum:"draft,processing,authorized,rejected,denied,cancelled,inutilized"`
-	StatusReason    *string           `json:"statusReason" doc:"SEFAZ answer (rejection reason, authorization message) or the cancellation reason"`
-	Protocol        *string           `json:"protocol" doc:"Authorization protocol"`
-	IssuedAt        *time.Time        `json:"issuedAt"`
-	AuthorizedAt    *time.Time        `json:"authorizedAt"`
-	LastError       *string           `json:"lastError" doc:"While processing: the last temporary failure (SEFAZ down...); the queue keeps trying"`
-	Events          []InvoiceEvent    `json:"events" doc:"Cancellation and correction letters"`
-	Destination     string            `json:"destination" enum:"internal,interstate"`
-	OperationNature string            `json:"operationNature"`
-	Recipient       *InvoiceRecipient `json:"recipient" doc:"Empty = consumer without registration (NFC-e)"`
-	TotalProducts   money.Money       `json:"totalProducts"`
-	TotalDiscount   money.Money       `json:"totalDiscount"`
-	Total           money.Money       `json:"total"`
-	IcmsBase        money.Money       `json:"icmsBase"`
-	IcmsValue       money.Money       `json:"icmsValue"`
-	PisValue        money.Money       `json:"pisValue"`
-	CofinsValue     money.Money       `json:"cofinsValue"`
-	Issues          []Issue           `json:"issues" doc:"What is missing to transmit (errors block; warnings do not)"`
-	Ready           bool              `json:"ready" doc:"No blocking issue"`
-	AccessKey       *string           `json:"accessKey"`
-	Items           []InvoiceItem     `json:"items"`
-	Version         int32             `json:"version"`
-	CreatedAt       time.Time         `json:"createdAt"`
+	ID                int64             `json:"id"`
+	SaleID            int64             `json:"saleId"`
+	SaleNumber        int64             `json:"saleNumber"`
+	Model             int16             `json:"model" enum:"55,65" doc:"55 = NF-e, 65 = NFC-e"`
+	Environment       string            `json:"environment" enum:"homologation,production"`
+	Series            int16             `json:"series"`
+	Number            *int32            `json:"number" doc:"Given on transmission"`
+	Status            string            `json:"status" enum:"draft,processing,authorized,rejected,denied,cancelled,inutilized"`
+	StatusReason      *string           `json:"statusReason" doc:"SEFAZ answer (rejection reason, authorization message) or the cancellation reason"`
+	Protocol          *string           `json:"protocol" doc:"Authorization protocol"`
+	IssuedAt          *time.Time        `json:"issuedAt"`
+	AuthorizedAt      *time.Time        `json:"authorizedAt"`
+	LastError         *string           `json:"lastError" doc:"While processing: the last temporary failure (SEFAZ down...); the queue keeps trying"`
+	EmissionType      int16             `json:"emissionType" enum:"1,6,9" doc:"1 normal, 6 contingency SVC-AN (NF-e), 9 offline contingency (NFC-e)"`
+	ContingencyAt     *time.Time        `json:"contingencyAt"`
+	ContingencyReason *string           `json:"contingencyReason"`
+	EmailedTo         *string           `json:"emailedTo" doc:"Last email sent with the invoice"`
+	EmailedAt         *time.Time        `json:"emailedAt"`
+	Events            []InvoiceEvent    `json:"events" doc:"Cancellation and correction letters"`
+	Destination       string            `json:"destination" enum:"internal,interstate"`
+	OperationNature   string            `json:"operationNature"`
+	Recipient         *InvoiceRecipient `json:"recipient" doc:"Empty = consumer without registration (NFC-e)"`
+	TotalProducts     money.Money       `json:"totalProducts"`
+	TotalDiscount     money.Money       `json:"totalDiscount"`
+	Total             money.Money       `json:"total"`
+	IcmsBase          money.Money       `json:"icmsBase"`
+	IcmsValue         money.Money       `json:"icmsValue"`
+	PisValue          money.Money       `json:"pisValue"`
+	CofinsValue       money.Money       `json:"cofinsValue"`
+	Issues            []Issue           `json:"issues" doc:"What is missing to transmit (errors block; warnings do not)"`
+	Ready             bool              `json:"ready" doc:"No blocking issue"`
+	AccessKey         *string           `json:"accessKey"`
+	Items             []InvoiceItem     `json:"items"`
+	Version           int32             `json:"version"`
+	CreatedAt         time.Time         `json:"createdAt"`
 }
 
 // InvoiceEvent: cancelamento ou carta de correção registrados na SEFAZ.
@@ -208,7 +218,12 @@ type settingsInput struct {
 		Tech           *TechResponsible `json:"techResponsible,omitempty" doc:"Empty = not informed"`
 		NfceQrcodeURL  string           `json:"nfceQrcodeUrl,omitempty" maxLength:"200" doc:"Empty = keep"`
 		NfceConsultURL string           `json:"nfceConsultUrl,omitempty" maxLength:"200" doc:"Empty = keep"`
-		Version        int32            `json:"version" minimum:"1"`
+		// Impressão e e-mail: ausente mantém.
+		DanfeCopies      *int16 `json:"danfeCopies,omitempty" minimum:"1" maximum:"5"`
+		ReceiptCopies    *int16 `json:"receiptCopies,omitempty" minimum:"1" maximum:"5"`
+		ReceiptAutoPrint *bool  `json:"receiptAutoPrint,omitempty"`
+		EmailInvoices    *bool  `json:"emailInvoices,omitempty"`
+		Version          int32  `json:"version" minimum:"1"`
 	}
 }
 
@@ -334,6 +349,7 @@ func Register(api huma.API, svc *Service, queue Enqueuer) {
 	}, auth.InvoicesView), h.invoice)
 	registerXML(api, h, tags)
 	registerSefaz(api, h, tags)
+	registerOutput(api, h, tags)
 }
 
 func (h *handler) settings(ctx context.Context, _ *struct{}) (*settingsOutput, error) {
@@ -394,6 +410,10 @@ func (h *handler) updateSettings(ctx context.Context, in *settingsInput) (*setti
 			return fieldError("body.nfceQrcodeUrl", "the address must start with http:// or https://", *u)
 		}
 		if err := tx.UpdateFiscalExtras(ctx, tech); err != nil {
+			return err
+		}
+		if err := tx.UpdateFiscalOutput(ctx, db.UpdateFiscalOutputParams{DanfeCopies: b.DanfeCopies, ReceiptCopies: b.ReceiptCopies,
+			ReceiptAutoPrint: b.ReceiptAutoPrint, EmailInvoices: b.EmailInvoices}); err != nil {
 			return err
 		}
 		// Próximos números: nunca para trás do que já foi usado.
@@ -864,6 +884,8 @@ func loadInvoice(ctx context.Context, tx postgres.Tx, id int64) (Invoice, error)
 		TotalProducts: r.TotalProducts, TotalDiscount: r.TotalDiscount, Total: r.Total, IcmsBase: r.IcmsBase, IcmsValue: r.IcmsValue,
 		PisValue: r.PisValue, CofinsValue: r.CofinsValue, AccessKey: r.AccessKey, Version: r.Version, CreatedAt: r.CreatedAt,
 		StatusReason: r.StatusReason, Protocol: r.Protocol, IssuedAt: r.IssuedAt, AuthorizedAt: r.AuthorizedAt, LastError: r.LastError,
+		EmissionType: r.EmissionType, ContingencyAt: r.ContingencyAt, ContingencyReason: r.ContingencyReason,
+		EmailedTo: r.EmailedTo, EmailedAt: r.EmailedAt,
 		Issues: []Issue{}, Items: []InvoiceItem{}, Events: []InvoiceEvent{},
 	}
 	events, err := tx.ListInvoiceEvents(ctx, id)
@@ -959,6 +981,7 @@ func loadSettings(ctx context.Context, tx postgres.Tx) (FiscalSettings, error) {
 		Environment: s.Environment, NfeSeries: s.NfeSeries, NfceSeries: s.NfceSeries, NfceCscID: s.NfceCscID,
 		HasNfceCsc: s.NfceCsc != nil, OperationNature: s.OperationNature, AdditionalInfo: s.AdditionalInfo,
 		NfceQrcodeURL: s.NfceQrcodeUrl, NfceConsultURL: s.NfceConsultUrl, Version: s.Version,
+		DanfeCopies: s.DanfeCopies, ReceiptCopies: s.ReceiptCopies, ReceiptAutoPrint: s.ReceiptAutoPrint, EmailInvoices: s.EmailInvoices,
 	}
 	if s.TechCnpj != nil {
 		out.Tech = &TechResponsible{Cnpj: *s.TechCnpj, Contact: deref(s.TechContact), Email: deref(s.TechEmail), Phone: deref(s.TechPhone)}

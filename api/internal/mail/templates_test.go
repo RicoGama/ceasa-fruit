@@ -23,6 +23,9 @@ func TestRenderTemplates(t *testing.T) {
 			"Pedido nº 7 confirmado - Irmãos Faisão", []string{"Olá, Ana!", "venda nº 120", "/portal/compras/9"}},
 		{"portal_order_rejected", map[string]any{"Name": "Ana", "Company": "Irmãos Faisão", "Order": int64(8), "Reason": "Sem manga hoje", "URL": "http://app.test/portal/pedidos/8"},
 			"Pedido nº 8 não confirmado - Irmãos Faisão", []string{"Sem manga hoje", "/portal/pedidos/8"}},
+		{"invoice", map[string]any{"Name": "Mercadinho", "Kind": "NF-e", "Number": 1234, "Series": 1, "Company": "Irmãos Faisão",
+			"Total": "273,00", "Issued": "01/12/2026", "Key": "3326 1211", "HasPDF": true},
+			"NF-e nº 1234 - Irmãos Faisão", []string{"Olá, Mercadinho!", "R$ 273,00", "3326 1211", "DANFE em PDF"}},
 		{"portal_reset", map[string]any{"Name": "Jorge", "Company": "Irmãos Faisão", "ResetURL": "http://app.test/portal/criar-senha?token=ABC", "ExpiresInMinutes": 60},
 			"Troca de senha da área do cliente - Irmãos Faisão", []string{"Olá, Jorge!", "token=ABC", "60 minutos"}},
 	}

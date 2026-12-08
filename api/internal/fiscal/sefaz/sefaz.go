@@ -54,6 +54,22 @@ var svrs = map[[2]int]string{
 	{65, 2}: "https://nfce-homologacao.svrs.rs.gov.br/ws/",
 }
 
+// svcAN: a SEFAZ Virtual de Contingência do Ambiente Nacional, para onde vai
+// a NF-e das UFs da SVRS (o RJ inclusive) quando a SVRS cai. Só autoriza,
+// consulta e recebe eventos (não inutiliza).
+var svcAN = map[int]string{
+	1: "https://www.svc.fazenda.gov.br/",
+	2: "https://hom.svc.fazenda.gov.br/",
+}
+
+var svcPaths = map[Service]string{
+	Authorize: "NFeAutorizacao4/NFeAutorizacao4.asmx",
+	Receipt:   "NFeRetAutorizacao4/NFeRetAutorizacao4.asmx",
+	Consult:   "NFeConsultaProtocolo4/NFeConsultaProtocolo4.asmx",
+	Status:    "NFeStatusServico4/NFeStatusServico4.asmx",
+	Event:     "NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx",
+}
+
 // usesSVRS: as UFs (código IBGE) que autorizam na SVRS e que o sistema
 // conhece. Hoje só o RJ (33).
 var usesSVRS = map[int]bool{33: true}
@@ -65,6 +81,9 @@ var ErrUnknownState = errors.New("sefaz: no web service address for this state")
 type Client struct {
 	HTTP    *http.Client
 	BaseURL string // vazio = SVRS; senão todos os serviços ficam debaixo dele
+	// SVC: a NF-e vai para a contingência (SVC-AN). Com BaseURL, os serviços
+	// ficam debaixo de BaseURL/svc/.
+	SVC bool
 }
 
 // NewHTTPClient: conexão TLS com o certificado A1 (a SEFAZ exige o
@@ -80,6 +99,19 @@ func NewHTTPClient(cert tls.Certificate, extraCAs *x509.CertPool, timeout time.D
 
 // URL: o endereço de um serviço.
 func (c *Client) URL(ufCode, model, env int, s Service) (string, error) {
+	if c.SVC && model == 55 {
+		path, ok := svcPaths[s]
+		if !ok {
+			return "", fmt.Errorf("sefaz: service %d not available in SVC", s)
+		}
+		if c.BaseURL != "" {
+			return strings.TrimRight(c.BaseURL, "/") + "/svc/" + path, nil
+		}
+		if !usesSVRS[ufCode] {
+			return "", ErrUnknownState
+		}
+		return svcAN[env] + path, nil
+	}
 	if c.BaseURL != "" {
 		return strings.TrimRight(c.BaseURL, "/") + "/" + wsdl[s].path, nil
 	}

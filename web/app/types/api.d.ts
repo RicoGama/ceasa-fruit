@@ -809,6 +809,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fiscal/xml-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ZIP with the period's fiscal XML (invoices, events, inutilizations), for the accountant */
+        get: operations["export-fiscal-xml"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fleet/live": {
         parameters: {
             query?: never;
@@ -877,6 +894,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{id}/contingency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue in contingency (SEFAZ not answering)
+         * @description NFC-e: offline (the receipt prints now, the invoice goes when SEFAZ is back). NF-e: SVC-AN.
+         */
+        post: operations["invoice-contingency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{id}/corrections": {
         parameters: {
             query?: never;
@@ -888,6 +925,57 @@ export interface paths {
         put?: never;
         /** Correction letter (CC-e) for an authorized NF-e */
         post: operations["correct-invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/danfe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DANFE of an authorized NF-e (PDF, A4) */
+        get: operations["get-invoice-danfe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email the invoice (XML and DANFE) to the customer */
+        post: operations["email-invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** NFC-e receipt data (to print on the 80 mm printer) */
+        get: operations["get-invoice-receipt"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3098,6 +3186,16 @@ export interface components {
             /** @description e.g. owner, manager, driver */
             role?: string;
         };
+        ContingencyInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ContingencyInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Why (15 to 256 characters), e.g. SEFAZ not answering */
+            reason: string;
+        };
         CorrectionInputBody: {
             /**
              * Format: uri
@@ -3796,6 +3894,25 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        EmailInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/EmailInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Empty = the recipient's email on the invoice */
+            to?: string;
+        };
+        EmailOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/EmailOutputBody.json
+             */
+            readonly $schema?: string;
+            to: string;
+        };
         EntriesOutputBody: {
             /**
              * Format: uri
@@ -3985,6 +4102,13 @@ export interface components {
             readonly $schema?: string;
             additionalInfo: string | null;
             /**
+             * Format: int32
+             * @description Copies of the A4 DANFE when printing
+             */
+            danfeCopies: number;
+            /** @description Email the authorized invoice to the customer (when the customer has an email) */
+            emailInvoices: boolean;
+            /**
              * @description Homologation = test notes, without fiscal value
              * @enum {string}
              */
@@ -4005,6 +4129,13 @@ export interface components {
             /** Format: int32 */
             nfeSeries: number;
             operationNature: string;
+            /** @description Print the receipt by itself when the NFC-e is authorized */
+            receiptAutoPrint: boolean;
+            /**
+             * Format: int32
+             * @description Copies of the NFC-e receipt (80 mm)
+             */
+            receiptCopies: number;
             /** @description Who made the system (required on the invoice by some states) */
             techResponsible: components["schemas"]["TechResponsible"];
             /** Format: int32 */
@@ -4157,9 +4288,22 @@ export interface components {
              */
             cofinsValue: string;
             /** Format: date-time */
+            contingencyAt: string | null;
+            contingencyReason: string | null;
+            /** Format: date-time */
             createdAt: string;
             /** @enum {string} */
             destination: "internal" | "interstate";
+            /** Format: date-time */
+            emailedAt: string | null;
+            /** @description Last email sent with the invoice */
+            emailedTo: string | null;
+            /**
+             * Format: int32
+             * @description 1 normal, 6 contingency SVC-AN (NF-e), 9 offline contingency (NFC-e)
+             * @enum {integer}
+             */
+            emissionType: 1 | 6 | 9;
             /** @enum {string} */
             environment: "homologation" | "production";
             /** @description Cancellation and correction letters */
@@ -4325,6 +4469,70 @@ export interface components {
              * @example 1234.56
              */
             unitPrice: string;
+        };
+        InvoiceReceipt: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/InvoiceReceipt.json
+             */
+            readonly $schema?: string;
+            /** @description In groups of 4 digits */
+            accessKey: string;
+            additionalInfo: string;
+            /** Format: date-time */
+            authorizedAt: string | null;
+            /** @description Print by itself when the NFC-e is authorized */
+            autoPrint: boolean;
+            change: string;
+            consultUrl: string;
+            /** @description Empty = consumer not identified */
+            consumer: components["schemas"]["InvoiceReceiptConsumer"];
+            /** Format: date-time */
+            contingencyAt: string | null;
+            /**
+             * Format: int32
+             * @description Copies to print (fiscal settings)
+             */
+            copies: number;
+            discount: string;
+            emitterAddress: string;
+            emitterDocument: string;
+            emitterIe: string;
+            emitterName: string;
+            emitterTradeName: string;
+            /** @enum {string} */
+            environment: "homologation" | "production";
+            /** Format: date-time */
+            issuedAt: string;
+            items: components["schemas"]["InvoiceReceiptItem"][];
+            /** Format: int64 */
+            number: number;
+            /** @description Issued in offline contingency, still pending at SEFAZ */
+            offline: boolean;
+            payments: components["schemas"]["InvoiceReceiptPayment"][];
+            protocol: string | null;
+            qrCode: string;
+            /** Format: int64 */
+            series: number;
+            total: string;
+            totalProducts: string;
+        };
+        InvoiceReceiptConsumer: {
+            document: string;
+            name: string;
+        };
+        InvoiceReceiptItem: {
+            code: string;
+            description: string;
+            quantity: string;
+            total: string;
+            unit: string;
+            unitPrice: string;
+        };
+        InvoiceReceiptPayment: {
+            amount: string;
+            name: string;
         };
         InvoiceRecipient: {
             address: components["schemas"]["InvoiceAddress"];
@@ -6595,6 +6803,9 @@ export interface components {
              */
             readonly $schema?: string;
             additionalInfo?: string;
+            /** Format: int32 */
+            danfeCopies?: number;
+            emailInvoices?: boolean;
             /** @enum {string} */
             environment: "homologation" | "production";
             /** @description Empty = keep */
@@ -6612,6 +6823,9 @@ export interface components {
             /** Format: int32 */
             nfeSeries: number;
             operationNature: string;
+            receiptAutoPrint?: boolean;
+            /** Format: int32 */
+            receiptCopies?: number;
             /** @description Empty = not informed */
             techResponsible?: components["schemas"]["TechResponsible"];
             /** Format: int32 */
@@ -9887,6 +10101,42 @@ export interface operations {
             };
         };
     };
+    "export-fiscal-xml": {
+        parameters: {
+            query: {
+                /** @description First day (YYYY-MM-DD) */
+                from: string;
+                /** @description Last day (YYYY-MM-DD) */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ZIP */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-fleet-live": {
         parameters: {
             query?: never;
@@ -10014,6 +10264,41 @@ export interface operations {
             };
         };
     };
+    "invoice-contingency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContingencyInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "correct-invoice": {
         parameters: {
             query?: never;
@@ -10036,6 +10321,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-invoice-danfe": {
+        parameters: {
+            query?: {
+                /** @description true = the copies set in the fiscal settings (to print); false = one copy */
+                print?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "email-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-invoice-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceReceipt"];
                 };
             };
             /** @description Error */

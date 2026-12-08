@@ -1,0 +1,12 @@
+{{define "invoice.subject"}}{{.Kind}} nº {{.Number}} - {{.Company}}{{end}}
+{{define "invoice.text"}}Olá, {{.Name}}!
+
+Segue a {{.Kind}} nº {{.Number}} (série {{.Series}}) da sua compra na {{.Company}}, no valor de R$ {{.Total}}, emitida em {{.Issued}}.
+
+Chave de acesso: {{.Key}}
+{{if .ConsultURL}}Consulte a nota em {{.ConsultURL}}{{else}}Consulte a nota em https://www.nfe.fazenda.gov.br/portal{{end}}
+{{if .Cancelled}}
+ATENÇÃO: esta nota foi CANCELADA.
+{{end}}
+Em anexo: o XML da nota{{if .HasPDF}} e o DANFE em PDF{{end}}. Guarde o XML: ele é o documento fiscal.
+{{end}}

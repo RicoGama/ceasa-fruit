@@ -7,6 +7,7 @@
 package mail
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/mail"
@@ -25,6 +26,16 @@ type Message struct {
 	Subject string `json:"subject"`
 	HTML    string `json:"html"`
 	Text    string `json:"text"` // versão em texto puro, para clientes sem HTML
+	// Anexos (a nota fiscal: XML e DANFE). Quem anexa monta a mensagem na
+	// hora de enviar, para não guardar arquivos nos argumentos da fila.
+	Attachments []Attachment `json:"attachments,omitempty"`
+}
+
+// Attachment: um arquivo anexo.
+type Attachment struct {
+	Name        string `json:"name"`
+	ContentType string `json:"contentType"`
+	Data        []byte `json:"data"`
 }
 
 // Mailer é qualquer coisa que envia uma Message. Em produção é o SMTP; nos
@@ -67,6 +78,9 @@ func (m *SMTPMailer) Send(ctx context.Context, msg Message) error {
 	email.SetMessageID()
 	email.SetBodyString(gomail.TypeTextPlain, msg.Text)
 	email.AddAlternativeString(gomail.TypeTextHTML, msg.HTML)
+	for _, a := range msg.Attachments {
+		email.AttachReadSeeker(a.Name, bytes.NewReader(a.Data), gomail.WithFileContentType(gomail.ContentType(a.ContentType)))
+	}
 
 	opts := []gomail.Option{
 		gomail.WithPort(m.cfg.Port),

@@ -20,6 +20,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal/nfe"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal/sefaz"
+	"github.com/RicoGama/ceasa-fruit/api/internal/mail"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 )
@@ -50,6 +51,7 @@ type Service struct {
 	Box    *secrets.Box
 	Sefaz  SefazConfig
 	Logger *slog.Logger
+	Mailer mail.Mailer // envia a nota ao cliente (nil = não envia)
 }
 
 // Enqueuer põe um job na fila dentro da transação (a fila do River).
@@ -68,10 +70,11 @@ type TransmitArgs struct {
 // Kind identifica o job no River.
 func (TransmitArgs) Kind() string { return "transmit_invoice" }
 
-// InsertOpts: fila própria, muitas tentativas (a SEFAZ pode ficar horas fora)
-// e um job só por nota.
+// InsertOpts: fila própria, muitas tentativas e um job só por nota. As
+// tentativas cobrem pouco mais de 24 horas: o prazo da NFC-e emitida em
+// contingência offline chegar na SEFAZ.
 func (TransmitArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueFiscal, MaxAttempts: 30, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+	return river.InsertOpts{Queue: QueueFiscal, MaxAttempts: 60, UniqueOpts: river.UniqueOpts{ByArgs: true}}
 }
 
 // TransmitWorker executa o job.
@@ -88,20 +91,28 @@ func (w *TransmitWorker) Work(ctx context.Context, job *river.Job[TransmitArgs])
 // Timeout: uma tentativa travada é cancelada em 3 minutos.
 func (w *TransmitWorker) Timeout(*river.Job[TransmitArgs]) time.Duration { return 3 * time.Minute }
 
-// NextRetry: tenta logo e vai espaçando (10s, 30s, 1min, 2min, 5min, depois
-// a cada 10min).
+// NextRetry: tenta logo e vai espaçando: 10s, 30s, 1min, 2min, 5min, depois
+// a cada 10min até completar uma hora e a cada 30min daí em diante (60
+// tentativas ≈ 25 horas).
 func (w *TransmitWorker) NextRetry(job *river.Job[TransmitArgs]) time.Time {
-	steps := []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute}
-	d := 10 * time.Minute
-	if job.Attempt-1 < len(steps) {
-		d = steps[job.Attempt-1]
-	}
-	return time.Now().Add(d)
+	return time.Now().Add(retryDelay(job.Attempt))
 }
 
-// Workers registra o worker da nota na fila.
+func retryDelay(attempt int) time.Duration {
+	steps := []time.Duration{10 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute}
+	switch {
+	case attempt-1 < len(steps):
+		return steps[attempt-1]
+	case attempt <= 11:
+		return 10 * time.Minute
+	}
+	return 30 * time.Minute
+}
+
+// Workers registra os workers da nota na fila.
 func (s *Service) Workers(w *river.Workers) {
 	river.AddWorker(w, &TransmitWorker{Service: s})
+	river.AddWorker(w, &EmailInvoiceWorker{Service: s})
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +187,9 @@ func (s *Service) Transmit(ctx context.Context, invoiceID int64, attempt int) er
 		em, err = s.emitter(ctx, tx, inv.Environment)
 		return err
 	})
+	if em != nil && inv.EmissionType == nfe.EmissionSVCAN {
+		em.client.SVC = true // NF-e em contingência: vai para a SVC-AN
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // a nota sumiu: nada a fazer
 	}
@@ -222,6 +236,25 @@ func (s *Service) Transmit(ctx context.Context, invoiceID int64, attempt int) er
 	case res.Protocol == nil:
 		// O lote inteiro foi recusado (ex.: 225 falha no schema).
 		return s.finish(ctx, invoiceID, signed, &sefaz.Protocol{Result: res.Lot})
+	case res.Protocol.Code == 539 && inv.ReplacedKey != nil && inv.ReplacedXml != nil:
+		// Contingência: a SEFAZ já tem esta nota com outra chave, a da
+		// tentativa normal, cuja resposta se perdeu. Vale a normal.
+		normal := *em.client
+		normal.SVC = false
+		cs, err := normal.Consult(ctx, em.ufCode, model, em.env, nfe.ConsultRequest(em.env, *inv.ReplacedKey))
+		if err != nil {
+			return s.retry(ctx, invoiceID, err)
+		}
+		if p := cs.Protocol; p != nil && (p.Authorized() || p.Denied()) {
+			if err := s.DB.InTx(ctx, func(tx postgres.Tx) error {
+				_, err := tx.RevertInvoiceContingency(ctx, invoiceID)
+				return err
+			}); err != nil {
+				return err
+			}
+			return s.finish(ctx, invoiceID, []byte(*inv.ReplacedXml), p)
+		}
+		return s.finish(ctx, invoiceID, signed, res.Protocol)
 	case res.Protocol.Code == 204:
 		// Duplicidade: a nota já tinha chegado. A consulta traz o protocolo.
 		cs, err := em.client.Consult(ctx, em.ufCode, model, em.env, nfe.ConsultRequest(em.env, key))
@@ -258,8 +291,11 @@ func (s *Service) finish(ctx context.Context, invoiceID int64, signed []byte, p 
 		params.Status = "rejected"
 	}
 	return s.DB.InTx(ctx, func(tx postgres.Tx) error {
-		_, err := tx.FinishInvoiceTransmission(ctx, params)
-		return err
+		n, err := tx.FinishInvoiceTransmission(ctx, params)
+		if err != nil || n == 0 || params.Status != "authorized" {
+			return err
+		}
+		return autoEmail(ctx, tx, invoiceID)
 	})
 }
 

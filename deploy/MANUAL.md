@@ -272,7 +272,23 @@ servidor precisa alcançar `nfe.svrs.rs.gov.br` e `nfce.svrs.rs.gov.br` (e os
 - **`SEFAZ_BASE_URL`:** deixe vazio. Só serve para apontar para uma SEFAZ de
   teste.
 - **SEFAZ fora do ar:** a nota fica "Na SEFAZ" e o sistema tenta de novo
-  sozinho (até umas 4 horas). Nada é enviado duas vezes.
+  sozinho (por pouco mais de 24 horas). Nada é enviado duas vezes. Se o
+  cliente não pode esperar, o botão **Emitir em contingência** na nota:
+  NFC-e sai na hora (offline) e vai para a SEFAZ quando ela voltar; NF-e vai
+  para a SEFAZ de contingência (SVC-AN), quando ela estiver ativada.
+
+### Impressão das notas
+
+- **DANFE da NF-e:** botão **DANFE (PDF)** na nota; abre o PDF (A4) com as
+  vias da configuração para imprimir na impressora comum.
+- **Cupom da NFC-e (térmica de 80 mm):** no computador do balcão, deixe a
+  térmica como impressora padrão, com papel de 80 mm e margens zero. Para o
+  cupom sair sem a janela de impressão, abra o Chrome com
+  `--kiosk-printing` (ex.: no atalho do Chrome: `chrome.exe --kiosk-printing`).
+  Vias e "imprimir sozinho" ficam em **Configuração fiscal → Emissão**.
+- **XML para o contador:** **Configuração fiscal → SEFAZ → XML para o
+  contador** baixa o ZIP do período. Os XML ficam guardados no sistema e no
+  backup por pelo menos 5 anos (não podem ser apagados).
 
 ### Lista de bancos
 

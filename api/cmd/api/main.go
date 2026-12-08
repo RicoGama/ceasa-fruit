@@ -96,7 +96,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	fiscalSvc := &fiscal.Service{DB: postgres.NewDB(pool), Box: box, Sefaz: sefazCfg, Logger: logger}
+	fiscalSvc := &fiscal.Service{DB: postgres.NewDB(pool), Box: box, Sefaz: sefazCfg, Logger: logger, Mailer: mailer}
 	q, err := queue.New(pool, queue.Options{Mailer: mailer, Logger: logger, RunWorkers: cfg.WorkersEnabled, Register: fiscalSvc.Workers})
 	if err != nil {
 		return err

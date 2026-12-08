@@ -57,7 +57,8 @@ func Sign(d *Document, signer crypto.Signer, cert *x509.Certificate) (*Signed, e
 	}
 	write(`<NFe xmlns="`, nsNFe, `">`, inf)
 	if d.Model == ModelNFCe {
-		out.QRCode = qrCode(d, key)
+		digest, _ := between(signature, "<DigestValue>", "</DigestValue>")
+		out.QRCode = qrCode(d, key, digest)
 		write("<infNFeSupl><qrCode>", escaper.Replace(out.QRCode), "</qrCode><urlChave>",
 			escaper.Replace(d.ConsultURL), "</urlChave></infNFeSupl>")
 	}
@@ -102,17 +103,25 @@ func signElement(elem, name, id string, signer crypto.Signer, cert *x509.Certifi
 		`</X509Certificate></X509Data></KeyInfo></Signature>`, nil
 }
 
-// qrCode: QR Code da NFC-e, versão 2 (emissão normal, on-line):
+// qrCode: QR Code da NFC-e, versão 2.
 //
-//	URL?p=chave|2|tpAmb|idCSC|hash
+//	on-line:  URL?p=chave|2|tpAmb|idCSC|hash
+//	offline:  URL?p=chave|2|tpAmb|diaEmi|vNF|digVal|idCSC|hash
 //
-// onde hash = SHA-1 em hexadecimal maiúsculo de "chave|2|tpAmb|idCSC" + CSC.
-func qrCode(d *Document, key string) string {
+// hash = SHA-1 em hexadecimal maiúsculo dos parâmetros + CSC. Na emissão
+// offline vão também o dia da emissão, o valor da nota e o DigestValue da
+// assinatura em hexadecimal (cada caractere do base64 vira 2 dígitos), para
+// o consumidor conferir a nota antes de ela chegar na SEFAZ.
+func qrCode(d *Document, key, digest string) string {
 	id := strings.TrimLeft(d.CSC.ID, "0")
 	if id == "" {
 		id = "0"
 	}
 	params := key + "|2|" + strconv.Itoa(d.Environment) + "|" + id
+	if d.emissionType() == EmissionOffline {
+		params = key + "|2|" + strconv.Itoa(d.Environment) + "|" + d.IssuedAt.Format("02") + "|" +
+			dec2(d.Totals().Total) + "|" + hex.EncodeToString([]byte(digest)) + "|" + id
+	}
 	h := sha1.Sum([]byte(params + d.CSC.Token)) //nolint:gosec
 	return d.QRCodeURL + "?p=" + params + "|" + strings.ToUpper(hex.EncodeToString(h[:]))
 }

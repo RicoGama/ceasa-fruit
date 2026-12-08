@@ -714,8 +714,42 @@ antes de ligar a produção.** `SEFAZ_BASE_URL` troca todos (testes);
   cancelamento, rejeição com o mesmo número, resposta perdida (consulta em vez
   de reenviar) e inutilização.
 
-Próxima parte: **5d** DANFE e cupom da NFC-e em PDF, envio ao cliente,
-contingência e guarda dos XML.
+### Etapa 5d: DANFE, cupom, e-mail, contingência e guarda dos XML
+
+Tudo o que se imprime ou envia sai do XML autorizado (`internal/fiscal/danfe`
+lê o `nfeProc`), não do banco: é o que a SEFAZ autorizou.
+
+- **DANFE da NF-e** (`GET /invoices/{id}/danfe`, `?print=true` = as vias da
+  configuração): PDF A4 retrato gerado no Go (`go-pdf/fpdf`), com canhoto,
+  código de barras Code 128C da chave, duplicatas, impostos, produtos em
+  quantas folhas precisar e dados adicionais. Homologação sai com "SEM VALOR
+  FISCAL"; cancelada, com "CANCELADA".
+- **Cupom da NFC-e** (`GET /invoices/{id}/receipt`): os dados já formatados;
+  a tela `/app/fiscal/cupom/{id}` monta o cupom de 80 mm com o QR Code e
+  imprime. Com a tela da nota aberta, o cupom sai sozinho quando a NFC-e é
+  autorizada (configurável).
+- **E-mail ao cliente**: ao autorizar, se a configuração manda e o cliente tem
+  e-mail, o job `email_invoice` manda o XML (e o DANFE, na NF-e). Também pelo
+  botão (`POST /invoices/{id}/email`, com outro endereço se quiser). A
+  mensagem é montada na hora do envio, não fica guardada na fila.
+- **Contingência** (`POST /invoices/{id}/contingency`, nota na fila com a
+  SEFAZ sem responder): a nota é assinada de novo com outra chave (o tpEmis
+  faz parte dela), o mesmo número e `dhCont`/`xJust`.
+  - NFC-e **offline** (tpEmis 9): o cupom sai na hora com "EMITIDA EM
+    CONTINGÊNCIA" e o QR Code offline (dia, valor e DigestValue); a fila manda
+    quando a SEFAZ voltar. As tentativas cobrem ~25 horas (o prazo é 24).
+  - NF-e na **SVC-AN** (tpEmis 6): vai para `svc.fazenda.gov.br`.
+  - A tentativa normal fica em `replaced_key`/`replaced_xml`. Se ela tinha
+    sido autorizada (a resposta é que se perdeu), a SEFAZ recusa a de
+    contingência com 539 e o sistema volta para a normal.
+- **Guarda dos XML (5 anos)**: os XML ficam no banco (e no backup). Gatilhos
+  impedem apagar nota que passou pela SEFAZ, eventos e inutilizações.
+  `GET /fiscal/xml-export?from=&to=` baixa um ZIP do período para o contador
+  (notas, eventos e inutilizações).
+- **Testes**: `danfe` (leitura do XML, PDF conferido com `pdftotext`, Code
+  128), `nfe` (contingência validada no XSD, QR Code offline) e
+  `server/sefaz_test.go` (SVC-AN, 539 volta para a normal, NFC-e offline com
+  cupom antes da SEFAZ, e-mail com anexos, ZIP, gatilhos).
 
 ## Faisão Select (classificação no estoque, venda, site e área do cliente)
 

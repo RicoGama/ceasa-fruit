@@ -212,6 +212,10 @@ type Querier interface {
 	EndUserSessions(ctx context.Context, arg EndUserSessionsParams) error
 	// Cria a empresa só com o nome, se ainda não existir (usado pelo make seed).
 	EnsureCompany(ctx context.Context, name string) error
+	ExportInutilizationXMLs(ctx context.Context, arg ExportInutilizationXMLsParams) ([]ExportInutilizationXMLsRow, error)
+	ExportInvoiceEventXMLs(ctx context.Context, arg ExportInvoiceEventXMLsParams) ([]ExportInvoiceEventXMLsRow, error)
+	// As notas que passaram pela SEFAZ no período (para o contador).
+	ExportInvoiceXMLs(ctx context.Context, arg ExportInvoiceXMLsParams) ([]ExportInvoiceXMLsRow, error)
 	// Município pelo nome e UF, sem acento nem maiúsculas ("SAO GONCALO", "RJ").
 	FindCityByName(ctx context.Context, arg FindCityByNameParams) (City, error)
 	// O resultado da SEFAZ: autorizada (xml = nfeProc), rejeitada ou denegada.
@@ -510,6 +514,8 @@ type Querier interface {
 	// Cheque devolvido: desfaz os recebimentos feitos com ele (a parcela reabre).
 	ReverseCheckReceipts(ctx context.Context, arg ReverseCheckReceiptsParams) ([]ReverseCheckReceiptsRow, error)
 	ReverseReceipt(ctx context.Context, arg ReverseReceiptParams) (int64, error)
+	// A nota normal tinha sido autorizada: volta para ela.
+	RevertInvoiceContingency(ctx context.Context, id int64) (int64, error)
 	SaveFleetSync(ctx context.Context, arg SaveFleetSyncParams) error
 	SaveSiteSyncError(ctx context.Context, lastError *string) error
 	SaveSiteSyncSuccess(ctx context.Context, lastHash *string) error
@@ -520,6 +526,7 @@ type Querier interface {
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
+	SetInvoiceEmailed(ctx context.Context, arg SetInvoiceEmailedParams) error
 	SetInvoiceLastError(ctx context.Context, arg SetInvoiceLastErrorParams) error
 	SetInvoiceNumber(ctx context.Context, arg SetInvoiceNumberParams) error
 	SetInvoiceStatus(ctx context.Context, arg SetInvoiceStatusParams) (int64, error)
@@ -535,6 +542,9 @@ type Querier interface {
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Marca que caiu (só se ainda não estava marcado e o recebimento vale).
 	SettleCardSettlement(ctx context.Context, arg SettleCardSettlementParams) (int64, error)
+	// A nota na fila passa para contingência: novo XML (outra chave), e a
+	// tentativa normal fica guardada.
+	StartInvoiceContingency(ctx context.Context, arg StartInvoiceContingencyParams) (int64, error)
 	StartInvoiceTransmission(ctx context.Context, arg StartInvoiceTransmissionParams) (int64, error)
 	// Resumo por produto ---------------------------------------------------------------
 	// Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
@@ -562,6 +572,8 @@ type Querier interface {
 	// Só grava se a versão for a que a tela leu (0 linhas = alterado por outra pessoa).
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
 	UpdateFiscalExtras(ctx context.Context, arg UpdateFiscalExtrasParams) error
+	// Etapa 5d: impressão, e-mail, contingência e guarda dos XML ------------------------
+	UpdateFiscalOutput(ctx context.Context, arg UpdateFiscalOutputParams) error
 	UpdateFiscalSettings(ctx context.Context, arg UpdateFiscalSettingsParams) (int64, error)
 	UpdateLateChargeRules(ctx context.Context, arg UpdateLateChargeRulesParams) (int64, error)
 	UpdateParty(ctx context.Context, arg UpdatePartyParams) (int64, error)

@@ -360,6 +360,146 @@ func (q *Queries) DeleteTaxRules(ctx context.Context, taxGroupID int64) error {
 	return err
 }
 
+const exportInutilizationXMLs = `-- name: ExportInutilizationXMLs :many
+SELECT id, model, series, first_number, last_number, xml FROM invoice_inutilizations
+WHERE environment = $1 AND created_at >= $2 AND created_at < $3
+ORDER BY created_at
+`
+
+type ExportInutilizationXMLsParams struct {
+	Environment string
+	FromAt      time.Time
+	ToAt        time.Time
+}
+
+type ExportInutilizationXMLsRow struct {
+	ID          int64
+	Model       int16
+	Series      int16
+	FirstNumber int32
+	LastNumber  int32
+	Xml         string
+}
+
+func (q *Queries) ExportInutilizationXMLs(ctx context.Context, arg ExportInutilizationXMLsParams) ([]ExportInutilizationXMLsRow, error) {
+	rows, err := q.db.Query(ctx, exportInutilizationXMLs, arg.Environment, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportInutilizationXMLsRow
+	for rows.Next() {
+		var i ExportInutilizationXMLsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Model,
+			&i.Series,
+			&i.FirstNumber,
+			&i.LastNumber,
+			&i.Xml,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportInvoiceEventXMLs = `-- name: ExportInvoiceEventXMLs :many
+SELECT e.kind, e.seq, i.access_key, e.xml FROM invoice_events e JOIN invoices i ON i.id = e.invoice_id
+WHERE i.environment = $1 AND e.created_at >= $2 AND e.created_at < $3
+ORDER BY e.created_at
+`
+
+type ExportInvoiceEventXMLsParams struct {
+	Environment string
+	FromAt      time.Time
+	ToAt        time.Time
+}
+
+type ExportInvoiceEventXMLsRow struct {
+	Kind      string
+	Seq       int16
+	AccessKey *string
+	Xml       string
+}
+
+func (q *Queries) ExportInvoiceEventXMLs(ctx context.Context, arg ExportInvoiceEventXMLsParams) ([]ExportInvoiceEventXMLsRow, error) {
+	rows, err := q.db.Query(ctx, exportInvoiceEventXMLs, arg.Environment, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportInvoiceEventXMLsRow
+	for rows.Next() {
+		var i ExportInvoiceEventXMLsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Seq,
+			&i.AccessKey,
+			&i.Xml,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportInvoiceXMLs = `-- name: ExportInvoiceXMLs :many
+SELECT id, model, status, access_key, xml FROM invoices
+WHERE environment = $1 AND status IN ('authorized', 'cancelled', 'denied') AND xml IS NOT NULL
+  AND issued_at >= $2 AND issued_at < $3
+ORDER BY issued_at
+`
+
+type ExportInvoiceXMLsParams struct {
+	Environment string
+	FromAt      *time.Time
+	ToAt        *time.Time
+}
+
+type ExportInvoiceXMLsRow struct {
+	ID        int64
+	Model     int16
+	Status    string
+	AccessKey *string
+	Xml       *string
+}
+
+// As notas que passaram pela SEFAZ no período (para o contador).
+func (q *Queries) ExportInvoiceXMLs(ctx context.Context, arg ExportInvoiceXMLsParams) ([]ExportInvoiceXMLsRow, error) {
+	rows, err := q.db.Query(ctx, exportInvoiceXMLs, arg.Environment, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportInvoiceXMLsRow
+	for rows.Next() {
+		var i ExportInvoiceXMLsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Model,
+			&i.Status,
+			&i.AccessKey,
+			&i.Xml,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const finishInvoiceTransmission = `-- name: FinishInvoiceTransmission :execrows
 UPDATE invoices
 SET status = $1, protocol = $2, status_reason = $3,
@@ -394,7 +534,7 @@ func (q *Queries) FinishInvoiceTransmission(ctx context.Context, arg FinishInvoi
 }
 
 const getActiveInvoiceBySale = `-- name: GetActiveInvoiceBySale :one
-SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error FROM invoices WHERE sale_id = $1 AND status IN ('draft', 'processing', 'authorized', 'rejected')
+SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error, emission_type, contingency_at, contingency_reason, replaced_key, replaced_xml, emailed_to, emailed_at FROM invoices WHERE sale_id = $1 AND status IN ('draft', 'processing', 'authorized', 'rejected')
 `
 
 func (q *Queries) GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Invoice, error) {
@@ -430,13 +570,20 @@ func (q *Queries) GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Inv
 		&i.IssuedAt,
 		&i.AuthorizedAt,
 		&i.LastError,
+		&i.EmissionType,
+		&i.ContingencyAt,
+		&i.ContingencyReason,
+		&i.ReplacedKey,
+		&i.ReplacedXml,
+		&i.EmailedTo,
+		&i.EmailedAt,
 	)
 	return i, err
 }
 
 const getFiscalSettings = `-- name: GetFiscalSettings :one
 
-SELECT id, environment, nfe_series, nfce_series, nfce_csc_id, nfce_csc, operation_nature, additional_info, version, updated_at, tech_cnpj, tech_contact, tech_email, tech_phone, nfce_qrcode_url, nfce_consult_url FROM fiscal_settings WHERE id = 1
+SELECT id, environment, nfe_series, nfce_series, nfce_csc_id, nfce_csc, operation_nature, additional_info, version, updated_at, tech_cnpj, tech_contact, tech_email, tech_phone, nfce_qrcode_url, nfce_consult_url, danfe_copies, receipt_copies, receipt_auto_print, email_invoices FROM fiscal_settings WHERE id = 1
 `
 
 // Configuração fiscal -------------------------------------------------------------
@@ -460,45 +607,56 @@ func (q *Queries) GetFiscalSettings(ctx context.Context) (FiscalSetting, error) 
 		&i.TechPhone,
 		&i.NfceQrcodeUrl,
 		&i.NfceConsultUrl,
+		&i.DanfeCopies,
+		&i.ReceiptCopies,
+		&i.ReceiptAutoPrint,
+		&i.EmailInvoices,
 	)
 	return i, err
 }
 
 const getInvoice = `-- name: GetInvoice :one
-SELECT i.id, i.sale_id, i.model, i.environment, i.series, i.number, i.status, i.destination, i.operation_nature, i.recipient, i.total_products, i.total_discount, i.total, i.icms_base, i.icms_value, i.pis_value, i.cofins_value, i.issues, i.access_key, i.protocol, i.status_reason, i.xml, i.created_by, i.version, i.created_at, i.updated_at, i.issued_at, i.authorized_at, i.last_error, s.number AS sale_number FROM invoices i JOIN sales s ON s.id = i.sale_id WHERE i.id = $1
+SELECT i.id, i.sale_id, i.model, i.environment, i.series, i.number, i.status, i.destination, i.operation_nature, i.recipient, i.total_products, i.total_discount, i.total, i.icms_base, i.icms_value, i.pis_value, i.cofins_value, i.issues, i.access_key, i.protocol, i.status_reason, i.xml, i.created_by, i.version, i.created_at, i.updated_at, i.issued_at, i.authorized_at, i.last_error, i.emission_type, i.contingency_at, i.contingency_reason, i.replaced_key, i.replaced_xml, i.emailed_to, i.emailed_at, s.number AS sale_number FROM invoices i JOIN sales s ON s.id = i.sale_id WHERE i.id = $1
 `
 
 type GetInvoiceRow struct {
-	ID              int64
-	SaleID          int64
-	Model           int16
-	Environment     string
-	Series          int16
-	Number          *int32
-	Status          string
-	Destination     string
-	OperationNature string
-	Recipient       []byte
-	TotalProducts   money.Money
-	TotalDiscount   money.Money
-	Total           money.Money
-	IcmsBase        money.Money
-	IcmsValue       money.Money
-	PisValue        money.Money
-	CofinsValue     money.Money
-	Issues          []byte
-	AccessKey       *string
-	Protocol        *string
-	StatusReason    *string
-	Xml             *string
-	CreatedBy       *int64
-	Version         int32
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	IssuedAt        *time.Time
-	AuthorizedAt    *time.Time
-	LastError       *string
-	SaleNumber      int64
+	ID                int64
+	SaleID            int64
+	Model             int16
+	Environment       string
+	Series            int16
+	Number            *int32
+	Status            string
+	Destination       string
+	OperationNature   string
+	Recipient         []byte
+	TotalProducts     money.Money
+	TotalDiscount     money.Money
+	Total             money.Money
+	IcmsBase          money.Money
+	IcmsValue         money.Money
+	PisValue          money.Money
+	CofinsValue       money.Money
+	Issues            []byte
+	AccessKey         *string
+	Protocol          *string
+	StatusReason      *string
+	Xml               *string
+	CreatedBy         *int64
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	IssuedAt          *time.Time
+	AuthorizedAt      *time.Time
+	LastError         *string
+	EmissionType      int16
+	ContingencyAt     *time.Time
+	ContingencyReason *string
+	ReplacedKey       *string
+	ReplacedXml       *string
+	EmailedTo         *string
+	EmailedAt         *time.Time
+	SaleNumber        int64
 }
 
 func (q *Queries) GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, error) {
@@ -534,6 +692,13 @@ func (q *Queries) GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, erro
 		&i.IssuedAt,
 		&i.AuthorizedAt,
 		&i.LastError,
+		&i.EmissionType,
+		&i.ContingencyAt,
+		&i.ContingencyReason,
+		&i.ReplacedKey,
+		&i.ReplacedXml,
+		&i.EmailedTo,
+		&i.EmailedAt,
 		&i.SaleNumber,
 	)
 	return i, err
@@ -1205,7 +1370,7 @@ func (q *Queries) ListTaxRules(ctx context.Context, groupIds []int64) ([]TaxRule
 
 const lockInvoice = `-- name: LockInvoice :one
 
-SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error FROM invoices WHERE id = $1 FOR UPDATE
+SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error, emission_type, contingency_at, contingency_reason, replaced_key, replaced_xml, emailed_to, emailed_at FROM invoices WHERE id = $1 FOR UPDATE
 `
 
 // SEFAZ (etapa 5c) -------------------------------------------------------------------
@@ -1242,6 +1407,13 @@ func (q *Queries) LockInvoice(ctx context.Context, id int64) (Invoice, error) {
 		&i.IssuedAt,
 		&i.AuthorizedAt,
 		&i.LastError,
+		&i.EmissionType,
+		&i.ContingencyAt,
+		&i.ContingencyReason,
+		&i.ReplacedKey,
+		&i.ReplacedXml,
+		&i.EmailedTo,
+		&i.EmailedAt,
 	)
 	return i, err
 }
@@ -1311,6 +1483,36 @@ func (q *Queries) NextInvoiceEventSeq(ctx context.Context, arg NextInvoiceEventS
 	var seq int32
 	err := row.Scan(&seq)
 	return seq, err
+}
+
+const revertInvoiceContingency = `-- name: RevertInvoiceContingency :execrows
+UPDATE invoices
+SET emission_type = 1, access_key = replaced_key, xml = replaced_xml, replaced_key = NULL, replaced_xml = NULL,
+    version = version + 1, updated_at = now()
+WHERE id = $1 AND status = 'processing' AND replaced_key IS NOT NULL
+`
+
+// A nota normal tinha sido autorizada: volta para ela.
+func (q *Queries) RevertInvoiceContingency(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, revertInvoiceContingency, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setInvoiceEmailed = `-- name: SetInvoiceEmailed :exec
+UPDATE invoices SET emailed_to = $1, emailed_at = now() WHERE id = $2
+`
+
+type SetInvoiceEmailedParams struct {
+	EmailedTo *string
+	ID        int64
+}
+
+func (q *Queries) SetInvoiceEmailed(ctx context.Context, arg SetInvoiceEmailedParams) error {
+	_, err := q.db.Exec(ctx, setInvoiceEmailed, arg.EmailedTo, arg.ID)
+	return err
 }
 
 const setInvoiceLastError = `-- name: SetInvoiceLastError :exec
@@ -1406,6 +1608,42 @@ func (q *Queries) SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error {
 	return err
 }
 
+const startInvoiceContingency = `-- name: StartInvoiceContingency :execrows
+UPDATE invoices
+SET emission_type = $1, contingency_at = $2, contingency_reason = $3,
+    replaced_key = access_key, replaced_xml = xml, access_key = $4, xml = $5, issued_at = $6,
+    last_error = NULL, version = version + 1, updated_at = now()
+WHERE id = $7 AND status = 'processing' AND emission_type = 1
+`
+
+type StartInvoiceContingencyParams struct {
+	EmissionType      int16
+	ContingencyAt     *time.Time
+	ContingencyReason *string
+	AccessKey         *string
+	Xml               *string
+	IssuedAt          *time.Time
+	ID                int64
+}
+
+// A nota na fila passa para contingência: novo XML (outra chave), e a
+// tentativa normal fica guardada.
+func (q *Queries) StartInvoiceContingency(ctx context.Context, arg StartInvoiceContingencyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, startInvoiceContingency,
+		arg.EmissionType,
+		arg.ContingencyAt,
+		arg.ContingencyReason,
+		arg.AccessKey,
+		arg.Xml,
+		arg.IssuedAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const startInvoiceTransmission = `-- name: StartInvoiceTransmission :execrows
 UPDATE invoices
 SET status = 'processing', number = $1, access_key = $2, xml = $3, issued_at = $4,
@@ -1484,6 +1722,34 @@ func (q *Queries) UpdateFiscalExtras(ctx context.Context, arg UpdateFiscalExtras
 		arg.TechPhone,
 		arg.NfceQrcodeUrl,
 		arg.NfceConsultUrl,
+	)
+	return err
+}
+
+const updateFiscalOutput = `-- name: UpdateFiscalOutput :exec
+
+UPDATE fiscal_settings
+SET danfe_copies = coalesce($1, danfe_copies),
+    receipt_copies = coalesce($2, receipt_copies),
+    receipt_auto_print = coalesce($3, receipt_auto_print),
+    email_invoices = coalesce($4, email_invoices)
+WHERE id = 1
+`
+
+type UpdateFiscalOutputParams struct {
+	DanfeCopies      *int16
+	ReceiptCopies    *int16
+	ReceiptAutoPrint *bool
+	EmailInvoices    *bool
+}
+
+// Etapa 5d: impressão, e-mail, contingência e guarda dos XML ------------------------
+func (q *Queries) UpdateFiscalOutput(ctx context.Context, arg UpdateFiscalOutputParams) error {
+	_, err := q.db.Exec(ctx, updateFiscalOutput,
+		arg.DanfeCopies,
+		arg.ReceiptCopies,
+		arg.ReceiptAutoPrint,
+		arg.EmailInvoices,
 	)
 	return err
 }

@@ -39,6 +39,12 @@ type Document struct {
 	Presence        int  // indPres: 1 presencial, 2 internet, 3 teleatendimento, 4 entrega (NFC-e), 9 outros
 	Software        string
 
+	// Contingência (tpEmis): 1 normal, 6 SVC-AN (NF-e), 9 offline (NFC-e).
+	// Fora do normal, ContingencyAt e ContingencyReason vão em dhCont e xJust.
+	EmissionType      int
+	ContingencyAt     time.Time
+	ContingencyReason string
+
 	Emitter   Emitter
 	Recipient *Recipient // vazio: NFC-e sem identificar o consumidor
 	Items     []Item
@@ -179,6 +185,20 @@ func (d *Document) Totals() Totals {
 func (d *Document) Key() AccessKey {
 	return AccessKey{
 		UF: d.Emitter.UFCode, Issued: d.IssuedAt, CNPJ: d.Emitter.CNPJ, Model: d.Model, Series: d.Series,
-		Number: d.Number, EmissionType: 1, Code: d.Code,
+		Number: d.Number, EmissionType: d.emissionType(), Code: d.Code,
 	}
+}
+
+// Emissões em contingência.
+const (
+	EmissionNormal  = 1
+	EmissionSVCAN   = 6
+	EmissionOffline = 9
+)
+
+func (d *Document) emissionType() int {
+	if d.EmissionType == 0 {
+		return EmissionNormal
+	}
+	return d.EmissionType
 }

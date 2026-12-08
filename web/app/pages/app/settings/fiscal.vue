@@ -53,6 +53,31 @@ async function inutilize() {
   refreshInutilizations()
 }
 
+// --- XML do período (para o contador) ----------------------------------------------------
+const monthStart = () => {
+  const d = new Date()
+  d.setMonth(d.getMonth() - 1, 1)
+  return d
+}
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// Padrão: o mês passado inteiro (o que o contador pede todo mês).
+const exportFrom = ref(isoDay(monthStart()))
+const exportTo = ref(isoDay(new Date(new Date().getFullYear(), new Date().getMonth(), 0)))
+const exporting = ref(false)
+async function exportXml() {
+  if (!exportFrom.value || !exportTo.value) return
+  exporting.value = true
+  const { data, error } = await api.GET('/fiscal/xml-export', { params: { query: { from: exportFrom.value, to: exportTo.value } }, parseAs: 'blob' })
+  exporting.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  const url = URL.createObjectURL(data as Blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `xml-fiscais-${exportFrom.value}-a-${exportTo.value}.zip`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 // --- Emissão -----------------------------------------------------------------------------
 const { data: settings, refresh: refreshSettings } = await useAsyncData('fiscal-settings', async () => {
   const { data } = await api.GET('/fiscal/settings')
@@ -61,6 +86,7 @@ const { data: settings, refresh: refreshSettings } = await useAsyncData('fiscal-
 const form = reactive({
   environment: 'homologation', nfeSeries: 1, nfceSeries: 1, operationNature: '', additionalInfo: '', cscId: '', csc: '',
   nfeNext: 1, nfceNext: 1, hasTech: false, techCnpj: '', techContact: '', techEmail: '', techPhone: '', qrUrl: '', consultUrl: '',
+  danfeCopies: 1, receiptCopies: 1, receiptAutoPrint: true, emailInvoices: true,
 })
 const changingCsc = ref(false)
 function fill(s?: FiscalSettings | null) {
@@ -72,6 +98,7 @@ function fill(s?: FiscalSettings | null) {
     techCnpj: s.techResponsible?.cnpj ?? '', techContact: s.techResponsible?.contact ?? '',
     techEmail: s.techResponsible?.email ?? '', techPhone: s.techResponsible?.phone ?? '',
     qrUrl: s.nfceQrcodeUrl, consultUrl: s.nfceConsultUrl,
+    danfeCopies: s.danfeCopies, receiptCopies: s.receiptCopies, receiptAutoPrint: s.receiptAutoPrint, emailInvoices: s.emailInvoices,
   })
   changingCsc.value = !s.hasNfceCsc
 }
@@ -106,6 +133,7 @@ async function saveSettings(clearCsc = false) {
         ? { cnpj: form.techCnpj.replace(/\D/g, ''), contact: form.techContact.trim(), email: form.techEmail.trim(), phone: form.techPhone.replace(/\D/g, '') }
         : undefined,
       nfceQrcodeUrl: form.qrUrl.trim() || undefined, nfceConsultUrl: form.consultUrl.trim() || undefined,
+      danfeCopies: form.danfeCopies, receiptCopies: form.receiptCopies, receiptAutoPrint: form.receiptAutoPrint, emailInvoices: form.emailInvoices,
       version: s.version,
     },
   })
@@ -238,6 +266,25 @@ const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
                 </div>
               </div>
 
+              <div class="rounded-xl border border-default p-3 sm:col-span-2" data-testid="fiscal-output">
+                <p class="text-sm font-medium text-highlighted">
+                  Impressão e e-mail
+                </p>
+                <p class="text-xs text-muted">
+                  O DANFE da NF-e sai em A4 na impressora comum; o cupom da NFC-e, na térmica de 80 mm do balcão.
+                </p>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                  <UFormField label="Vias do DANFE (A4)">
+                    <UInputNumber v-model="form.danfeCopies" :min="1" :max="5" :disabled="!canEdit" class="w-full" data-testid="fiscal-danfe-copies" />
+                  </UFormField>
+                  <UFormField label="Vias do cupom (80 mm)">
+                    <UInputNumber v-model="form.receiptCopies" :min="1" :max="5" :disabled="!canEdit" class="w-full" data-testid="fiscal-receipt-copies" />
+                  </UFormField>
+                  <USwitch v-model="form.receiptAutoPrint" :disabled="!canEdit" class="sm:col-span-2" label="Imprimir o cupom sozinho" description="Quando a NFC-e é autorizada com a tela da nota aberta, o cupom vai direto para a impressora." data-testid="fiscal-auto-print" />
+                  <USwitch v-model="form.emailInvoices" :disabled="!canEdit" class="sm:col-span-2" label="Mandar a nota por e-mail ao cliente" description="Ao autorizar, o XML (e o DANFE, na NF-e) vai para o e-mail do cadastro do cliente, se houver." data-testid="fiscal-email-invoices" />
+                </div>
+              </div>
+
               <UCollapsible class="sm:col-span-2">
                 <UButton label="Endereços da NFC-e na SEFAZ" color="neutral" variant="link" trailing-icon="i-lucide-chevron-down" class="px-0" />
                 <template #content>
@@ -274,6 +321,18 @@ const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
                 {{ invoiceModelLabels[s.model] }} ({{ s.environment === 'production' ? 'produção' : 'homologação' }}): {{ s.message }}
               </li>
             </ul>
+          </UPageCard>
+
+          <UPageCard title="XML para o contador" description="Todas as notas, eventos (cancelamento, carta de correção) e inutilizações do período num arquivo ZIP. Os XML ficam guardados no sistema (e no backup) e não podem ser apagados: a lei pede 5 anos." variant="subtle">
+            <form class="flex flex-wrap items-end gap-3" data-testid="xml-export" @submit.prevent="exportXml">
+              <UFormField label="De">
+                <UInput v-model="exportFrom" type="date" data-testid="xml-export-from" />
+              </UFormField>
+              <UFormField label="Até">
+                <UInput v-model="exportTo" type="date" data-testid="xml-export-to" />
+              </UFormField>
+              <UButton type="submit" label="Baixar ZIP" icon="i-lucide-file-archive" color="neutral" variant="outline" :loading="exporting" data-testid="xml-export-download" />
+            </form>
           </UPageCard>
 
           <UPageCard title="Inutilizar números" description="Números que não vão ser usados (pulados ou de notas rejeitadas que não vão sair). A SEFAZ precisa saber, para a numeração não ficar com buraco." variant="subtle">

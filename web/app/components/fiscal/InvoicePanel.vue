@@ -6,6 +6,8 @@ import type { Invoice } from '~/types'
 // na fila da SEFAZ; a resposta chega em segundos (tempo real). Autorizada:
 // baixar o XML, carta de correção (NF-e) e cancelar. Rejeitada: corrigir e
 // refazer (o número continua o mesmo) ou inutilizar o número.
+// Etapa 5d: DANFE em PDF (NF-e), cupom de 80 mm (NFC-e, sai sozinho ao
+// autorizar), e-mail ao cliente e contingência quando a SEFAZ não responde.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ invoiceId: number | null }>()
 const emit = defineEmits<{ changed: [Invoice] }>()
@@ -83,8 +85,57 @@ async function downloadAuthorized() {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-// Cancelar, carta de correção e inutilizar: uma janela com o texto.
-type Action = 'cancel' | 'correction' | 'inutilize'
+// --- Impressão ---------------------------------------------------------------------------
+// DANFE: o PDF abre numa aba (com as vias da configuração) para imprimir na A4.
+function openDanfe() {
+  const inv = invoice.value
+  if (inv) window.open(`/api/invoices/${inv.id}/danfe?print=true`, '_blank')
+}
+// Cupom: a página do cupom num quadro escondido imprime sozinha na térmica.
+const canPrintReceipt = computed(() => {
+  const inv = invoice.value
+  return !!inv && inv.model === 65 && (inv.status === 'authorized' || (inv.status === 'processing' && inv.emissionType === 9))
+})
+function printReceipt(auto = false) {
+  const inv = invoice.value
+  if (!inv) return
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden'
+  frame.src = `/app/fiscal/cupom/${inv.id}?${auto ? 'auto' : 'print'}=1`
+  document.body.appendChild(frame)
+  setTimeout(() => frame.remove(), 120_000)
+}
+// NFC-e acabou de ser autorizada com a tela aberta: o cupom sai sozinho (se
+// a configuração mandar). A emitida em contingência já foi impressa.
+watch(() => invoice.value?.status, (now, before) => {
+  const inv = invoice.value
+  if (inv && before === 'processing' && now === 'authorized' && inv.model === 65 && inv.emissionType === 1) printReceipt(true)
+})
+
+// --- E-mail ao cliente --------------------------------------------------------------------
+const emailOpen = ref(false)
+const emailTo = ref('')
+const emailError = ref('')
+const emailing = ref(false)
+function startEmail() {
+  emailTo.value = invoice.value?.recipient?.email ?? ''
+  emailError.value = ''
+  emailOpen.value = true
+}
+async function sendEmail() {
+  const inv = invoice.value
+  if (!inv) return
+  emailing.value = true
+  emailError.value = ''
+  const { data, error } = await api.POST('/invoices/{id}/email', { params: { path: { id: inv.id } }, body: { to: emailTo.value.trim() || undefined } })
+  emailing.value = false
+  if (error) return void (emailError.value = apiErrorMessage(error))
+  emailOpen.value = false
+  toast.add({ title: `Nota enviada para ${data?.to}`, description: 'O e-mail sai em instantes, com o XML' + (inv.model === 55 ? ' e o DANFE.' : '.'), color: 'success' })
+}
+
+// Cancelar, carta de correção, inutilizar e contingência: uma janela com o texto.
+type Action = 'cancel' | 'correction' | 'inutilize' | 'contingency'
 const action = ref<Action | null>(null)
 const actionText = ref('')
 const actionError = ref('')
@@ -93,10 +144,14 @@ const actionTitles: Record<Action, { title: string, description: string, label: 
   cancel: { title: 'Cancelar a nota na SEFAZ', description: 'A nota deixa de valer. A NF-e pode ser cancelada em até 24 horas da autorização; a NFC-e, em até 30 minutos (depois disso a SEFAZ recusa).', label: 'Justificativa', button: 'Cancelar a nota' },
   correction: { title: 'Carta de correção', description: 'Corrige dados que não mudam o imposto nem quem compra ou vende (ex.: endereço de entrega, transportador, observações). Cada nova carta substitui a anterior.', label: 'Correção', button: 'Registrar a carta' },
   inutilize: { title: 'Inutilizar o número', description: 'A nota rejeitada não vai mais ser enviada: o número é inutilizado na SEFAZ para não ficar buraco na numeração.', label: 'Justificativa', button: 'Inutilizar' },
+  contingency: { title: 'Emitir em contingência', description: 'Use quando a SEFAZ não responde e o cliente não pode esperar. A nota é assinada de novo (outra chave, o mesmo número).', label: 'Justificativa', button: 'Emitir em contingência' },
 }
+const contingencyHelp = computed(() => invoice.value?.model === 65
+  ? 'NFC-e offline: o cupom sai agora com o aviso "emitida em contingência" e a nota vai sozinha para a SEFAZ quando ela voltar (prazo de 24 horas).'
+  : 'NF-e na SVC-AN: a nota vai para a SEFAZ virtual de contingência, que só funciona quando a SEFAZ a ativa.')
 function startAction(a: Action) {
   action.value = a
-  actionText.value = ''
+  actionText.value = a === 'contingency' ? 'SEFAZ sem resposta no momento da venda' : ''
   actionError.value = ''
 }
 async function confirmAction() {
@@ -112,13 +167,20 @@ async function confirmAction() {
     ? await api.POST('/invoices/{id}/cancel', { ...id, body: { reason: text } })
     : a === 'correction'
       ? await api.POST('/invoices/{id}/corrections', { ...id, body: { text } })
-      : await api.POST('/fiscal/inutilizations', { body: { model: inv.model as 55, series: inv.series, first: inv.number!, last: inv.number!, reason: text } })
+      : a === 'contingency'
+        ? await api.POST('/invoices/{id}/contingency', { ...id, body: { reason: text } })
+        : await api.POST('/fiscal/inutilizations', { body: { model: inv.model as 55, series: inv.series, first: inv.number!, last: inv.number!, reason: text } })
   acting.value = false
   if (res.error) return void (actionError.value = apiErrorMessage(res.error))
   action.value = null
-  toast.add({ title: a === 'cancel' ? 'Nota cancelada na SEFAZ' : a === 'correction' ? 'Carta de correção registrada' : `Número ${inv.number} inutilizado`, color: 'success' })
+  const titles: Record<Action, string> = {
+    cancel: 'Nota cancelada na SEFAZ', correction: 'Carta de correção registrada', inutilize: `Número ${inv.number} inutilizado`,
+    contingency: inv.model === 65 ? 'NFC-e emitida em contingência: imprimindo o cupom' : 'NF-e enviada à SVC-AN',
+  }
+  toast.add({ title: titles[a], color: 'success' })
   await load()
   if (invoice.value) emit('changed', invoice.value)
+  if (a === 'contingency' && invoice.value?.model === 65) printReceipt()
 }
 const accessKey = (k: string) => k.replace(/(\d{4})(?=\d)/g, '$1 ')
 const when = (s: string) => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -210,10 +272,25 @@ async function redo() {
         />
 
         <!-- Na SEFAZ / resposta -->
-        <UAlert v-if="invoice.status === 'processing'" :color="invoice.lastError ? 'warning' : 'info'" variant="subtle" icon="i-lucide-loader-circle" :ui="{ icon: 'animate-spin' }" title="Enviando à SEFAZ…" :description="invoice.lastError ?? 'A resposta aparece aqui em alguns segundos. Pode fechar a tela: a nota continua na fila.'" data-testid="invoice-processing" />
+        <UAlert
+          v-if="invoice.status === 'processing' && invoice.emissionType === 9"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-wifi-off"
+          title="Emitida em contingência (offline)"
+          :description="`O cupom já vale. A nota vai sozinha para a SEFAZ quando ela voltar (prazo de 24 horas desde ${invoice.contingencyAt ? when(invoice.contingencyAt) : 'a emissão'}).${invoice.lastError ? ' ' + invoice.lastError : ''}`"
+          data-testid="invoice-offline"
+        />
+        <UAlert v-else-if="invoice.status === 'processing'" :color="invoice.lastError ? 'warning' : 'info'" variant="subtle" icon="i-lucide-loader-circle" :ui="{ icon: 'animate-spin' }" title="Enviando à SEFAZ…" :description="invoice.lastError ?? 'A resposta aparece aqui em alguns segundos. Pode fechar a tela: a nota continua na fila.'" data-testid="invoice-processing" />
         <UAlert v-if="invoice.status === 'authorized' || invoice.status === 'cancelled'" :color="invoice.status === 'authorized' ? 'success' : 'neutral'" variant="subtle" :icon="invoice.status === 'authorized' ? 'i-lucide-badge-check' : 'i-lucide-ban'" :title="invoice.status === 'authorized' ? 'Autorizada pela SEFAZ' : `Cancelada: ${invoice.statusReason}`" data-testid="invoice-authorized">
           <template #description>
             <p>Protocolo {{ invoice.protocol }}<template v-if="invoice.authorizedAt"> · {{ when(invoice.authorizedAt) }}</template></p>
+            <p v-if="invoice.emissionType !== 1">
+              Emitida em contingência ({{ invoice.emissionType === 6 ? 'SVC-AN' : 'offline' }}): {{ invoice.contingencyReason }}
+            </p>
+            <p v-if="invoice.emailedTo" data-testid="invoice-emailed">
+              Enviada por e-mail para {{ invoice.emailedTo }}<template v-if="invoice.emailedAt"> em {{ when(invoice.emailedAt) }}</template>
+            </p>
             <p v-if="invoice.accessKey" class="mt-1 break-all font-mono text-xs">
               {{ accessKey(invoice.accessKey) }}
             </p>
@@ -239,9 +316,13 @@ async function redo() {
             <UButton v-if="invoice.status === 'draft' || invoice.status === 'rejected'" label="Refazer o rascunho" icon="i-lucide-refresh-cw" size="sm" color="neutral" variant="outline" :loading="redoing" data-testid="invoice-redo" @click="redo" />
             <UButton v-if="invoice.status === 'draft' && invoice.ready" label="XML de conferência" icon="i-lucide-file-code-2" size="sm" color="neutral" variant="outline" :loading="downloading" data-testid="invoice-xml" @click="downloadXml" />
             <UButton v-if="invoice.status === 'rejected'" label="Inutilizar o número" icon="i-lucide-ban" size="sm" color="neutral" variant="ghost" data-testid="invoice-inutilize" @click="startAction('inutilize')" />
+            <UButton v-if="invoice.status === 'processing' && invoice.emissionType === 1 && invoice.lastError" label="Emitir em contingência" icon="i-lucide-wifi-off" size="sm" color="warning" data-testid="invoice-contingency" @click="startAction('contingency')" />
+            <UButton v-if="invoice.status === 'authorized' || invoice.status === 'cancelled'" label="Enviar por e-mail" icon="i-lucide-mail" size="sm" color="neutral" variant="outline" data-testid="invoice-email" @click="startEmail" />
             <UButton v-if="invoice.status === 'authorized' && invoice.model === 55" label="Carta de correção" icon="i-lucide-file-pen" size="sm" color="neutral" variant="outline" data-testid="invoice-correction" @click="startAction('correction')" />
             <UButton v-if="invoice.status === 'authorized'" label="Cancelar a nota" icon="i-lucide-ban" size="sm" color="error" variant="ghost" data-testid="invoice-cancel" @click="startAction('cancel')" />
           </template>
+          <UButton v-if="invoice.model === 55 && (invoice.status === 'authorized' || invoice.status === 'cancelled')" label="DANFE (PDF)" icon="i-lucide-printer" size="sm" data-testid="invoice-danfe" @click="openDanfe" />
+          <UButton v-if="canPrintReceipt" label="Imprimir cupom" icon="i-lucide-printer" size="sm" data-testid="invoice-receipt" @click="printReceipt()" />
           <UButton v-if="['authorized', 'cancelled', 'denied'].includes(invoice.status)" label="Baixar XML" icon="i-lucide-download" size="sm" color="neutral" variant="outline" data-testid="invoice-download" @click="downloadAuthorized" />
           <AuditHistoryButton entity-type="invoice" :entity-id="invoice.id" :title="`Nota da venda nº ${invoice.saleNumber}`" />
         </div>
@@ -358,12 +439,29 @@ async function redo() {
           <UFormField v-if="action" :label="actionTitles[action].label" :help="`${actionText.trim().length} de no mínimo 15 caracteres`">
             <UTextarea v-model="actionText" :rows="3" :maxlength="action === 'correction' ? 1000 : 255" class="w-full" autofocus data-testid="invoice-action-text" />
           </UFormField>
+          <p v-if="action === 'contingency'" class="mt-2 text-sm text-muted">
+            {{ contingencyHelp }}
+          </p>
           <UAlert v-if="actionError" class="mt-3" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="actionError" />
         </template>
         <template #footer>
           <div class="flex w-full justify-end gap-2">
             <UButton label="Voltar" color="neutral" variant="ghost" @click="action = null" />
             <UButton v-if="action" :label="actionTitles[action].button" :color="action === 'cancel' ? 'error' : 'primary'" :loading="acting" data-testid="invoice-action-confirm" @click="confirmAction" />
+          </div>
+        </template>
+      </UModal>
+      <UModal v-model:open="emailOpen" title="Enviar a nota por e-mail" :description="invoice?.model === 55 ? 'Vão o XML e o DANFE em PDF.' : 'Vai o XML, com o endereço de consulta da NFC-e.'">
+        <template #body>
+          <UFormField label="E-mail" :help="invoice?.recipient?.email ? 'O do cadastro do cliente; pode trocar.' : 'O cliente não tem e-mail no cadastro.'">
+            <UInput v-model="emailTo" type="email" class="w-full" autofocus data-testid="invoice-email-to" @keydown.enter="sendEmail" />
+          </UFormField>
+          <UAlert v-if="emailError" class="mt-3" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="emailError" />
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton label="Voltar" color="neutral" variant="ghost" @click="emailOpen = false" />
+            <UButton label="Enviar" icon="i-lucide-send" :loading="emailing" data-testid="invoice-email-send" @click="sendEmail" />
           </div>
         </template>
       </UModal>

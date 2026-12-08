@@ -227,3 +227,49 @@ ORDER BY i.created_at DESC LIMIT 100;
 
 -- name: GetInvoiceXML :one
 SELECT status, model, number, access_key, xml FROM invoices WHERE id = @id;
+
+-- Etapa 5d: impressão, e-mail, contingência e guarda dos XML ------------------------
+
+-- name: UpdateFiscalOutput :exec
+UPDATE fiscal_settings
+SET danfe_copies = coalesce(sqlc.narg('danfe_copies'), danfe_copies),
+    receipt_copies = coalesce(sqlc.narg('receipt_copies'), receipt_copies),
+    receipt_auto_print = coalesce(sqlc.narg('receipt_auto_print'), receipt_auto_print),
+    email_invoices = coalesce(sqlc.narg('email_invoices'), email_invoices)
+WHERE id = 1;
+
+-- name: StartInvoiceContingency :execrows
+-- A nota na fila passa para contingência: novo XML (outra chave), e a
+-- tentativa normal fica guardada.
+UPDATE invoices
+SET emission_type = @emission_type, contingency_at = @contingency_at, contingency_reason = @contingency_reason,
+    replaced_key = access_key, replaced_xml = xml, access_key = @access_key, xml = @xml, issued_at = @issued_at,
+    last_error = NULL, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'processing' AND emission_type = 1;
+
+-- name: RevertInvoiceContingency :execrows
+-- A nota normal tinha sido autorizada: volta para ela.
+UPDATE invoices
+SET emission_type = 1, access_key = replaced_key, xml = replaced_xml, replaced_key = NULL, replaced_xml = NULL,
+    version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'processing' AND replaced_key IS NOT NULL;
+
+-- name: SetInvoiceEmailed :exec
+UPDATE invoices SET emailed_to = @emailed_to, emailed_at = now() WHERE id = @id;
+
+-- name: ExportInvoiceXMLs :many
+-- As notas que passaram pela SEFAZ no período (para o contador).
+SELECT id, model, status, access_key, xml FROM invoices
+WHERE environment = @environment AND status IN ('authorized', 'cancelled', 'denied') AND xml IS NOT NULL
+  AND issued_at >= @from_at AND issued_at < @to_at
+ORDER BY issued_at;
+
+-- name: ExportInvoiceEventXMLs :many
+SELECT e.kind, e.seq, i.access_key, e.xml FROM invoice_events e JOIN invoices i ON i.id = e.invoice_id
+WHERE i.environment = @environment AND e.created_at >= @from_at AND e.created_at < @to_at
+ORDER BY e.created_at;
+
+-- name: ExportInutilizationXMLs :many
+SELECT id, model, series, first_number, last_number, xml FROM invoice_inutilizations
+WHERE environment = @environment AND created_at >= @from_at AND created_at < @to_at
+ORDER BY created_at;
