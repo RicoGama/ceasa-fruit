@@ -100,6 +100,8 @@ type Querier interface {
 	CountSaleActiveReceipts(ctx context.Context, saleID int64) (int64, error)
 	CountSales(ctx context.Context, arg CountSalesParams) (CountSalesRow, error)
 	CountSuppliers(ctx context.Context, arg CountSuppliersParams) (int64, error)
+	// Números do intervalo que já foram para a SEFAZ (não podem ser inutilizados).
+	CountUsedNumbers(ctx context.Context, arg CountUsedNumbersParams) (int32, error)
 	CreateBankAccount(ctx context.Context, arg CreateBankAccountParams) (int64, error)
 	CreateCardAcquirer(ctx context.Context, arg CreateCardAcquirerParams) (int64, error)
 	CreateCardSettlement(ctx context.Context, arg CreateCardSettlementParams) error
@@ -114,7 +116,9 @@ type Querier interface {
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
 	// Tentativa de login que falhou: já nasce encerrada, com o motivo.
 	CreateFailedLoginLog(ctx context.Context, arg CreateFailedLoginLogParams) error
+	CreateInutilization(ctx context.Context, arg CreateInutilizationParams) (int64, error)
 	CreateInvoice(ctx context.Context, arg CreateInvoiceParams) (int64, error)
+	CreateInvoiceEvent(ctx context.Context, arg CreateInvoiceEventParams) error
 	CreateInvoiceItem(ctx context.Context, arg CreateInvoiceItemParams) error
 	// Lotes ---------------------------------------------------------------------------
 	CreateLot(ctx context.Context, arg CreateLotParams) (int64, error)
@@ -182,6 +186,8 @@ type Querier interface {
 	// Tira as taxas que saíram da tela (as que ficam são atualizadas no lugar).
 	DeleteCardFeeRatesExcept(ctx context.Context, arg DeleteCardFeeRatesExceptParams) error
 	DeleteDailyPrice(ctx context.Context, arg DeleteDailyPriceParams) error
+	// Rascunho ou rejeitada: refazer apaga e monta de novo (o número da
+	// rejeitada passa para o novo rascunho).
 	DeleteDraftInvoice(ctx context.Context, id int64) error
 	DeleteOldIdempotencyKeys(ctx context.Context, before time.Time) (int64, error)
 	// Limpeza do histórico antigo (FLEET_RETENTION_DAYS).
@@ -208,6 +214,8 @@ type Querier interface {
 	EnsureCompany(ctx context.Context, name string) error
 	// Município pelo nome e UF, sem acento nem maiúsculas ("SAO GONCALO", "RJ").
 	FindCityByName(ctx context.Context, arg FindCityByNameParams) (City, error)
+	// O resultado da SEFAZ: autorizada (xml = nfeProc), rejeitada ou denegada.
+	FinishInvoiceTransmission(ctx context.Context, arg FinishInvoiceTransmissionParams) (int64, error)
 	GetActiveCertificate(ctx context.Context) (GetActiveCertificateRow, error)
 	// O arquivo e a senha (criptografados): só para quem vai assinar.
 	GetActiveCertificateSecret(ctx context.Context) (GetActiveCertificateSecretRow, error)
@@ -240,6 +248,7 @@ type Querier interface {
 	GetInvoiceCompany(ctx context.Context) (GetInvoiceCompanyRow, error)
 	GetInvoiceRecipient(ctx context.Context, id int64) (GetInvoiceRecipientRow, error)
 	GetInvoiceSale(ctx context.Context, id int64) (GetInvoiceSaleRow, error)
+	GetInvoiceXML(ctx context.Context, id int64) (GetInvoiceXMLRow, error)
 	// Multa e juros de atraso ---------------------------------------------------------
 	GetLateChargeRules(ctx context.Context) (GetLateChargeRulesRow, error)
 	GetLot(ctx context.Context, id int64) (GetLotRow, error)
@@ -357,6 +366,8 @@ type Querier interface {
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	ListInutilizations(ctx context.Context) ([]ListInutilizationsRow, error)
+	ListInvoiceEvents(ctx context.Context, invoiceID int64) ([]ListInvoiceEventsRow, error)
 	ListInvoiceInstallments(ctx context.Context, saleID int64) ([]ListInvoiceInstallmentsRow, error)
 	ListInvoiceItems(ctx context.Context, invoiceID int64) ([]InvoiceItem, error)
 	ListInvoiceSaleItems(ctx context.Context, saleID int64) ([]ListInvoiceSaleItemsRow, error)
@@ -449,6 +460,8 @@ type Querier interface {
 	LockActiveAdmins(ctx context.Context) ([]int64, error)
 	// Uma troca de certificado por vez: quem chegar depois espera.
 	LockCompany(ctx context.Context) (LockCompanyRow, error)
+	// SEFAZ (etapa 5c) -------------------------------------------------------------------
+	LockInvoice(ctx context.Context, id int64) (Invoice, error)
 	// Enfileira as tentativas de login do MESMO e-mail até o fim da transação:
 	// 50 tentativas disparadas juntas são checadas uma de cada vez, e não passam
 	// todas pela contagem antes de alguma falha ser gravada.
@@ -464,7 +477,10 @@ type Querier interface {
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
 	LockWebOrder(ctx context.Context, id int64) (LockWebOrderRow, error)
+	// As notas rejeitadas (ou rascunhos com número) do intervalo ficam inutilizadas.
+	MarkInvoicesInutilized(ctx context.Context, arg MarkInvoicesInutilizedParams) error
 	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
+	NextInvoiceEventSeq(ctx context.Context, arg NextInvoiceEventSeqParams) (int32, error)
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
 	// Controle de pallets (internal/pallet).
@@ -504,6 +520,9 @@ type Querier interface {
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
+	SetInvoiceLastError(ctx context.Context, arg SetInvoiceLastErrorParams) error
+	SetInvoiceNumber(ctx context.Context, arg SetInvoiceNumberParams) error
+	SetInvoiceStatus(ctx context.Context, arg SetInvoiceStatusParams) (int64, error)
 	SetLotLocation(ctx context.Context, arg SetLotLocationParams) (int64, error)
 	SetNextInvoiceNumber(ctx context.Context, arg SetNextInvoiceNumberParams) error
 	SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error
@@ -516,12 +535,16 @@ type Querier interface {
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
 	// Marca que caiu (só se ainda não estava marcado e o recebimento vale).
 	SettleCardSettlement(ctx context.Context, arg SettleCardSettlementParams) (int64, error)
+	StartInvoiceTransmission(ctx context.Context, arg StartInvoiceTransmissionParams) (int64, error)
 	// Resumo por produto ---------------------------------------------------------------
 	// Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
 	// que já está prometido em pedidos confirmados (ainda sem baixa).
 	StockByProduct(ctx context.Context, search *string) ([]StockByProductRow, error)
 	// Quanto do cheque já foi usado em recebimentos (um cheque pode pagar várias parcelas).
 	SumCheckActiveReceipts(ctx context.Context, checkID *int64) (money.Money, error)
+	// Toma o próximo número da série (trava a linha da sequência até o fim da
+	// transação: duas notas nunca pegam o mesmo).
+	TakeInvoiceNumber(ctx context.Context, arg TakeInvoiceNumberParams) (int32, error)
 	TouchPortalLogin(ctx context.Context, id int64) error
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
 	TouchSessionLog(ctx context.Context, id int64) error

@@ -460,6 +460,9 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, e
 		if err := noReceipts(ctx, tx, in.ID, "changed"); err != nil {
 			return err
 		}
+		if err := invoiceAllows(ctx, tx, in.ID, false); err != nil {
+			return err
+		}
 		p, err := prepare(ctx, tx, &f, &cur)
 		if err != nil {
 			return err
@@ -521,6 +524,9 @@ func (h *handler) setStatus(ctx context.Context, in *statusInput) (*detailOutput
 		}
 		if b.Action == ActionCancel {
 			if err := noReceipts(ctx, tx, in.ID, "cancelled"); err != nil {
+				return err
+			}
+			if err := invoiceAllows(ctx, tx, in.ID, true); err != nil {
 				return err
 			}
 		}
@@ -809,6 +815,28 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 }
 
 func (p *prepared) installmentsDue(i int) time.Time { return p.installments[i].DueDate }
+
+// invoiceAllows: venda com nota na SEFAZ (na fila ou autorizada) não muda nem
+// cancela: cancele a nota antes. Rascunho sem número sai junto (cancel);
+// nota rejeitada já tomou um número, que precisa ser inutilizado.
+func invoiceAllows(ctx context.Context, tx postgres.Tx, saleID int64, cancel bool) error {
+	inv, err := tx.GetActiveInvoiceBySale(ctx, saleID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case inv.Status == "processing" || inv.Status == "authorized":
+		return huma.Error409Conflict("the sale has an invoice at SEFAZ; cancel the invoice first")
+	case cancel && inv.Number != nil:
+		return huma.Error409Conflict(fmt.Sprintf("the sale's rejected invoice took number %d; inutilize it first", *inv.Number))
+	case cancel:
+		return tx.DeleteDraftInvoice(ctx, inv.ID)
+	}
+	return nil
+}
 
 // noReceipts: venda com recebimento não muda nem cancela (estorne antes).
 func noReceipts(ctx context.Context, tx postgres.Tx, saleID int64, what string) error {

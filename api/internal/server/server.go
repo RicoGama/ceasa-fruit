@@ -100,6 +100,9 @@ type Deps struct {
 	BankSyncer *bank.Syncer
 	// SitePusher envia o catálogo para o site na VPS (nil = não configurado).
 	SitePusher *site.Pusher
+	// Fiscal conversa com a SEFAZ (o mesmo que o worker da fila usa). nil =
+	// os endereços oficiais, com o banco e o Secrets daqui.
+	Fiscal *fiscal.Service
 }
 
 // New devolve o http.Handler raiz da aplicação.
@@ -270,7 +273,15 @@ func build(d Deps) (http.Handler, huma.API) {
 	price.Register(authed, database)
 	receivable.Register(authed, database)
 	stock.Register(authed, database)
-	fiscal.Register(authed, database, d.Secrets)
+	fiscalSvc := d.Fiscal
+	if fiscalSvc == nil {
+		fiscalSvc = &fiscal.Service{DB: database, Box: d.Secrets, Logger: d.Logger}
+	}
+	var fiscalQueue fiscal.Enqueuer
+	if d.Queue != nil {
+		fiscalQueue = d.Queue
+	}
+	fiscal.Register(authed, fiscalSvc, fiscalQueue)
 	site.Register(authed, database, d.SitePusher)
 	providers := d.CNPJProviders
 	if len(providers) == 0 {

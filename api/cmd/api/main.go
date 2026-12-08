@@ -20,6 +20,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/bank"
 	"github.com/RicoGama/ceasa-fruit/api/internal/cnpj"
 	"github.com/RicoGama/ceasa-fruit/api/internal/config"
+	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet/traccar"
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
@@ -89,7 +90,14 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	q, err := queue.New(pool, queue.Options{Mailer: mailer, Logger: logger, RunWorkers: cfg.WorkersEnabled})
+	// Nota fiscal: o mesmo serviço atende a API (cancelar, inutilizar) e o
+	// worker da fila (transmitir).
+	sefazCfg, err := fiscal.NewSefazConfig(cfg.SefazBaseURL, cfg.SefazCAFile, os.ReadFile)
+	if err != nil {
+		return err
+	}
+	fiscalSvc := &fiscal.Service{DB: postgres.NewDB(pool), Box: box, Sefaz: sefazCfg, Logger: logger}
+	q, err := queue.New(pool, queue.Options{Mailer: mailer, Logger: logger, RunWorkers: cfg.WorkersEnabled, Register: fiscalSvc.Workers})
 	if err != nil {
 		return err
 	}
@@ -181,6 +189,7 @@ func run(logger *slog.Logger) error {
 			Realtime:          hub,
 			TraccarConfigured: cfg.Fleet.TraccarURL != "",
 			Secrets:           box,
+			Fiscal:            fiscalSvc,
 			BankSyncer:        bankSyncer,
 			SitePusher:        sitePusher,
 			CNPJProviders: []cnpj.Provider{

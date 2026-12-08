@@ -138,7 +138,13 @@ type Invoice struct {
 	Environment     string            `json:"environment" enum:"homologation,production"`
 	Series          int16             `json:"series"`
 	Number          *int32            `json:"number" doc:"Given on transmission"`
-	Status          string            `json:"status" enum:"draft,authorized,rejected,cancelled"`
+	Status          string            `json:"status" enum:"draft,processing,authorized,rejected,denied,cancelled,inutilized"`
+	StatusReason    *string           `json:"statusReason" doc:"SEFAZ answer (rejection reason, authorization message) or the cancellation reason"`
+	Protocol        *string           `json:"protocol" doc:"Authorization protocol"`
+	IssuedAt        *time.Time        `json:"issuedAt"`
+	AuthorizedAt    *time.Time        `json:"authorizedAt"`
+	LastError       *string           `json:"lastError" doc:"While processing: the last temporary failure (SEFAZ down...); the queue keeps trying"`
+	Events          []InvoiceEvent    `json:"events" doc:"Cancellation and correction letters"`
 	Destination     string            `json:"destination" enum:"internal,interstate"`
 	OperationNature string            `json:"operationNature"`
 	Recipient       *InvoiceRecipient `json:"recipient" doc:"Empty = consumer without registration (NFC-e)"`
@@ -157,6 +163,17 @@ type Invoice struct {
 	CreatedAt       time.Time         `json:"createdAt"`
 }
 
+// InvoiceEvent: cancelamento ou carta de correção registrados na SEFAZ.
+type InvoiceEvent struct {
+	ID        int64     `json:"id"`
+	Kind      string    `json:"kind" enum:"cancellation,correction"`
+	Seq       int16     `json:"seq"`
+	Text      string    `json:"text"`
+	Protocol  string    `json:"protocol"`
+	CreatedBy *string   `json:"createdBy"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 // InvoiceSummary: uma nota na lista.
 type InvoiceSummary struct {
 	ID          int64       `json:"id"`
@@ -166,7 +183,7 @@ type InvoiceSummary struct {
 	Environment string      `json:"environment" enum:"homologation,production"`
 	Series      int16       `json:"series"`
 	Number      *int32      `json:"number"`
-	Status      string      `json:"status" enum:"draft,authorized,rejected,cancelled"`
+	Status      string      `json:"status" enum:"draft,processing,authorized,rejected,denied,cancelled,inutilized"`
 	Recipient   *string     `json:"recipient"`
 	Total       money.Money `json:"total"`
 	IssueCount  int32       `json:"issueCount"`
@@ -241,7 +258,7 @@ type invoiceIDInput struct {
 }
 
 type invoicesInput struct {
-	Status string `query:"status" enum:"draft,authorized,rejected,cancelled"`
+	Status string `query:"status" enum:"draft,processing,authorized,rejected,denied,cancelled,inutilized"`
 	Limit  int32  `query:"limit" minimum:"1" maximum:"200" default:"100"`
 }
 
@@ -262,15 +279,17 @@ type activeOutput struct {
 // ---------------------------------------------------------------------------
 
 type handler struct {
-	db  postgres.DB
-	box *secrets.Box
+	db    postgres.DB
+	box   *secrets.Box
+	svc   *Service
+	queue Enqueuer // nil = sem fila (transmitir responde 503)
 }
 
 // Register: configuração e regras exigem fiscal.edit para mudar; a nota,
 // invoices.view para ver e invoices.edit para gerar. Os grupos fiscais todos
 // veem (o cadastro de produto escolhe um).
-func Register(api huma.API, database postgres.DB, box *secrets.Box) {
-	h := &handler{db: database, box: box}
+func Register(api huma.API, svc *Service, queue Enqueuer) {
+	h := &handler{db: svc.DB, box: svc.Box, svc: svc, queue: queue}
 	tags := []string{"Fiscal"}
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
@@ -314,6 +333,7 @@ func Register(api huma.API, database postgres.DB, box *secrets.Box) {
 		Summary: "An invoice with items and taxes", Tags: tags,
 	}, auth.InvoicesView), h.invoice)
 	registerXML(api, h, tags)
+	registerSefaz(api, h, tags)
 }
 
 func (h *handler) settings(ctx context.Context, _ *struct{}) (*settingsOutput, error) {
@@ -588,10 +608,16 @@ func (h *handler) generate(ctx context.Context, in *generateInput) (*invoiceOutp
 			return huma.Error409Conflict("the sale was cancelled")
 		}
 		cur, err := tx.GetActiveInvoiceBySale(ctx, sale.ID)
+		var carried *db.Invoice // rejeitada (ou rascunho com número): o número passa adiante
 		switch {
 		case err == nil && cur.Status == "authorized":
 			return huma.Error409Conflict("the sale already has an authorized invoice")
+		case err == nil && cur.Status == "processing":
+			return huma.Error409Conflict("the invoice is being sent to SEFAZ")
 		case err == nil:
+			if cur.Number != nil {
+				carried = &cur
+			}
 			if err := tx.DeleteDraftInvoice(ctx, cur.ID); err != nil { // refaz o rascunho
 				return err
 			}
@@ -601,6 +627,21 @@ func (h *handler) generate(ctx context.Context, in *generateInput) (*invoiceOutp
 		id, err := build(ctx, tx, sale, in.Body.Model, actor(ctx))
 		if err != nil {
 			return err
+		}
+		if carried != nil {
+			// A SEFAZ recusou a nota com esse número: a nova tentativa usa o
+			// mesmo (senão fica um buraco na numeração). Outro modelo ou série
+			// não pode levar o número: inutilize antes.
+			n, err := tx.GetInvoice(ctx, id)
+			if err != nil {
+				return err
+			}
+			if n.Environment != carried.Environment || n.Model != carried.Model || n.Series != carried.Series {
+				return huma.Error409Conflict(fmt.Sprintf("the rejected invoice took number %d: inutilize it before changing the model", *carried.Number))
+			}
+			if err := tx.SetInvoiceNumber(ctx, db.SetInvoiceNumberParams{ID: id, Number: carried.Number}); err != nil {
+				return err
+			}
 		}
 		out, err = loadInvoice(ctx, tx, id)
 		return err
@@ -822,7 +863,16 @@ func loadInvoice(ctx context.Context, tx postgres.Tx, id int64) (Invoice, error)
 		Number: r.Number, Status: r.Status, Destination: r.Destination, OperationNature: r.OperationNature,
 		TotalProducts: r.TotalProducts, TotalDiscount: r.TotalDiscount, Total: r.Total, IcmsBase: r.IcmsBase, IcmsValue: r.IcmsValue,
 		PisValue: r.PisValue, CofinsValue: r.CofinsValue, AccessKey: r.AccessKey, Version: r.Version, CreatedAt: r.CreatedAt,
-		Issues: []Issue{}, Items: []InvoiceItem{},
+		StatusReason: r.StatusReason, Protocol: r.Protocol, IssuedAt: r.IssuedAt, AuthorizedAt: r.AuthorizedAt, LastError: r.LastError,
+		Issues: []Issue{}, Items: []InvoiceItem{}, Events: []InvoiceEvent{},
+	}
+	events, err := tx.ListInvoiceEvents(ctx, id)
+	if err != nil {
+		return Invoice{}, err
+	}
+	for _, e := range events {
+		out.Events = append(out.Events, InvoiceEvent{ID: e.ID, Kind: e.Kind, Seq: e.Seq, Text: e.Text, Protocol: e.Protocol,
+			CreatedBy: e.CreatedByName, CreatedAt: e.CreatedAt})
 	}
 	if err := json.Unmarshal(r.Recipient, &out.Recipient); err != nil {
 		return Invoice{}, err

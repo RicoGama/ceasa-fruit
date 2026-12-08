@@ -111,9 +111,21 @@ func setupIntegrationEnv(t *testing.T, opts ...func(*Deps)) *integrationEnv {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	// Fila de verdade (River no Postgres), com o carteiro falso.
+	deps := Deps{Logger: logger, Pool: pool, AppURL: "http://app.test",
+		// Nunca consulta a Receita de verdade nos testes.
+		CNPJProviders: []cnpj.Provider{cnpj.BrasilAPI{BaseURL: "http://127.0.0.1:1"}}}
+	for _, o := range opts {
+		o(&deps)
+	}
+
+	// Fila de verdade (River no Postgres), com o carteiro falso. Criada depois
+	// das opções: o worker da nota usa a SEFAZ (falsa) que o teste escolheu.
 	mailer := &fakeMailer{}
-	q, err := queue.New(pool, queue.Options{Mailer: mailer, Logger: logger, RunWorkers: true})
+	qopts := queue.Options{Mailer: mailer, Logger: logger, RunWorkers: true}
+	if deps.Fiscal != nil {
+		qopts.Register = deps.Fiscal.Workers
+	}
+	q, err := queue.New(pool, qopts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,13 +137,7 @@ func setupIntegrationEnv(t *testing.T, opts ...func(*Deps)) *integrationEnv {
 		defer cancel()
 		_ = q.Stop(stopCtx)
 	})
-
-	deps := Deps{Logger: logger, Pool: pool, Queue: q, AppURL: "http://app.test",
-		// Nunca consulta a Receita de verdade nos testes.
-		CNPJProviders: []cnpj.Provider{cnpj.BrasilAPI{BaseURL: "http://127.0.0.1:1"}}}
-	for _, o := range opts {
-		o(&deps)
-	}
+	deps.Queue = q
 	srv := httptest.NewServer(New(deps))
 	t.Cleanup(srv.Close)
 	return &integrationEnv{srv: srv, pool: pool, queue: q, mailer: mailer}
@@ -483,4 +489,24 @@ func TestIntegrationPasswordReset(t *testing.T) {
 		}
 	}
 	env.mailer.mu.Unlock()
+}
+
+// queueFiscal adianta a próxima tentativa da transmissão da nota (a fila
+// espera 10s depois de uma falha; o teste não precisa esperar).
+func (e *integrationEnv) queueFiscal(t *testing.T, invoiceID int64) error {
+	t.Helper()
+	var jobID int64
+	for i := 0; i < 100; i++ {
+		err := e.pool.QueryRow(t.Context(), `SELECT id FROM river_job WHERE kind = 'transmit_invoice'
+			AND (args->>'invoiceId')::bigint = $1 AND state = 'retryable'`, invoiceID).Scan(&jobID)
+		if err == nil {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if jobID == 0 {
+		return fmt.Errorf("no retryable job for invoice %d", invoiceID)
+	}
+	_, err := e.queue.Client.JobRetry(t.Context(), jobID)
+	return err
 }

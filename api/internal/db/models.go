@@ -344,6 +344,36 @@ type Invoice struct {
 	Version         int32
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	IssuedAt        *time.Time
+	AuthorizedAt    *time.Time
+	LastError       *string
+}
+
+type InvoiceEvent struct {
+	ID        int64
+	InvoiceID int64
+	Kind      string
+	Seq       int16
+	Text      string
+	Protocol  string
+	Xml       string
+	CreatedBy *int64
+	CreatedAt time.Time
+}
+
+type InvoiceInutilization struct {
+	ID          int64
+	SettingsID  int16
+	Environment string
+	Model       int16
+	Series      int16
+	FirstNumber int32
+	LastNumber  int32
+	Reason      string
+	Protocol    string
+	Xml         string
+	CreatedBy   *int64
+	CreatedAt   time.Time
 }
 
 type InvoiceItem struct {

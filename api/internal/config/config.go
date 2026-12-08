@@ -38,6 +38,10 @@ type Config struct {
 	// Site institucional (na VPS): para onde o box envia o catálogo. Vazio = não envia.
 	SiteURL   string
 	SiteToken string
+	// SEFAZ: SefazBaseURL troca os endereços oficiais (testes, SEFAZ falsa);
+	// SefazCAFile: as autoridades da ICP-Brasil (PEM), além das do sistema.
+	SefazBaseURL string
+	SefazCAFile  string
 	// SecretsKey criptografa segredos no banco (o certificado digital).
 	// Texto aleatório de pelo menos 32 caracteres; a instalação gera.
 	// Vazio: o sistema funciona, mas não aceita certificado.
@@ -93,6 +97,8 @@ func Load() Config {
 		CNPJCNPJaURL:     getEnv("CNPJ_CNPJA_URL", "https://open.cnpja.com/office"),
 		SiteURL:          strings.TrimSuffix(getEnv("SITE_URL", ""), "/"),
 		SiteToken:        getEnv("SITE_TOKEN", ""),
+		SefazBaseURL:     getEnv("SEFAZ_BASE_URL", ""),
+		SefazCAFile:      getEnv("SEFAZ_CA_FILE", ""),
 		SecretsKey:       getEnv("SECRETS_KEY", ""),
 		BankListURL:      getEnv("BANK_LIST_URL", "https://www.bcb.gov.br/content/estabilidadefinanceira/str1/ParticipantesSTR.csv"),
 		Fleet: Fleet{

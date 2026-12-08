@@ -101,12 +101,20 @@ type Options struct {
 	// RunWorkers: true = este processo também executa os jobs. Com false, o
 	// processo só enfileira (ex.: API escalada separada dos workers).
 	RunWorkers bool
+	// Register acrescenta os workers dos outros pacotes (a nota fiscal).
+	Register func(*river.Workers)
 }
+
+// QueueFiscal: a fila das notas fiscais (o worker fica em internal/fiscal).
+const QueueFiscal = "fiscal"
 
 // New cria a fila. Os workers só começam a trabalhar depois de Start.
 func New(pool *pgxpool.Pool, opts Options) (*Queue, error) {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &EmailWorker{Mailer: opts.Mailer})
+	if opts.Register != nil {
+		opts.Register(workers)
+	}
 
 	cfg := &river.Config{
 		Logger:  opts.Logger,
@@ -118,6 +126,7 @@ func New(pool *pgxpool.Pool, opts Options) (*Queue, error) {
 		cfg.Queues = map[string]river.QueueConfig{
 			river.QueueDefault: {MaxWorkers: 10},
 			QueueEmail:         {MaxWorkers: 5},
+			QueueFiscal:        {MaxWorkers: 2},
 		}
 	}
 
@@ -138,5 +147,11 @@ func (q *Queue) Stop(ctx context.Context) error { return q.Client.Stop(ctx) }
 // a existir se a transação fizer COMMIT.
 func (q *Queue) EnqueueEmail(ctx context.Context, tx pgx.Tx, msg mail.Message) error {
 	_, err := q.Client.InsertTx(ctx, tx, EmailArgs{Message: msg}, nil)
+	return err
+}
+
+// InsertTx coloca um job qualquer na fila DENTRO da transação tx.
+func (q *Queue) InsertTx(ctx context.Context, tx pgx.Tx, args river.JobArgs) error {
+	_, err := q.Client.InsertTx(ctx, tx, args, nil)
 	return err
 }

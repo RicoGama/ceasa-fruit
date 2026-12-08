@@ -10,6 +10,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -17,9 +18,11 @@ import (
 	"time"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/config"
+	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal"
 	"github.com/RicoGama/ceasa-fruit/api/internal/mail"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
+	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 )
 
 func main() {
@@ -45,7 +48,16 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	q, err := queue.New(pool, queue.Options{Mailer: mailer, Logger: logger, RunWorkers: true})
+	box, err := secrets.New(cfg.SecretsKey)
+	if err != nil && !errors.Is(err, secrets.ErrNotConfigured) {
+		return err
+	}
+	sefazCfg, err := fiscal.NewSefazConfig(cfg.SefazBaseURL, cfg.SefazCAFile, os.ReadFile)
+	if err != nil {
+		return err
+	}
+	fiscalSvc := &fiscal.Service{DB: postgres.NewDB(pool), Box: box, Sefaz: sefazCfg, Logger: logger}
+	q, err := queue.New(pool, queue.Options{Mailer: mailer, Logger: logger, RunWorkers: true, Register: fiscalSvc.Workers})
 	if err != nil {
 		return err
 	}

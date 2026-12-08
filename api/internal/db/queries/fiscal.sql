@@ -103,13 +103,15 @@ LEFT JOIN tax_groups tg ON tg.id = pr.tax_group_id
 WHERE i.sale_id = @sale_id ORDER BY i.position;
 
 -- name: GetActiveInvoiceBySale :one
-SELECT * FROM invoices WHERE sale_id = @sale_id AND status IN ('draft', 'authorized');
+SELECT * FROM invoices WHERE sale_id = @sale_id AND status IN ('draft', 'processing', 'authorized', 'rejected');
 
 -- name: LockSaleForInvoice :one
 SELECT id, status, customer_id, channel, delivery_mode FROM sales WHERE id = @id FOR UPDATE;
 
 -- name: DeleteDraftInvoice :exec
-DELETE FROM invoices WHERE id = @id AND status = 'draft';
+-- Rascunho ou rejeitada: refazer apaga e monta de novo (o número da
+-- rejeitada passa para o novo rascunho).
+DELETE FROM invoices WHERE id = @id AND status IN ('draft', 'rejected');
 
 -- name: CreateInvoice :one
 INSERT INTO invoices (sale_id, model, environment, series, destination, operation_nature, recipient,
@@ -148,3 +150,80 @@ SELECT id, name FROM tax_groups WHERE id = ANY (@ids::bigint[]);
 SELECT i.id, (CASE i.model WHEN 55 THEN 'NF-e' ELSE 'NFC-e' END || coalesce(' nº ' || i.number, ' (rascunho)') ||
               ' da venda nº ' || s.number)::text AS name
 FROM invoices i JOIN sales s ON s.id = i.sale_id WHERE i.id = ANY (@ids::bigint[]);
+
+-- SEFAZ (etapa 5c) -------------------------------------------------------------------
+
+-- name: LockInvoice :one
+SELECT * FROM invoices WHERE id = @id FOR UPDATE;
+
+-- name: TakeInvoiceNumber :one
+-- Toma o próximo número da série (trava a linha da sequência até o fim da
+-- transação: duas notas nunca pegam o mesmo).
+INSERT INTO invoice_sequences (environment, model, series, next_number)
+VALUES (@environment, @model, @series, 2)
+ON CONFLICT (environment, model, series) DO UPDATE
+SET next_number = invoice_sequences.next_number + 1, updated_at = now()
+RETURNING (next_number - 1)::int AS number;
+
+-- name: SetInvoiceNumber :exec
+UPDATE invoices SET number = @number WHERE id = @id;
+
+-- name: StartInvoiceTransmission :execrows
+UPDATE invoices
+SET status = 'processing', number = @number, access_key = @access_key, xml = @xml, issued_at = @issued_at,
+    status_reason = NULL, last_error = NULL, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'draft';
+
+-- name: FinishInvoiceTransmission :execrows
+-- O resultado da SEFAZ: autorizada (xml = nfeProc), rejeitada ou denegada.
+UPDATE invoices
+SET status = @status, protocol = sqlc.narg('protocol'), status_reason = @status_reason,
+    xml = coalesce(sqlc.narg('xml'), xml), authorized_at = sqlc.narg('authorized_at'),
+    last_error = NULL, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'processing';
+
+-- name: SetInvoiceLastError :exec
+UPDATE invoices SET last_error = @last_error, updated_at = now() WHERE id = @id AND status = 'processing';
+
+-- name: SetInvoiceStatus :execrows
+UPDATE invoices SET status = @status, status_reason = sqlc.narg('status_reason'), version = version + 1, updated_at = now()
+WHERE id = @id AND status = @from_status;
+
+-- name: ListInvoiceEvents :many
+SELECT e.id, e.kind, e.seq, e.text, e.protocol, e.created_at, u.name AS created_by_name
+FROM invoice_events e LEFT JOIN users u ON u.id = e.created_by
+WHERE e.invoice_id = @invoice_id ORDER BY e.created_at, e.id;
+
+-- name: NextInvoiceEventSeq :one
+SELECT (coalesce(max(seq), 0) + 1)::int AS seq FROM invoice_events WHERE invoice_id = @invoice_id AND kind = @kind;
+
+-- name: CreateInvoiceEvent :exec
+INSERT INTO invoice_events (invoice_id, kind, seq, text, protocol, xml, created_by)
+VALUES (@invoice_id, @kind, @seq, @text, @protocol, @xml, sqlc.narg('created_by'));
+
+-- name: CountUsedNumbers :one
+-- Números do intervalo que já foram para a SEFAZ (não podem ser inutilizados).
+SELECT count(*)::int FROM invoices
+WHERE environment = @environment AND model = @model AND series = @series
+  AND number BETWEEN @first_number AND @last_number
+  AND status IN ('processing', 'authorized', 'denied', 'cancelled');
+
+-- name: CreateInutilization :one
+INSERT INTO invoice_inutilizations (environment, model, series, first_number, last_number, reason, protocol, xml, created_by)
+VALUES (@environment, @model, @series, @first_number, @last_number, @reason, @protocol, @xml, sqlc.narg('created_by'))
+RETURNING id;
+
+-- name: MarkInvoicesInutilized :exec
+-- As notas rejeitadas (ou rascunhos com número) do intervalo ficam inutilizadas.
+UPDATE invoices SET status = 'inutilized', version = version + 1, updated_at = now()
+WHERE environment = @environment AND model = @model AND series = @series
+  AND number BETWEEN @first_number AND @last_number AND status IN ('draft', 'rejected');
+
+-- name: ListInutilizations :many
+SELECT i.id, i.environment, i.model, i.series, i.first_number, i.last_number, i.reason, i.protocol, i.created_at,
+       u.name AS created_by_name
+FROM invoice_inutilizations i LEFT JOIN users u ON u.id = i.created_by
+ORDER BY i.created_at DESC LIMIT 100;
+
+-- name: GetInvoiceXML :one
+SELECT status, model, number, access_key, xml FROM invoices WHERE id = @id;

@@ -43,22 +43,7 @@ func Sign(d *Document, signer crypto.Signer, cert *x509.Certificate) (*Signed, e
 	if err != nil {
 		return nil, err
 	}
-	canonical := strings.Replace(inf, "<infNFe ", `<infNFe xmlns="`+nsNFe+`" `, 1)
-	digest := sha1.Sum([]byte(canonical)) //nolint:gosec
-
-	signedInfo := `<SignedInfo xmlns="` + nsDSig + `">` +
-		`<CanonicalizationMethod Algorithm="` + algC14N + `"></CanonicalizationMethod>` +
-		`<SignatureMethod Algorithm="` + algRSA + `"></SignatureMethod>` +
-		`<Reference URI="#NFe` + key + `">` +
-		`<Transforms>` +
-		`<Transform Algorithm="` + algEnvSig + `"></Transform>` +
-		`<Transform Algorithm="` + algC14N + `"></Transform>` +
-		`</Transforms>` +
-		`<DigestMethod Algorithm="` + algSHA1 + `"></DigestMethod>` +
-		`<DigestValue>` + base64.StdEncoding.EncodeToString(digest[:]) + `</DigestValue>` +
-		`</Reference></SignedInfo>`
-	h := sha1.Sum([]byte(signedInfo)) //nolint:gosec
-	sig, err := signer.Sign(rand.Reader, h[:], crypto.SHA1)
+	signature, err := signElement(inf, "infNFe", "NFe"+key, signer, cert)
 	if err != nil {
 		return nil, err
 	}
@@ -76,15 +61,45 @@ func Sign(d *Document, signer crypto.Signer, cert *x509.Certificate) (*Signed, e
 		write("<infNFeSupl><qrCode>", escaper.Replace(out.QRCode), "</qrCode><urlChave>",
 			escaper.Replace(d.ConsultURL), "</urlChave></infNFeSupl>")
 	}
-	// No documento, o <SignedInfo> herda o namespace do <Signature>.
-	write(`<Signature xmlns="`, nsDSig, `">`,
-		strings.Replace(signedInfo, ` xmlns="`+nsDSig+`"`, "", 1),
-		`<SignatureValue>`, base64.StdEncoding.EncodeToString(sig), `</SignatureValue>`,
-		`<KeyInfo><X509Data><X509Certificate>`, base64.StdEncoding.EncodeToString(cert.Raw),
-		`</X509Certificate></X509Data></KeyInfo></Signature>`,
+	write(signature,
 		`</NFe>`)
 	out.XML = []byte(b.String())
 	return out, nil
+}
+
+// signElement assina um elemento do leiaute (infNFe, infEvento, infInut) e
+// devolve o <Signature> para pôr logo depois dele. elem já está na forma
+// canônica, sem o xmlns (herdado do pai no documento); a forma canônica do
+// trecho traz a declaração do namespace junto, por isso ela entra no resumo.
+func signElement(elem, name, id string, signer crypto.Signer, cert *x509.Certificate) (string, error) {
+	if _, ok := signer.Public().(*rsa.PublicKey); !ok {
+		return "", errors.New("the certificate key must be RSA")
+	}
+	canonical := strings.Replace(elem, "<"+name+" ", `<`+name+` xmlns="`+nsNFe+`" `, 1)
+	digest := sha1.Sum([]byte(canonical)) //nolint:gosec
+
+	signedInfo := `<SignedInfo xmlns="` + nsDSig + `">` +
+		`<CanonicalizationMethod Algorithm="` + algC14N + `"></CanonicalizationMethod>` +
+		`<SignatureMethod Algorithm="` + algRSA + `"></SignatureMethod>` +
+		`<Reference URI="#` + id + `">` +
+		`<Transforms>` +
+		`<Transform Algorithm="` + algEnvSig + `"></Transform>` +
+		`<Transform Algorithm="` + algC14N + `"></Transform>` +
+		`</Transforms>` +
+		`<DigestMethod Algorithm="` + algSHA1 + `"></DigestMethod>` +
+		`<DigestValue>` + base64.StdEncoding.EncodeToString(digest[:]) + `</DigestValue>` +
+		`</Reference></SignedInfo>`
+	h := sha1.Sum([]byte(signedInfo)) //nolint:gosec
+	sig, err := signer.Sign(rand.Reader, h[:], crypto.SHA1)
+	if err != nil {
+		return "", err
+	}
+	// No documento, o <SignedInfo> herda o namespace do <Signature>.
+	return `<Signature xmlns="` + nsDSig + `">` +
+		strings.Replace(signedInfo, ` xmlns="`+nsDSig+`"`, "", 1) +
+		`<SignatureValue>` + base64.StdEncoding.EncodeToString(sig) + `</SignatureValue>` +
+		`<KeyInfo><X509Data><X509Certificate>` + base64.StdEncoding.EncodeToString(cert.Raw) +
+		`</X509Certificate></X509Data></KeyInfo></Signature>`, nil
 }
 
 // qrCode: QR Code da NFC-e, versão 2 (emissão normal, on-line):
@@ -105,13 +120,17 @@ func qrCode(d *Document, key string) string {
 // Verify confere a assinatura de uma <NFe> gerada por Sign: o resumo do
 // <infNFe> e a assinatura do <SignedInfo> com o certificado que vai junto.
 // Serve para conferir antes de transmitir e nos testes.
-func Verify(xml []byte) (*x509.Certificate, error) {
+func Verify(xml []byte) (*x509.Certificate, error) { return VerifyElement(xml, "infNFe") }
+
+// VerifyElement confere a assinatura de um elemento assinado (infNFe,
+// infEvento, infInut) dentro de xml.
+func VerifyElement(xml []byte, name string) (*x509.Certificate, error) {
 	s := string(xml)
-	inf, ok := between(s, "<infNFe ", "</infNFe>")
+	inf, ok := between(s, "<"+name+" ", "</"+name+">")
 	if !ok {
-		return nil, errors.New("infNFe not found")
+		return nil, errors.New(name + " not found")
 	}
-	inf = `<infNFe xmlns="` + nsNFe + `" ` + inf + "</infNFe>"
+	inf = `<` + name + ` xmlns="` + nsNFe + `" ` + inf + "</" + name + ">"
 	si, ok := between(s, "<SignedInfo>", "</SignedInfo>")
 	if !ok {
 		return nil, errors.New("SignedInfo not found")
@@ -123,7 +142,7 @@ func Verify(xml []byte) (*x509.Certificate, error) {
 
 	digest := sha1.Sum([]byte(inf)) //nolint:gosec
 	if base64.StdEncoding.EncodeToString(digest[:]) != digestB64 {
-		return nil, errors.New("digest does not match: the infNFe was changed")
+		return nil, errors.New("digest does not match: the " + name + " was changed")
 	}
 	der, err := base64.StdEncoding.DecodeString(certB64)
 	if err != nil {
