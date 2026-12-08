@@ -677,9 +677,45 @@ para trás de um número já usado. O número só será tomado na transmissão.
 A configuração também guarda o responsável técnico (`infRespTec`, exigido por
 algumas UFs).
 
-Próximas partes: **5c** web services da SEFAZ (autorizar, consultar, cancelar, CC-e,
-inutilizar) e QR Code da NFC-e; **5d** DANFE em PDF, envio ao cliente e
-contingência.
+### Etapa 5c: web services da SEFAZ
+
+`internal/fiscal/sefaz` conversa com a SEFAZ (SOAP 1.2, NF-e 4.00) com o
+certificado A1 na conexão. O RJ autoriza NF-e e NFC-e na SVRS; os endereços
+ficam numa tabela (`svrs`) por modelo e ambiente. **Conferir no portal da SVRS
+antes de ligar a produção.** `SEFAZ_BASE_URL` troca todos (testes);
+`SEFAZ_CA_FILE` soma as autoridades da ICP-Brasil às do sistema.
+
+- **Transmitir** (`POST /invoices/{id}/transmit`): na mesma transação, toma o
+  número (`TakeInvoiceNumber`, trava a sequência), monta e assina a nota, grava
+  `processing` e põe o job `transmit_invoice` na fila `fiscal` (River). O job
+  manda o `enviNFe` síncrono (lote assíncrono: espera o recibo), e grava
+  `authorized` (xml = `nfeProc`), `rejected` (motivo em `status_reason`) ou
+  `denied`. SEFAZ fora do ar ou sem resposta: `last_error` na nota e a fila
+  tenta de novo (10s, 30s, 1min... até 30 vezes). **Antes de reenviar, consulta
+  a chave**: se a primeira tentativa foi autorizada e a resposta se perdeu, não
+  manda de novo. Duplicidade (204) também consulta.
+- **Rejeitada**: o número fica com a venda. Refazer o rascunho (`POST
+  /sales/{id}/invoice`) reaproveita o mesmo número. Se a nota não vai sair,
+  inutiliza-se o número.
+- **Cancelar** (`/invoices/{id}/cancel`, evento 110111) e **carta de correção**
+  (`/invoices/{id}/corrections`, 110110, só NF-e, até 20): na hora, fora da
+  transação (a rede não segura o banco). Só o registrado (135/136/155) fica em
+  `invoice_events`, com o `procEventoNFe`.
+- **Inutilizar** (`/fiscal/inutilizations`): números pulados ou de notas
+  rejeitadas; recusa número que já foi para a SEFAZ. Fica em
+  `invoice_inutilizations` com o `procInutNFe`, e a nota rejeitada do número
+  passa a `inutilized`.
+- **Status do serviço** (`/fiscal/sefaz-status`) e **XML autorizado**
+  (`/invoices/{id}/xml`).
+- **Venda com nota**: na fila ou autorizada, a venda não muda nem cancela
+  (cancele a nota antes); rascunho sem número sai junto com a venda cancelada.
+- **Testes**: `sefaz_test.go` (cliente, TLS com certificado do cliente) e
+  `server/sefaz_test.go` com uma SEFAZ falsa: autorização, carta de correção,
+  cancelamento, rejeição com o mesmo número, resposta perdida (consulta em vez
+  de reenviar) e inutilização.
+
+Próxima parte: **5d** DANFE e cupom da NFC-e em PDF, envio ao cliente,
+contingência e guarda dos XML.
 
 ## Faisão Select (classificação no estoque, venda, site e área do cliente)
 

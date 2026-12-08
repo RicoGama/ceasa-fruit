@@ -402,16 +402,27 @@ export const invoiceModelLabels: Record<number, string> = { 55: 'NF-e', 65: 'NFC
 
 export const invoiceStatusLabels = {
   draft: 'Rascunho',
+  processing: 'Enviando à SEFAZ',
   authorized: 'Autorizada',
   rejected: 'Rejeitada',
+  denied: 'Denegada',
   cancelled: 'Cancelada',
+  inutilized: 'Número inutilizado',
 } as const
 
 export const invoiceStatusColors = {
   draft: 'neutral',
+  processing: 'info',
   authorized: 'success',
   rejected: 'error',
+  denied: 'error',
   cancelled: 'neutral',
+  inutilized: 'neutral',
+} as const
+
+export const invoiceEventLabels = {
+  cancellation: 'Cancelamento',
+  correction: 'Carta de correção',
 } as const
 
 export const fiscalEnvironmentLabels = {

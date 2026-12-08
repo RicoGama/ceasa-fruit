@@ -6,13 +6,14 @@ useHead({ title: 'Notas fiscais · CEASA Fruit' })
 
 // As notas das vendas, as mais novas primeiro. A nota nasce da venda
 // ("Gerar nota" no detalhe da venda); aqui se acompanha o que falta para
-// emitir. ?nota=ID abre a nota (atalho do histórico de alterações).
+// emitir, o que está na SEFAZ e o que voltou. ?nota=ID abre a nota (atalho
+// do histórico de alterações).
 
 const api = useApi()
 const route = useRoute()
 const router = useRouter()
 
-type Filter = 'draft' | 'authorized' | 'rejected' | 'cancelled' | 'all'
+type Filter = 'draft' | 'processing' | 'authorized' | 'rejected' | 'cancelled' | 'all'
 const status = ref<Filter>('draft')
 const { data, refresh, pending } = await useAsyncData('invoices', async () => {
   const { data } = await api.GET('/invoices', { params: { query: { status: status.value === 'all' ? undefined : status.value } } })
@@ -47,17 +48,10 @@ function openSale(id: number) {
 
     <template #body>
       <div class="mx-auto w-full max-w-5xl space-y-4">
-        <UAlert
-          color="info"
-          variant="subtle"
-          icon="i-lucide-info"
-          title="Transmissão à SEFAZ em construção"
-          description="Por enquanto a nota é montada e conferida (CFOP, CST, impostos e o que falta no cadastro). Assinar e transmitir entra nas próximas partes."
-        />
         <UPageCard>
           <UTabs
             v-model="status"
-            :items="[{ label: 'Rascunhos', value: 'draft' }, { label: 'Autorizadas', value: 'authorized' }, { label: 'Rejeitadas', value: 'rejected' }, { label: 'Canceladas', value: 'cancelled' }, { label: 'Todas', value: 'all' }]"
+            :items="[{ label: 'Rascunhos', value: 'draft' }, { label: 'Na SEFAZ', value: 'processing' }, { label: 'Autorizadas', value: 'authorized' }, { label: 'Rejeitadas', value: 'rejected' }, { label: 'Canceladas', value: 'cancelled' }, { label: 'Todas', value: 'all' }]"
             :content="false"
             size="sm"
             class="w-full overflow-x-auto sm:w-fit"

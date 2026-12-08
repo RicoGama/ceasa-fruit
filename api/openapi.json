@@ -1118,6 +1118,30 @@
         ],
         "type": "object"
       },
+      "CancelInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CancelInputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the invoice is cancelled (15 to 255 characters)",
+            "maxLength": 255,
+            "minLength": 15,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "CardSettlementIn": {
         "additionalProperties": false,
         "properties": {
@@ -2232,6 +2256,30 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "CorrectionInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CorrectionInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "text": {
+            "description": "The correction (15 to 1000 characters)",
+            "maxLength": 1000,
+            "minLength": 15,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -4766,6 +4814,159 @@
         ],
         "type": "object"
       },
+      "Inutilization": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Inutilization.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "environment": {
+            "enum": [
+              "homologation",
+              "production"
+            ],
+            "type": "string"
+          },
+          "first": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "model": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "series": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "environment",
+          "model",
+          "series",
+          "first",
+          "last",
+          "reason",
+          "protocol",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "InutilizationsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/InutilizationsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Inutilization"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "InutilizeInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/InutilizeInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "first": {
+            "format": "int32",
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "last": {
+            "format": "int32",
+            "maximum": 999999999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "model": {
+            "enum": [
+              55,
+              65
+            ],
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 255,
+            "minLength": 15,
+            "type": "string"
+          },
+          "series": {
+            "format": "int32",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "series",
+          "first",
+          "last",
+          "reason"
+        ],
+        "type": "object"
+      },
       "Invoice": {
         "additionalProperties": false,
         "properties": {
@@ -4779,6 +4980,13 @@
             "type": "string"
           },
           "accessKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorizedAt": {
+            "format": "date-time",
             "type": [
               "string",
               "null"
@@ -4810,6 +5018,13 @@
             ],
             "type": "string"
           },
+          "events": {
+            "description": "Cancellation and correction letters",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceEvent"
+            },
+            "type": "array"
+          },
           "icmsBase": {
             "description": "Amount in BRL, dot as decimal separator, up to 2 places",
             "examples": [
@@ -4830,6 +5045,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "issuedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "issues": {
             "description": "What is missing to transmit (errors block; warnings do not)",
             "items": {
@@ -4842,6 +5064,13 @@
               "$ref": "#/components/schemas/InvoiceItem"
             },
             "type": "array"
+          },
+          "lastError": {
+            "description": "While processing: the last temporary failure (SEFAZ down...); the queue keeps trying",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "model": {
             "description": "55 = NF-e, 65 = NFC-e",
@@ -4873,6 +5102,13 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "protocol": {
+            "description": "Authorization protocol",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ready": {
             "description": "No blocking issue",
             "type": "boolean"
@@ -4898,11 +5134,21 @@
           "status": {
             "enum": [
               "draft",
+              "processing",
               "authorized",
               "rejected",
-              "cancelled"
+              "denied",
+              "cancelled",
+              "inutilized"
             ],
             "type": "string"
+          },
+          "statusReason": {
+            "description": "SEFAZ answer (rejection reason, authorization message) or the cancellation reason",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "total": {
             "description": "Amount in BRL, dot as decimal separator, up to 2 places",
@@ -4942,6 +5188,12 @@
           "series",
           "number",
           "status",
+          "statusReason",
+          "protocol",
+          "issuedAt",
+          "authorizedAt",
+          "lastError",
+          "events",
           "destination",
           "operationNature",
           "recipient",
@@ -5023,6 +5275,54 @@
           "cityName",
           "state",
           "postalCode"
+        ],
+        "type": "object"
+      },
+      "InvoiceEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "cancellation",
+              "correction"
+            ],
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "seq": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "seq",
+          "text",
+          "protocol",
+          "createdBy",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -5320,9 +5620,12 @@
           "status": {
             "enum": [
               "draft",
+              "processing",
               "authorized",
               "rejected",
-              "cancelled"
+              "denied",
+              "cancelled",
+              "inutilized"
             ],
             "type": "string"
           },
@@ -11387,6 +11690,37 @@
         ],
         "type": "object"
       },
+      "ServiceStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "enum": [
+              "homologation",
+              "production"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "model": {
+            "format": "int32",
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "online": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "environment",
+          "online",
+          "message"
+        ],
+        "type": "object"
+      },
       "SessionReceipt": {
         "additionalProperties": false,
         "properties": {
@@ -12024,6 +12358,30 @@
         "required": [
           "action",
           "version"
+        ],
+        "type": "object"
+      },
+      "StatusOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StatusOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceStatus"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -18075,6 +18433,131 @@
         ]
       }
     },
+    "/fiscal/inutilizations": {
+      "get": {
+        "operationId": "list-inutilizations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InutilizationsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Inutilized number ranges",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.view"
+        ]
+      },
+      "post": {
+        "operationId": "inutilize-numbers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InutilizeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inutilization"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Inutilize invoice numbers that will not be used",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
+        ]
+      }
+    },
+    "/fiscal/sefaz-status": {
+      "get": {
+        "operationId": "sefaz-status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Is the SEFAZ authorization service online?",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.view"
+        ]
+      }
+    },
     "/fiscal/settings": {
       "get": {
         "operationId": "get-fiscal-settings",
@@ -18356,9 +18839,12 @@
             "schema": {
               "enum": [
                 "draft",
+                "processing",
                 "authorized",
                 "rejected",
-                "cancelled"
+                "denied",
+                "cancelled",
+                "inutilized"
               ],
               "type": "string"
             }
@@ -18454,6 +18940,240 @@
           }
         ],
         "summary": "An invoice with items and taxes",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.view"
+        ]
+      }
+    },
+    "/invoices/{id}/cancel": {
+      "post": {
+        "operationId": "cancel-invoice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInputBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cancel an authorized invoice at SEFAZ",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
+        ]
+      }
+    },
+    "/invoices/{id}/corrections": {
+      "post": {
+        "operationId": "correct-invoice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Correction letter (CC-e) for an authorized NF-e",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
+        ]
+      }
+    },
+    "/invoices/{id}/transmit": {
+      "post": {
+        "description": "Takes the number, signs and queues the invoice. The result (authorized, rejected) arrives in a few seconds; if SEFAZ is down, the queue keeps trying.",
+        "operationId": "transmit-invoice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send the invoice to SEFAZ",
+        "tags": [
+          "Fiscal"
+        ],
+        "x-permissions": [
+          "invoices.edit"
+        ]
+      }
+    },
+    "/invoices/{id}/xml": {
+      "get": {
+        "operationId": "download-invoice-xml",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "contentEncoding": "base64",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The authorized invoice XML (nfeProc)",
         "tags": [
           "Fiscal"
         ],

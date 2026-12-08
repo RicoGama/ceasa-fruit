@@ -253,6 +253,27 @@ Ao enviar, o sistema confere a senha, a validade e se o CNPJ é o da empresa.
 - **Trocar:** envie o novo pela mesma tela. O antigo fica só como histórico
   (titular, validade, quem enviou); o arquivo e a senha dele são apagados.
 
+### Conexão com a SEFAZ
+
+As notas vão para a SEFAZ (no RJ, a SVRS) usando o certificado acima. O
+servidor precisa alcançar `nfe.svrs.rs.gov.br` e `nfce.svrs.rs.gov.br` (e os
+`-homologacao` correspondentes, enquanto se testa). Para conferir:
+**Administração → Configuração fiscal → SEFAZ → Verificar**.
+
+- **Homologação ou produção:** é o ambiente da configuração fiscal. Comece em
+  homologação (notas sem valor) e só passe para produção depois de testar.
+- **Erro de certificado do servidor da SEFAZ:** os servidores da SEFAZ usam
+  certificados da ICP-Brasil, que nem todo sistema conhece. Baixe a cadeia da
+  ICP-Brasil (arquivo `.pem`, no site do ITI), salve em
+  `/etc/ceasa-fruit/icp-brasil.pem`, ponha
+  `SEFAZ_CA_FILE=/etc/ceasa-fruit/icp-brasil.pem` em
+  `/etc/ceasa-fruit/ceasa.env` e reinicie a API
+  (`sudo systemctl restart ceasa-api`).
+- **`SEFAZ_BASE_URL`:** deixe vazio. Só serve para apontar para uma SEFAZ de
+  teste.
+- **SEFAZ fora do ar:** a nota fica "Na SEFAZ" e o sistema tenta de novo
+  sozinho (até umas 4 horas). Nada é enviado duas vezes.
+
 ### Lista de bancos
 
 A lista de bancos (Administração → Bancos) vem do Banco Central e o servidor

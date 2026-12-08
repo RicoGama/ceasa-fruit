@@ -7,7 +7,8 @@ useHead({ title: 'Configuração fiscal · CEASA Fruit' })
 // Configuração da emissão de notas (api/internal/fiscal): ambiente, séries,
 // CSC da NFC-e e os grupos fiscais com as regras de imposto de cada um.
 // As regras iniciais são só um ponto de partida: o contador confere e
-// valida cada grupo antes de emitir em produção.
+// valida cada grupo antes de emitir em produção. A aba SEFAZ mostra se o
+// serviço está no ar e inutiliza números que não vão ser usados.
 
 const api = useApi()
 const auth = useAuthStore()
@@ -16,7 +17,41 @@ const route = useRoute()
 const router = useRouter()
 const canEdit = computed(() => auth.can('fiscal.edit'))
 
-const tab = ref(route.query.grupo ? 'rules' : 'emission')
+const tab = ref(route.query.grupo ? 'rules' : route.query.aba === 'sefaz' ? 'sefaz' : 'emission')
+
+// --- SEFAZ -------------------------------------------------------------------------------
+type ServiceStatus = { model: number, environment: string, online: boolean, message: string }
+const sefazStatus = ref<ServiceStatus[] | null>(null)
+const checking = ref(false)
+async function checkSefaz() {
+  checking.value = true
+  const { data, error } = await api.GET('/fiscal/sefaz-status')
+  checking.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  sefazStatus.value = (data?.items ?? []) as ServiceStatus[]
+}
+const { data: inutilizations, refresh: refreshInutilizations } = await useAsyncData('fiscal-inutilizations', async () => {
+  const { data } = await api.GET('/fiscal/inutilizations')
+  return data?.items ?? []
+})
+useLiveRefresh('fiscal', refreshInutilizations)
+const inut = reactive({ model: 55 as 55 | 65, series: 1, first: null as number | null, last: null as number | null, reason: '' })
+const inutError = ref('')
+const inutSaving = ref(false)
+async function inutilize() {
+  inutError.value = ''
+  if (!inut.first) return void (inutError.value = 'Informe o número')
+  const last = inut.last ?? inut.first
+  if (last < inut.first) return void (inutError.value = 'O último número não pode ser menor que o primeiro')
+  if (inut.reason.trim().length < 15) return void (inutError.value = 'A justificativa precisa de pelo menos 15 caracteres')
+  inutSaving.value = true
+  const { error } = await api.POST('/fiscal/inutilizations', { body: { model: inut.model, series: inut.series, first: inut.first, last, reason: inut.reason.trim() } })
+  inutSaving.value = false
+  if (error) return void (inutError.value = apiErrorMessage(error))
+  toast.add({ title: inut.first === last ? `Número ${inut.first} inutilizado` : `Números ${inut.first} a ${last} inutilizados`, color: 'success' })
+  Object.assign(inut, { first: null, last: null, reason: '' })
+  refreshInutilizations()
+}
 
 // --- Emissão -----------------------------------------------------------------------------
 const { data: settings, refresh: refreshSettings } = await useAsyncData('fiscal-settings', async () => {
@@ -122,7 +157,7 @@ const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
       <div class="mx-auto w-full max-w-4xl space-y-4">
         <UTabs
           v-model="tab"
-          :items="[{ label: 'Emissão', value: 'emission', icon: 'i-lucide-send' }, { label: 'Regras de imposto', value: 'rules', icon: 'i-lucide-percent', badge: unvalidated ? { label: String(unvalidated), color: 'warning', variant: 'subtle' } : undefined }]"
+          :items="[{ label: 'Emissão', value: 'emission', icon: 'i-lucide-send' }, { label: 'Regras de imposto', value: 'rules', icon: 'i-lucide-percent', badge: unvalidated ? { label: String(unvalidated), color: 'warning', variant: 'subtle' } : undefined }, { label: 'SEFAZ', value: 'sefaz', icon: 'i-lucide-radio-tower' }]"
           :content="false"
           class="w-full sm:w-fit"
         />
@@ -222,6 +257,59 @@ const destLabel = (d: string) => d === 'internal' ? 'No estado' : 'Outro estado'
                 <UButton type="submit" label="Salvar" icon="i-lucide-check" :loading="savingSettings" data-testid="save-fiscal-settings" />
               </div>
             </form>
+          </UPageCard>
+        </template>
+
+        <!-- SEFAZ -->
+        <template v-if="tab === 'sefaz'">
+          <UPageCard title="Serviço da SEFAZ" description="Confere se a autorização de NF-e e NFC-e está no ar (com o certificado da empresa)." variant="subtle">
+            <div class="flex flex-wrap items-center gap-3">
+              <UButton label="Verificar agora" icon="i-lucide-activity" size="sm" color="neutral" variant="outline" :loading="checking" data-testid="sefaz-check" @click="checkSefaz" />
+              <template v-for="s in sefazStatus ?? []" :key="s.model">
+                <UBadge :label="`${invoiceModelLabels[s.model]}: ${s.online ? 'no ar' : 'fora'}`" :color="s.online ? 'success' : 'error'" variant="subtle" data-testid="sefaz-status" />
+              </template>
+            </div>
+            <ul v-if="sefazStatus" class="mt-2 space-y-0.5 text-xs text-muted">
+              <li v-for="s in sefazStatus" :key="s.model">
+                {{ invoiceModelLabels[s.model] }} ({{ s.environment === 'production' ? 'produção' : 'homologação' }}): {{ s.message }}
+              </li>
+            </ul>
+          </UPageCard>
+
+          <UPageCard title="Inutilizar números" description="Números que não vão ser usados (pulados ou de notas rejeitadas que não vão sair). A SEFAZ precisa saber, para a numeração não ficar com buraco." variant="subtle">
+            <form v-if="auth.can('invoices.edit')" class="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="inutilize-form" @submit.prevent="inutilize">
+              <UFormField label="Modelo">
+                <USelect v-model="inut.model" :items="[{ label: 'NF-e (55)', value: 55 }, { label: 'NFC-e (65)', value: 65 }]" class="w-full" />
+              </UFormField>
+              <UFormField label="Série">
+                <UInputNumber v-model="inut.series" :min="0" :max="999" class="w-full" />
+              </UFormField>
+              <UFormField label="Do número">
+                <UInputNumber v-model="inut.first" :min="1" class="w-full" data-testid="inutilize-first" />
+              </UFormField>
+              <UFormField label="Até o número" help="Vazio = só um">
+                <UInputNumber v-model="inut.last" :min="1" class="w-full" />
+              </UFormField>
+              <UFormField label="Justificativa" class="col-span-2 sm:col-span-4">
+                <UInput v-model="inut.reason" maxlength="255" class="w-full" placeholder="Ex.: números pulados por falha na emissão" data-testid="inutilize-reason" />
+              </UFormField>
+              <UAlert v-if="inutError" class="col-span-2 sm:col-span-4" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="inutError" />
+              <div class="col-span-2 flex justify-end sm:col-span-4">
+                <UButton type="submit" label="Inutilizar na SEFAZ" icon="i-lucide-ban" :loading="inutSaving" data-testid="inutilize-save" />
+              </div>
+            </form>
+            <ul v-if="inutilizations?.length" class="mt-3 divide-y divide-default text-sm" data-testid="inutilizations">
+              <li v-for="i in inutilizations" :key="i.id" class="py-1.5">
+                <span class="font-medium text-highlighted">{{ invoiceModelLabels[i.model] }} série {{ i.series }}: {{ i.first === i.last ? `nº ${i.first}` : `nº ${i.first} a ${i.last}` }}</span>
+                <span class="text-muted"> · {{ new Date(i.createdAt).toLocaleDateString('pt-BR') }} · protocolo {{ i.protocol }}<template v-if="i.createdBy"> · {{ i.createdBy }}</template></span>
+                <p class="text-xs text-muted">
+                  {{ i.reason }}
+                </p>
+              </li>
+            </ul>
+            <p v-else class="mt-3 text-sm text-muted">
+              Nenhum número inutilizado.
+            </p>
           </UPageCard>
         </template>
 

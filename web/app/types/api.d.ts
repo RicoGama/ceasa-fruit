@@ -718,6 +718,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fiscal/inutilizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inutilized number ranges */
+        get: operations["list-inutilizations"];
+        put?: never;
+        /** Inutilize invoice numbers that will not be used */
+        post: operations["inutilize-numbers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal/sefaz-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is the SEFAZ authorization service online? */
+        get: operations["sefaz-status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fiscal/settings": {
         parameters: {
             query?: never;
@@ -817,6 +852,77 @@ export interface paths {
         };
         /** An invoice with items and taxes */
         get: operations["get-invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an authorized invoice at SEFAZ */
+        post: operations["cancel-invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correction letter (CC-e) for an authorized NF-e */
+        post: operations["correct-invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/transmit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the invoice to SEFAZ
+         * @description Takes the number, signs and queues the invoice. The result (authorized, rejected) arrives in a few seconds; if SEFAZ is down, the queue keeps trying.
+         */
+        post: operations["transmit-invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices/{id}/xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The authorized invoice XML (nfeProc) */
+        get: operations["download-invoice-xml"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2589,6 +2695,16 @@ export interface components {
             readonly $schema?: string;
             reason: string;
         };
+        CancelInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CancelInputBody1.json
+             */
+            readonly $schema?: string;
+            /** @description Why the invoice is cancelled (15 to 255 characters) */
+            reason: string;
+        };
         CardSettlementIn: {
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
@@ -2981,6 +3097,16 @@ export interface components {
             phone?: string;
             /** @description e.g. owner, manager, driver */
             role?: string;
+        };
+        CorrectionInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CorrectionInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description The correction (15 to 1000 characters) */
+            text: string;
         };
         CountInputBody: {
             /**
@@ -3961,6 +4087,60 @@ export interface components {
              */
             number: number;
         };
+        Inutilization: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Inutilization.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** @enum {string} */
+            environment: "homologation" | "production";
+            /** Format: int32 */
+            first: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            last: number;
+            /** Format: int32 */
+            model: number;
+            protocol: string;
+            reason: string;
+            /** Format: int32 */
+            series: number;
+        };
+        InutilizationsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/InutilizationsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Inutilization"][];
+        };
+        InutilizeInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/InutilizeInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            first: number;
+            /** Format: int32 */
+            last: number;
+            /**
+             * Format: int32
+             * @enum {integer}
+             */
+            model: 55 | 65;
+            reason: string;
+            /** Format: int32 */
+            series: number;
+        };
         Invoice: {
             /**
              * Format: uri
@@ -3969,6 +4149,8 @@ export interface components {
              */
             readonly $schema?: string;
             accessKey: string | null;
+            /** Format: date-time */
+            authorizedAt: string | null;
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -3980,6 +4162,8 @@ export interface components {
             destination: "internal" | "interstate";
             /** @enum {string} */
             environment: "homologation" | "production";
+            /** @description Cancellation and correction letters */
+            events: components["schemas"]["InvoiceEvent"][];
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -3992,9 +4176,13 @@ export interface components {
             icmsValue: string;
             /** Format: int64 */
             id: number;
+            /** Format: date-time */
+            issuedAt: string | null;
             /** @description What is missing to transmit (errors block; warnings do not) */
             issues: components["schemas"]["Issue"][];
             items: components["schemas"]["InvoiceItem"][];
+            /** @description While processing: the last temporary failure (SEFAZ down...); the queue keeps trying */
+            lastError: string | null;
             /**
              * Format: int32
              * @description 55 = NF-e, 65 = NFC-e
@@ -4012,6 +4200,8 @@ export interface components {
              * @example 1234.56
              */
             pisValue: string;
+            /** @description Authorization protocol */
+            protocol: string | null;
             /** @description No blocking issue */
             ready: boolean;
             /** @description Empty = consumer without registration (NFC-e) */
@@ -4023,7 +4213,9 @@ export interface components {
             /** Format: int32 */
             series: number;
             /** @enum {string} */
-            status: "draft" | "authorized" | "rejected" | "cancelled";
+            status: "draft" | "processing" | "authorized" | "rejected" | "denied" | "cancelled" | "inutilized";
+            /** @description SEFAZ answer (rejection reason, authorization message) or the cancellation reason */
+            statusReason: string | null;
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -4052,6 +4244,19 @@ export interface components {
             postalCode: string | null;
             state: string | null;
             street: string | null;
+        };
+        InvoiceEvent: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "cancellation" | "correction";
+            protocol: string;
+            /** Format: int32 */
+            seq: number;
+            text: string;
         };
         InvoiceItem: {
             cest: string | null;
@@ -4156,7 +4361,7 @@ export interface components {
             /** Format: int32 */
             series: number;
             /** @enum {string} */
-            status: "draft" | "authorized" | "rejected" | "cancelled";
+            status: "draft" | "processing" | "authorized" | "rejected" | "denied" | "cancelled" | "inutilized";
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -6344,6 +6549,14 @@ export interface components {
             /** Format: int64 */
             id: number;
         };
+        ServiceStatus: {
+            /** @enum {string} */
+            environment: "homologation" | "production";
+            message: string;
+            /** Format: int32 */
+            model: number;
+            online: boolean;
+        };
         SessionReceipt: {
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
@@ -6583,6 +6796,15 @@ export interface components {
             reason?: string;
             /** Format: int32 */
             version: number;
+        };
+        StatusOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StatusOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["ServiceStatus"][];
         };
         StatusTotal: {
             /** Format: int32 */
@@ -9415,6 +9637,97 @@ export interface operations {
             };
         };
     };
+    "list-inutilizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InutilizationsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "inutilize-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InutilizeInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inutilization"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "sefaz-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-fiscal-settings": {
         parameters: {
             query?: never;
@@ -9606,7 +9919,7 @@ export interface operations {
     "list-invoices": {
         parameters: {
             query?: {
-                status?: "draft" | "authorized" | "rejected" | "cancelled";
+                status?: "draft" | "processing" | "authorized" | "rejected" | "denied" | "cancelled" | "inutilized";
                 limit?: number;
             };
             header?: never;
@@ -9653,6 +9966,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "cancel-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInputBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "correct-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "transmit-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "download-invoice-xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Error */

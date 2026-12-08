@@ -2,8 +2,10 @@
 import type { Invoice } from '~/types'
 
 // A nota fiscal de uma venda: o que falta para emitir (com o atalho para
-// corrigir), os itens com CFOP e impostos e os totais. A transmissão à SEFAZ
-// entra nas próximas partes da etapa 5.
+// corrigir), os itens com CFOP e impostos e os totais. Transmitir põe a nota
+// na fila da SEFAZ; a resposta chega em segundos (tempo real). Autorizada:
+// baixar o XML, carta de correção (NF-e) e cancelar. Rejeitada: corrigir e
+// refazer (o número continua o mesmo) ou inutilizar o número.
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ invoiceId: number | null }>()
 const emit = defineEmits<{ changed: [Invoice] }>()
@@ -46,6 +48,80 @@ async function downloadXml() {
   toast.add({ title: 'XML de conferência baixado', description: 'Assinado com o próximo número, sem valor até ser transmitido.', color: 'success' })
 }
 useRealtime('invoices', (ev) => { if (open.value && !redoing.value && ev.id === currentId.value) load() })
+
+// --- SEFAZ -------------------------------------------------------------------------------
+const transmitting = ref(false)
+async function transmit() {
+  const inv = invoice.value
+  if (!inv) return
+  transmitting.value = true
+  const { data, error } = await api.POST('/invoices/{id}/transmit', { params: { path: { id: inv.id } } })
+  transmitting.value = false
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  invoice.value = data as Invoice
+  emit('changed', data as Invoice)
+  toast.add({ title: `Nota nº ${(data as Invoice).number} enviada à SEFAZ`, description: 'A resposta aparece aqui em alguns segundos.', color: 'info' })
+}
+// Enquanto está na SEFAZ, confere de tempos em tempos (além do tempo real).
+let poll: ReturnType<typeof setInterval> | undefined
+watch(() => [open.value, invoice.value?.status], () => {
+  clearInterval(poll)
+  if (open.value && invoice.value?.status === 'processing') poll = setInterval(load, 5000)
+}, { immediate: true })
+onBeforeUnmount(() => clearInterval(poll))
+
+async function downloadAuthorized() {
+  const inv = invoice.value
+  if (!inv) return
+  const { data, error } = await api.GET('/invoices/{id}/xml', { params: { path: { id: inv.id } }, parseAs: 'text' })
+  if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
+  const url = URL.createObjectURL(new Blob([String(data)], { type: 'application/xml' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${inv.accessKey}-nfe.xml`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// Cancelar, carta de correção e inutilizar: uma janela com o texto.
+type Action = 'cancel' | 'correction' | 'inutilize'
+const action = ref<Action | null>(null)
+const actionText = ref('')
+const actionError = ref('')
+const acting = ref(false)
+const actionTitles: Record<Action, { title: string, description: string, label: string, button: string }> = {
+  cancel: { title: 'Cancelar a nota na SEFAZ', description: 'A nota deixa de valer. A NF-e pode ser cancelada em até 24 horas da autorização; a NFC-e, em até 30 minutos (depois disso a SEFAZ recusa).', label: 'Justificativa', button: 'Cancelar a nota' },
+  correction: { title: 'Carta de correção', description: 'Corrige dados que não mudam o imposto nem quem compra ou vende (ex.: endereço de entrega, transportador, observações). Cada nova carta substitui a anterior.', label: 'Correção', button: 'Registrar a carta' },
+  inutilize: { title: 'Inutilizar o número', description: 'A nota rejeitada não vai mais ser enviada: o número é inutilizado na SEFAZ para não ficar buraco na numeração.', label: 'Justificativa', button: 'Inutilizar' },
+}
+function startAction(a: Action) {
+  action.value = a
+  actionText.value = ''
+  actionError.value = ''
+}
+async function confirmAction() {
+  const inv = invoice.value
+  const a = action.value
+  if (!inv || !a) return
+  const text = actionText.value.trim()
+  if (text.length < 15) return void (actionError.value = 'Escreva pelo menos 15 caracteres')
+  acting.value = true
+  actionError.value = ''
+  const id = { params: { path: { id: inv.id } } }
+  const res = a === 'cancel'
+    ? await api.POST('/invoices/{id}/cancel', { ...id, body: { reason: text } })
+    : a === 'correction'
+      ? await api.POST('/invoices/{id}/corrections', { ...id, body: { text } })
+      : await api.POST('/fiscal/inutilizations', { body: { model: inv.model as 55, series: inv.series, first: inv.number!, last: inv.number!, reason: text } })
+  acting.value = false
+  if (res.error) return void (actionError.value = apiErrorMessage(res.error))
+  action.value = null
+  toast.add({ title: a === 'cancel' ? 'Nota cancelada na SEFAZ' : a === 'correction' ? 'Carta de correção registrada' : `Número ${inv.number} inutilizado`, color: 'success' })
+  await load()
+  if (invoice.value) emit('changed', invoice.value)
+}
+const accessKey = (k: string) => k.replace(/(\d{4})(?=\d)/g, '$1 ')
+const when = (s: string) => new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 const money = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const qty = (s: string) => Number(s).toLocaleString('pt-BR', { maximumFractionDigits: 3 })
@@ -123,7 +199,29 @@ async function redo() {
             </ul>
           </template>
         </UAlert>
-        <UAlert v-else-if="invoice.status === 'draft'" color="success" variant="subtle" icon="i-lucide-circle-check" title="Pronta para emitir" description="Baixe o XML de conferência para o contador ou para o validador da SEFAZ. A transmissão entra na próxima parte da etapa 5." data-testid="invoice-ready" />
+        <UAlert
+          v-else-if="invoice.status === 'draft'"
+          color="success"
+          variant="subtle"
+          icon="i-lucide-circle-check"
+          title="Pronta para emitir"
+          :description="invoice.number ? `Vai com o número ${invoice.number}, o mesmo da tentativa rejeitada.` : 'O número é dado na hora de transmitir.'"
+          data-testid="invoice-ready"
+        />
+
+        <!-- Na SEFAZ / resposta -->
+        <UAlert v-if="invoice.status === 'processing'" :color="invoice.lastError ? 'warning' : 'info'" variant="subtle" icon="i-lucide-loader-circle" :ui="{ icon: 'animate-spin' }" title="Enviando à SEFAZ…" :description="invoice.lastError ?? 'A resposta aparece aqui em alguns segundos. Pode fechar a tela: a nota continua na fila.'" data-testid="invoice-processing" />
+        <UAlert v-if="invoice.status === 'authorized' || invoice.status === 'cancelled'" :color="invoice.status === 'authorized' ? 'success' : 'neutral'" variant="subtle" :icon="invoice.status === 'authorized' ? 'i-lucide-badge-check' : 'i-lucide-ban'" :title="invoice.status === 'authorized' ? 'Autorizada pela SEFAZ' : `Cancelada: ${invoice.statusReason}`" data-testid="invoice-authorized">
+          <template #description>
+            <p>Protocolo {{ invoice.protocol }}<template v-if="invoice.authorizedAt"> · {{ when(invoice.authorizedAt) }}</template></p>
+            <p v-if="invoice.accessKey" class="mt-1 break-all font-mono text-xs">
+              {{ accessKey(invoice.accessKey) }}
+            </p>
+          </template>
+        </UAlert>
+        <UAlert v-if="invoice.status === 'rejected'" color="error" variant="subtle" icon="i-lucide-circle-x" :title="`Rejeitada pela SEFAZ: ${invoice.statusReason}`" :description="`Corrija o que a SEFAZ apontou e refaça o rascunho: o número ${invoice.number} continua reservado para esta venda. Se a nota não vai mais sair, inutilize o número.`" data-testid="invoice-rejected" />
+        <UAlert v-if="invoice.status === 'denied'" color="error" variant="subtle" icon="i-lucide-shield-x" :title="`Denegada: ${invoice.statusReason}`" description="A SEFAZ registrou a nota mas não autorizou o uso (irregularidade cadastral do emitente ou do destinatário). Fale com o contador." />
+        <UAlert v-if="invoice.status === 'inutilized'" color="neutral" variant="subtle" icon="i-lucide-ban" :title="`Número ${invoice.number} inutilizado na SEFAZ`" />
         <UAlert v-if="warnings.length" color="warning" variant="subtle" icon="i-lucide-triangle-alert" title="Avisos">
           <template #description>
             <ul class="mt-1 space-y-1">
@@ -135,11 +233,35 @@ async function redo() {
           </template>
         </UAlert>
 
-        <div v-if="invoice.status === 'draft' && auth.can('invoices.edit')" class="flex flex-wrap gap-2">
-          <UButton label="Refazer o rascunho" icon="i-lucide-refresh-cw" size="sm" color="neutral" variant="outline" :loading="redoing" data-testid="invoice-redo" @click="redo" />
-          <UButton v-if="invoice.ready" label="XML de conferência" icon="i-lucide-file-code-2" size="sm" color="neutral" variant="outline" :loading="downloading" data-testid="invoice-xml" @click="downloadXml" />
-          <UButton label="Emitir" icon="i-lucide-send" size="sm" color="neutral" variant="soft" disabled title="Transmissão à SEFAZ: próxima parte da etapa 5" />
+        <div class="flex flex-wrap gap-2">
+          <template v-if="auth.can('invoices.edit')">
+            <UButton v-if="invoice.status === 'draft' && invoice.ready" label="Transmitir" icon="i-lucide-send" size="sm" :loading="transmitting" data-testid="invoice-transmit" @click="transmit" />
+            <UButton v-if="invoice.status === 'draft' || invoice.status === 'rejected'" label="Refazer o rascunho" icon="i-lucide-refresh-cw" size="sm" color="neutral" variant="outline" :loading="redoing" data-testid="invoice-redo" @click="redo" />
+            <UButton v-if="invoice.status === 'draft' && invoice.ready" label="XML de conferência" icon="i-lucide-file-code-2" size="sm" color="neutral" variant="outline" :loading="downloading" data-testid="invoice-xml" @click="downloadXml" />
+            <UButton v-if="invoice.status === 'rejected'" label="Inutilizar o número" icon="i-lucide-ban" size="sm" color="neutral" variant="ghost" data-testid="invoice-inutilize" @click="startAction('inutilize')" />
+            <UButton v-if="invoice.status === 'authorized' && invoice.model === 55" label="Carta de correção" icon="i-lucide-file-pen" size="sm" color="neutral" variant="outline" data-testid="invoice-correction" @click="startAction('correction')" />
+            <UButton v-if="invoice.status === 'authorized'" label="Cancelar a nota" icon="i-lucide-ban" size="sm" color="error" variant="ghost" data-testid="invoice-cancel" @click="startAction('cancel')" />
+          </template>
+          <UButton v-if="['authorized', 'cancelled', 'denied'].includes(invoice.status)" label="Baixar XML" icon="i-lucide-download" size="sm" color="neutral" variant="outline" data-testid="invoice-download" @click="downloadAuthorized" />
           <AuditHistoryButton entity-type="invoice" :entity-id="invoice.id" :title="`Nota da venda nº ${invoice.saleNumber}`" />
+        </div>
+
+        <!-- Eventos -->
+        <div v-if="invoice.events.length">
+          <p class="mb-1 text-sm font-medium text-highlighted">
+            Eventos na SEFAZ
+          </p>
+          <ul class="divide-y divide-default text-sm" data-testid="invoice-events">
+            <li v-for="e in invoice.events" :key="e.id" class="py-1.5">
+              <p>
+                <span class="font-medium text-highlighted">{{ invoiceEventLabels[e.kind] }}<template v-if="e.kind === 'correction'"> nº {{ e.seq }}</template></span>
+                <span class="text-muted"> · {{ when(e.createdAt) }} · protocolo {{ e.protocol }}<template v-if="e.createdBy"> · {{ e.createdBy }}</template></span>
+              </p>
+              <p class="text-xs text-muted">
+                {{ e.text }}
+              </p>
+            </li>
+          </ul>
         </div>
 
         <!-- Itens -->
@@ -231,6 +353,20 @@ async function redo() {
           </dd>
         </dl>
       </div>
+      <UModal :open="!!action" :title="action ? actionTitles[action].title : ''" :description="action ? actionTitles[action].description : ''" @update:open="(v) => { if (!v) action = null }">
+        <template #body>
+          <UFormField v-if="action" :label="actionTitles[action].label" :help="`${actionText.trim().length} de no mínimo 15 caracteres`">
+            <UTextarea v-model="actionText" :rows="3" :maxlength="action === 'correction' ? 1000 : 255" class="w-full" autofocus data-testid="invoice-action-text" />
+          </UFormField>
+          <UAlert v-if="actionError" class="mt-3" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="actionError" />
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton label="Voltar" color="neutral" variant="ghost" @click="action = null" />
+            <UButton v-if="action" :label="actionTitles[action].button" :color="action === 'cancel' ? 'error' : 'primary'" :loading="acting" data-testid="invoice-action-confirm" @click="confirmAction" />
+          </div>
+        </template>
+      </UModal>
     </template>
   </USlideover>
 </template>

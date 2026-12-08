@@ -120,6 +120,12 @@ FLEET_RETENTION_DAYS=180
 SITE_URL=
 SITE_TOKEN=
 
+# SEFAZ (notas fiscais). Vazio = os endereços oficiais (SVRS para o RJ).
+# SEFAZ_CA_FILE: arquivo PEM com as autoridades da ICP-Brasil, se a conexão
+# com a SEFAZ reclamar do certificado do servidor (MANUAL.md, seção 9).
+SEFAZ_BASE_URL=
+SEFAZ_CA_FILE=
+
 # Chave que criptografa o certificado digital guardado no banco. Gerada na
 # instalação e guardada também dentro dos backups (que são criptografados).
 # NÃO TROQUE: o certificado já enviado deixa de abrir e precisa ser enviado de novo.

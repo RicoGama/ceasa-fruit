@@ -310,7 +310,7 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                 Nota fiscal
               </p>
               <p v-if="invoice" class="text-muted">
-                {{ invoiceModelLabels[invoice.model] }} · {{ invoiceStatusLabels[invoice.status] }}<template v-if="invoice.status === 'draft'">
+                {{ invoiceModelLabels[invoice.model] }}<template v-if="invoice.number"> nº {{ invoice.number }}</template> · {{ invoiceStatusLabels[invoice.status] }}<template v-if="invoice.status === 'draft'">
                   · {{ invoice.ready ? 'pronta para emitir' : `${invoice.issues.filter(i => i.severity === 'error').length} pendência(s)` }}
                 </template>
               </p>
