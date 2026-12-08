@@ -3,8 +3,8 @@ package nfe
 import (
 	"bytes"
 	"crypto/sha1" //nolint:gosec
-	"encoding/hex"
 	"crypto/x509"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"

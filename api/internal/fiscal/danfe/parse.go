@@ -15,15 +15,15 @@ import (
 // Note: a nota lida do XML (NFe ou nfeProc). Os valores ficam como vieram
 // (texto com ponto decimal); quem imprime formata.
 type Note struct {
-	Key          string
-	Model        int
-	Series       int
-	Number       int
-	IssuedAt     time.Time
-	ExitAt       *time.Time
-	Nature       string
-	EmissionType int // 1 normal, 6 SVC-AN, 9 offline
-	Environment  int // 1 produção, 2 homologação
+	Key               string
+	Model             int
+	Series            int
+	Number            int
+	IssuedAt          time.Time
+	ExitAt            *time.Time
+	Nature            string
+	EmissionType      int // 1 normal, 6 SVC-AN, 9 offline
+	Environment       int // 1 produção, 2 homologação
 	ContingencyAt     *time.Time
 	ContingencyReason string
 
@@ -51,17 +51,17 @@ type Note struct {
 
 // Party: emitente ou destinatário.
 type Party struct {
-	Document  string // CNPJ ou CPF
-	Name      string
-	TradeName string
-	IE        string
-	Email     string
+	Document                                                   string // CNPJ ou CPF
+	Name                                                       string
+	TradeName                                                  string
+	IE                                                         string
+	Email                                                      string
 	Street, Number, Complement, District, City, UF, CEP, Phone string
 }
 
 // Item: um produto.
 type Item struct {
-	Code, Description, NCM, CFOP, Unit string
+	Code, Description, NCM, CFOP, Unit   string
 	Quantity, UnitPrice, Total, Discount string
 	Origin, CST                          string // CST ou CSOSN
 	ICMSBase, ICMSRate, ICMSValue        string
@@ -112,16 +112,16 @@ type xNFe struct {
 	Inf struct {
 		ID  string `xml:"Id,attr"`
 		Ide struct {
-			Model    int    `xml:"mod"`
-			Series   int    `xml:"serie"`
-			Number   int    `xml:"nNF"`
-			Issued   string `xml:"dhEmi"`
-			Exit     string `xml:"dhSaiEnt"`
-			Nature   string `xml:"natOp"`
-			TpEmis   int    `xml:"tpEmis"`
-			TpAmb    int    `xml:"tpAmb"`
-			DhCont   string `xml:"dhCont"`
-			XJust    string `xml:"xJust"`
+			Model  int    `xml:"mod"`
+			Series int    `xml:"serie"`
+			Number int    `xml:"nNF"`
+			Issued string `xml:"dhEmi"`
+			Exit   string `xml:"dhSaiEnt"`
+			Nature string `xml:"natOp"`
+			TpEmis int    `xml:"tpEmis"`
+			TpAmb  int    `xml:"tpAmb"`
+			DhCont string `xml:"dhCont"`
+			XJust  string `xml:"xJust"`
 		} `xml:"ide"`
 		Emit struct {
 			CNPJ    string   `xml:"CNPJ"`

@@ -46,7 +46,7 @@ func document(model, items int) *nfe.Document {
 	}
 	if model == nfe.ModelNFe {
 		d.Recipient = &nfe.Recipient{Document: "11444777000161", Name: "11.444.777/0001-61", IndIE: 1, IE: "87654321",
-			Email: "compras@mercadinho.com.br",
+			Email:   "compras@mercadinho.com.br",
 			Address: &nfe.Address{Street: "Rua A", Number: "10", District: "Centro", CityCode: 3304904, CityName: "São Gonçalo", UF: "RJ", CEP: "24400000"}}
 		half := money.FromCents(total.Cents() / 2)
 		d.Bill = &nfe.Bill{Number: "77", Original: total, Net: total, Duplicates: []nfe.Duplicate{
