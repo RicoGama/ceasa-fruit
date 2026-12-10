@@ -46,3 +46,7 @@ SELECT sqlc.embed(u), r.name AS role_name, r.key AS role_key
 FROM users u
 JOIN roles r ON r.id = u.role_id
 WHERE u.id = @id;
+
+-- name: SetUserUnit :exec
+-- O box de trabalho (vazio = sem box fixo: as telas abrem no principal).
+UPDATE users SET unit_id = sqlc.narg('unit_id') WHERE id = @id;

@@ -346,13 +346,25 @@ func (q *Queries) GetEntrySupplier(ctx context.Context, id int64) (GetEntrySuppl
 	return i, err
 }
 
+const getLocationUnit = `-- name: GetLocationUnit :one
+SELECT unit_id FROM stock_locations WHERE id = $1
+`
+
+func (q *Queries) GetLocationUnit(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, getLocationUnit, id)
+	var unit_id int64
+	err := row.Scan(&unit_id)
+	return unit_id, err
+}
+
 const getLot = `-- name: GetLot :one
 SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, l.line, l.parent_lot_id, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
-       sl.name AS location_name, e.purchase_mode, e.consignment_commission, e.supplier_id, e.document_number,
-       p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
+       sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.consignment_commission, e.supplier_id,
+       e.document_number, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
 FROM lots l
 JOIN products pr ON pr.id = l.product_id
 JOIN stock_locations sl ON sl.id = l.location_id
+JOIN units un ON un.id = sl.unit_id
 JOIN stock_entries e ON e.id = l.entry_id
 JOIN parties p ON p.id = e.supplier_id
 WHERE l.id = $1
@@ -380,6 +392,8 @@ type GetLotRow struct {
 	ProductGrade          *string
 	StockUnit             string
 	LocationName          string
+	UnitID                int64
+	UnitName              string
 	PurchaseMode          string
 	ConsignmentCommission *money.Percent
 	SupplierID            int64
@@ -413,6 +427,8 @@ func (q *Queries) GetLot(ctx context.Context, id int64) (GetLotRow, error) {
 		&i.ProductGrade,
 		&i.StockUnit,
 		&i.LocationName,
+		&i.UnitID,
+		&i.UnitName,
 		&i.PurchaseMode,
 		&i.ConsignmentCommission,
 		&i.SupplierID,
@@ -456,6 +472,17 @@ func (q *Queries) GetProductSelect(ctx context.Context, id int64) (GetProductSel
 	var i GetProductSelectRow
 	err := row.Scan(&i.SelectEligible, &i.SelectCriteria)
 	return i, err
+}
+
+const getSaleUnit = `-- name: GetSaleUnit :one
+SELECT unit_id FROM sales WHERE id = $1
+`
+
+func (q *Queries) GetSaleUnit(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, getSaleUnit, id)
+	var unit_id int64
+	err := row.Scan(&unit_id)
+	return unit_id, err
 }
 
 const getSelectLotOf = `-- name: GetSelectLotOf :one
@@ -708,28 +735,31 @@ const listLots = `-- name: ListLots :many
 SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance,
        l.weight_kg, l.unit_cost, l.version, l.line, l.parent_lot_id,
        pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
-       sl.name AS location_name, e.purchase_mode, e.supplier_id,
+       sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.supplier_id,
        p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
 FROM lots l
 JOIN products pr ON pr.id = l.product_id
 JOIN stock_locations sl ON sl.id = l.location_id
+JOIN units un ON un.id = sl.unit_id
 JOIN stock_entries e ON e.id = l.entry_id
 JOIN parties p ON p.id = e.supplier_id
 WHERE (NOT $1::boolean OR l.balance > 0)
-  AND ($2::bigint IS NULL OR l.product_id = $2)
-  AND ($3::bigint IS NULL OR l.location_id = $3)
-  AND ($4::bigint IS NULL OR l.entry_id = $4)
-  AND ($5::text IS NULL OR l.line = $5)
-  AND ($6::text IS NULL
-       OR l.id::text = ltrim(upper($6), 'L')
+  AND ($2::bigint IS NULL OR sl.unit_id = $2)
+  AND ($3::bigint IS NULL OR l.product_id = $3)
+  AND ($4::bigint IS NULL OR l.location_id = $4)
+  AND ($5::bigint IS NULL OR l.entry_id = $5)
+  AND ($6::text IS NULL OR l.line = $6)
+  AND ($7::text IS NULL
+       OR l.id::text = ltrim(upper($7), 'L')
        OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(p.trade_name, '') || ' ' || p.legal_name)
-          ILIKE '%' || like_escape(unaccent($6)) || '%')
+          ILIKE '%' || like_escape(unaccent($7)) || '%')
 ORDER BY lower(pr.name), l.expires_on NULLS LAST, l.received_on, l.id
-LIMIT $7::int
+LIMIT $8::int
 `
 
 type ListLotsParams struct {
 	OnlyAvailable bool
+	UnitID        *int64
 	ProductID     *int64
 	LocationID    *int64
 	EntryID       *int64
@@ -757,6 +787,8 @@ type ListLotsRow struct {
 	ProductGrade      *string
 	StockUnit         string
 	LocationName      string
+	UnitID            int64
+	UnitName          string
 	PurchaseMode      string
 	SupplierID        int64
 	SupplierTradeName *string
@@ -767,6 +799,7 @@ type ListLotsRow struct {
 func (q *Queries) ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsRow, error) {
 	rows, err := q.db.Query(ctx, listLots,
 		arg.OnlyAvailable,
+		arg.UnitID,
 		arg.ProductID,
 		arg.LocationID,
 		arg.EntryID,
@@ -800,6 +833,8 @@ func (q *Queries) ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsR
 			&i.ProductGrade,
 			&i.StockUnit,
 			&i.LocationName,
+			&i.UnitID,
+			&i.UnitName,
 			&i.PurchaseMode,
 			&i.SupplierID,
 			&i.SupplierTradeName,
@@ -1014,6 +1049,7 @@ func (q *Queries) LockLots(ctx context.Context, ids []int64) ([]LockLotsRow, err
 const lockProductLots = `-- name: LockProductLots :many
 SELECT id, balance, received_on, expires_on, location_id
 FROM lots WHERE product_id = $1 AND balance > 0 AND line = $2
+  AND location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = $3)
 ORDER BY id
 FOR UPDATE
 `
@@ -1021,6 +1057,7 @@ FOR UPDATE
 type LockProductLotsParams struct {
 	ProductID int64
 	Line      string
+	UnitID    int64
 }
 
 type LockProductLotsRow struct {
@@ -1033,9 +1070,10 @@ type LockProductLotsRow struct {
 
 // Trava os lotes com saldo de um produto numa linha (o item convencional sai
 // de lote convencional; o Select, de lote Select), sempre na ordem do id
-// (assim duas separações ao mesmo tempo não se travam uma à outra).
+// (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
+// lotes do box da venda.
 func (q *Queries) LockProductLots(ctx context.Context, arg LockProductLotsParams) ([]LockProductLotsRow, error) {
-	rows, err := q.db.Query(ctx, lockProductLots, arg.ProductID, arg.Line)
+	rows, err := q.db.Query(ctx, lockProductLots, arg.ProductID, arg.Line, arg.UnitID)
 	if err != nil {
 		return nil, err
 	}
@@ -1062,15 +1100,20 @@ func (q *Queries) LockProductLots(ctx context.Context, arg LockProductLotsParams
 
 const productAvailability = `-- name: ProductAvailability :one
 SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = $1::bigint AND l.balance > 0
-                    AND l.line = $2::text), 0)::quantity_amount AS balance,
+                    AND l.line = $2::text
+                    AND ($3::bigint IS NULL
+                         OR l.location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = $3))),
+                0)::quantity_amount AS balance,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
                  WHERE i.product_id = $1::bigint AND i.line = $2::text AND s.status = 'confirmed'
-                   AND s.id IS DISTINCT FROM $3::bigint), 0)::quantity_amount AS reserved
+                   AND ($3::bigint IS NULL OR s.unit_id = $3)
+                   AND s.id IS DISTINCT FROM $4::bigint), 0)::quantity_amount AS reserved
 `
 
 type ProductAvailabilityParams struct {
 	ProductID     int64
 	Line          string
+	UnitID        *int64
 	ExcludeSaleID *int64
 }
 
@@ -1079,8 +1122,14 @@ type ProductAvailabilityRow struct {
 	Reserved quantity.Quantity
 }
 
+// unit_id vazio = todos os boxes somados.
 func (q *Queries) ProductAvailability(ctx context.Context, arg ProductAvailabilityParams) (ProductAvailabilityRow, error) {
-	row := q.db.QueryRow(ctx, productAvailability, arg.ProductID, arg.Line, arg.ExcludeSaleID)
+	row := q.db.QueryRow(ctx, productAvailability,
+		arg.ProductID,
+		arg.Line,
+		arg.UnitID,
+		arg.ExcludeSaleID,
+	)
 	var i ProductAvailabilityRow
 	err := row.Scan(&i.Balance, &i.Reserved)
 	return i, err
@@ -1114,17 +1163,26 @@ SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shel
        coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
        coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = pr.id AND i.line = 'conventional' AND s.status = 'confirmed'), 0)::quantity_amount AS reserved,
+                 WHERE i.product_id = pr.id AND i.line = 'conventional' AND s.status = 'confirmed'
+                   AND ($1::bigint IS NULL OR s.unit_id = $1)), 0)::quantity_amount AS reserved,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = pr.id AND i.line = 'select' AND s.status = 'confirmed'), 0)::quantity_amount AS select_reserved
+                 WHERE i.product_id = pr.id AND i.line = 'select' AND s.status = 'confirmed'
+                   AND ($1::bigint IS NULL OR s.unit_id = $1)), 0)::quantity_amount AS select_reserved
 FROM products pr
 LEFT JOIN lots l ON l.product_id = pr.id AND l.balance > 0
+  AND ($1::bigint IS NULL
+       OR l.location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = $1))
 WHERE pr.active
-  AND ($1::text IS NULL
-       OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(pr.grade, '')) ILIKE '%' || like_escape(unaccent($1)) || '%')
+  AND ($2::text IS NULL
+       OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(pr.grade, '')) ILIKE '%' || like_escape(unaccent($2)) || '%')
 GROUP BY pr.id
 ORDER BY (count(l.id) = 0), min(l.expires_on) NULLS LAST, lower(pr.name)
 `
+
+type StockByProductParams struct {
+	UnitID *int64
+	Search *string
+}
 
 type StockByProductRow struct {
 	ID             int64
@@ -1146,9 +1204,10 @@ type StockByProductRow struct {
 
 // Resumo por produto ---------------------------------------------------------------
 // Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
-// que já está prometido em pedidos confirmados (ainda sem baixa).
-func (q *Queries) StockByProduct(ctx context.Context, search *string) ([]StockByProductRow, error) {
-	rows, err := q.db.Query(ctx, stockByProduct, search)
+// que já está prometido em pedidos confirmados (ainda sem baixa). unit_id
+// vazio = todos os boxes somados.
+func (q *Queries) StockByProduct(ctx context.Context, arg StockByProductParams) ([]StockByProductRow, error) {
+	rows, err := q.db.Query(ctx, stockByProduct, arg.UnitID, arg.Search)
 	if err != nil {
 		return nil, err
 	}

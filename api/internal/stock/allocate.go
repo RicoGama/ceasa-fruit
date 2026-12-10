@@ -30,6 +30,10 @@ func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64
 	if err != nil {
 		return nil, err
 	}
+	unitID, err := tx.GetSaleUnit(ctx, saleID) // só sai de lote do box da venda
+	if err != nil {
+		return nil, err
+	}
 	var shortfalls []StockShortfall
 	var lots map[int64]*Candidate // lotes travados do produto e da linha da vez
 	var order []int64
@@ -43,7 +47,7 @@ func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64
 		// separações ao mesmo tempo não se travam.
 		if it.ProductID != current || it.Line != currentLine {
 			current, currentLine = it.ProductID, it.Line
-			rows, err := tx.LockProductLots(ctx, db.LockProductLotsParams{ProductID: it.ProductID, Line: it.Line})
+			rows, err := tx.LockProductLots(ctx, db.LockProductLotsParams{ProductID: it.ProductID, Line: it.Line, UnitID: unitID})
 			if err != nil {
 				return nil, err
 			}
@@ -56,6 +60,12 @@ func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64
 		var preferred *int64
 		if lot, ok := picks[it.ID]; ok {
 			if _, has := lots[lot]; !has {
+				if lu, err := tx.GetLot(ctx, lot); err == nil && lu.ProductID == it.ProductID && lu.Line == it.Line && lu.UnitID != unitID &&
+					lu.Balance.IsPositive() {
+					return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
+						Location: "body.picks", Message: fmt.Sprintf("lot %s is in another box (%s)", Code(lot), lu.UnitName), Value: lot,
+					})
+				}
 				if l, err := tx.GetLotLine(ctx, lot); err == nil && l.ProductID == it.ProductID && l.Line != it.Line {
 					return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
 						Location: "body.picks", Message: wrongLine(lot, it.Line), Value: lot,

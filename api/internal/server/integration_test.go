@@ -213,7 +213,9 @@ func resetDatabase(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	_, err := pool.Exec(context.Background(),
 		"TRUNCATE users, parties, company, products, sales, card_acquirers, cash_registers, river_job RESTART IDENTITY CASCADE; "+
-			"UPDATE sale_numbers SET last = 0; INSERT INTO cash_registers (name) VALUES ('Balcão 1'), ('Balcão 2')")
+			"UPDATE sale_numbers SET last = 0; "+
+			"DELETE FROM stock_locations WHERE unit_id IN (SELECT id FROM units WHERE NOT is_main); DELETE FROM units WHERE NOT is_main; "+
+			"INSERT INTO cash_registers (unit_id, name) SELECT id, n FROM units, unnest(ARRAY['Balcão 1', 'Balcão 2']) n WHERE is_main")
 	if err != nil {
 		t.Fatal(err)
 	}

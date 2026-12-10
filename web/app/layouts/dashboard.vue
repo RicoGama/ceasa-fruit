@@ -12,6 +12,16 @@ const open = ref(false)
 const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as const, variant: 'outline' as const, size: 'sm' as const } }
 
 const webOrdersPending = useWebOrdersPending()
+
+// Boxes: o cartão da empresa mostra o box atual; com mais de um, troca por ali.
+const unitsState = useUnits()
+onMounted(unitsState.load)
+useLiveRefresh('units', unitsState.load)
+const unitMenu = computed(() => [unitsState.units.value.map(u => ({
+  label: u.name,
+  icon: u.id === unitsState.current.value ? 'i-lucide-check' : (u.isMain ? 'i-lucide-star' : 'i-lucide-store'),
+  onSelect: () => unitsState.setCurrent(u.id),
+}))])
 const commercialLinks = computed<NavigationMenuItem[]>(() => [
   { label: 'Gestão comercial', type: 'label' },
   { label: 'Visão geral', icon: 'i-lucide-layout-grid', to: '/app', exact: true },
@@ -88,7 +98,7 @@ const adminLinks = computed<NavigationMenuItem[]>(() => {
     )
   }
   if (auth.can('stock.view')) items.push({ label: 'Cores do dia', icon: 'i-lucide-swatch-book', to: '/app/settings/day-colors' })
-  if (auth.can('stock_locations.edit')) items.push({ label: 'Locais de estoque', icon: 'i-lucide-warehouse', to: '/app/settings/stock-locations' })
+  if (auth.can('stock_locations.edit')) items.push({ label: 'Boxes e locais de estoque', icon: 'i-lucide-warehouse', to: '/app/settings/stock-locations' })
   if (auth.can('payment_terms.edit')) items.push({ label: 'Condições de pagamento', icon: 'i-lucide-calendar-clock', to: '/app/settings/payment-terms' })
   if (auth.can('card_fees.edit')) items.push({ label: 'Maquininhas e taxas', icon: 'i-lucide-credit-card', to: '/app/settings/card-fees' })
   if (auth.can('fiscal.edit')) items.push({ label: 'Configuração fiscal', icon: 'i-lucide-scale', to: '/app/settings/fiscal' })
@@ -207,18 +217,30 @@ const menuUi = {
           <img v-else src="/brand/icon-512.png" :alt="brand.name" class="size-9 object-contain">
         </NuxtLink>
         <!-- Cartão da empresa (cliente) dona deste servidor -->
-        <div
+        <UDropdownMenu
           v-if="!collapsed && auth.company"
-          class="flex items-center gap-3 rounded-xl border border-default bg-canvas/60 p-3"
+          :items="unitMenu"
+          :disabled="!unitsState.multi.value"
+          :content="{ align: 'start' }"
+          :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width)' }"
         >
-          <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-brand-800 dark:text-brand-200">
-            <UIcon name="i-lucide-store" class="size-5" />
-          </span>
-          <span class="min-w-0 flex-1">
-            <span class="block text-sm font-bold text-highlighted truncate">{{ auth.company.tradeName || auth.company.name }}</span>
-            <span class="block text-xs text-muted truncate">Box CEASA-RJ</span>
-          </span>
-        </div>
+          <button
+            type="button"
+            class="flex w-full items-center gap-3 rounded-xl border border-default bg-canvas/60 p-3 text-left"
+            :class="unitsState.multi.value ? 'hover:bg-elevated/60' : 'cursor-default'"
+            :aria-label="unitsState.multi.value ? 'Trocar de box' : undefined"
+            data-testid="unit-switcher"
+          >
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-brand-800 dark:text-brand-200">
+              <UIcon name="i-lucide-store" class="size-5" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-bold text-highlighted truncate">{{ auth.company.tradeName || auth.company.name }}</span>
+              <span class="block text-xs text-muted truncate" data-testid="unit-current">{{ unitsState.currentUnit.value?.name ?? 'CEASA-RJ' }}</span>
+            </span>
+            <UIcon v-if="unitsState.multi.value" name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-dimmed" />
+          </button>
+        </UDropdownMenu>
       </template>
 
       <template #default="{ collapsed }">

@@ -25,7 +25,7 @@ func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, name, email, password_hash, active, created_at, updated_at, version, role_id FROM users
+SELECT id, name, email, password_hash, active, created_at, updated_at, version, role_id, unit_id FROM users
 WHERE id = $1
 `
 
@@ -42,12 +42,13 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.UpdatedAt,
 		&i.Version,
 		&i.RoleID,
+		&i.UnitID,
 	)
 	return i, err
 }
 
 const getUserWithRole = `-- name: GetUserWithRole :one
-SELECT u.id, u.name, u.email, u.password_hash, u.active, u.created_at, u.updated_at, u.version, u.role_id, r.name AS role_name, r.key AS role_key
+SELECT u.id, u.name, u.email, u.password_hash, u.active, u.created_at, u.updated_at, u.version, u.role_id, u.unit_id, r.name AS role_name, r.key AS role_key
 FROM users u
 JOIN roles r ON r.id = u.role_id
 WHERE u.id = $1
@@ -72,6 +73,7 @@ func (q *Queries) GetUserWithRole(ctx context.Context, id int64) (GetUserWithRol
 		&i.User.UpdatedAt,
 		&i.User.Version,
 		&i.User.RoleID,
+		&i.User.UnitID,
 		&i.RoleName,
 		&i.RoleKey,
 	)
@@ -80,7 +82,7 @@ func (q *Queries) GetUserWithRole(ctx context.Context, id int64) (GetUserWithRol
 
 const listUsers = `-- name: ListUsers :many
 
-SELECT u.id, u.name, u.email, u.password_hash, u.active, u.created_at, u.updated_at, u.version, u.role_id, r.name AS role_name
+SELECT u.id, u.name, u.email, u.password_hash, u.active, u.created_at, u.updated_at, u.version, u.role_id, u.unit_id, r.name AS role_name
 FROM users u
 JOIN roles r ON r.id = u.role_id
 ORDER BY u.active DESC, lower(u.name), u.id
@@ -111,6 +113,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.User.UpdatedAt,
 			&i.User.Version,
 			&i.User.RoleID,
+			&i.User.UnitID,
 			&i.RoleName,
 		); err != nil {
 			return nil, err
@@ -187,12 +190,27 @@ func (q *Queries) LockActiveAdmins(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const setUserUnit = `-- name: SetUserUnit :exec
+UPDATE users SET unit_id = $1 WHERE id = $2
+`
+
+type SetUserUnitParams struct {
+	UnitID *int64
+	ID     int64
+}
+
+// O box de trabalho (vazio = sem box fixo: as telas abrem no principal).
+func (q *Queries) SetUserUnit(ctx context.Context, arg SetUserUnitParams) error {
+	_, err := q.db.Exec(ctx, setUserUnit, arg.UnitID, arg.ID)
+	return err
+}
+
 const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET name = $1, role_id = $2, active = $3,
     version = version + 1, updated_at = now()
 WHERE id = $4 AND version = $5
-RETURNING id, name, email, password_hash, active, created_at, updated_at, version, role_id
+RETURNING id, name, email, password_hash, active, created_at, updated_at, version, role_id, unit_id
 `
 
 type UpdateUserParams struct {
@@ -223,6 +241,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.UpdatedAt,
 		&i.Version,
 		&i.RoleID,
+		&i.UnitID,
 	)
 	return i, err
 }

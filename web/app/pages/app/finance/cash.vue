@@ -35,10 +35,14 @@ const when = (s: string) => new Date(s).toLocaleString('pt-BR', { day: '2-digit'
 // --- Abrir ------------------------------------------------------------------------------
 const opening = ref<number | null>(0)
 const busy = ref(false)
-const activeRegisters = computed(() => (registers.value ?? []).filter(r => r.active))
+// Com mais de um box, os balcões do box atual vêm primeiro e o nome leva o box.
+const boxes = useUnits()
+const activeRegisters = computed(() => (registers.value ?? []).filter(r => r.active)
+  .sort((a, b) => Number(b.unitId === boxes.current.value) - Number(a.unitId === boxes.current.value)))
+const registerLabel = (r: CashRegister) => boxes.multi.value ? `${r.unitName} · ${r.name}` : r.name
 const registerItems = computed(() => activeRegisters.value.map(r => ({
   value: r.id,
-  label: r.openUserName ? `${r.name} · caixa de ${r.openUserName}` : r.name,
+  label: r.openUserName ? `${registerLabel(r)} · caixa de ${r.openUserName}` : registerLabel(r),
   disabled: !!r.openUserName,
 })))
 const registerId = ref<number | undefined>(undefined)
@@ -128,13 +132,15 @@ const past = computed(() => (history.value ?? []).filter(s => s.id !== current.v
 // --- Balcões (financeiro e gerente) ------------------------------------------------------
 const regOpen = ref(false)
 const regName = ref('')
+const regUnit = ref<number | undefined>(undefined)
+watch(regOpen, (v) => { if (v) regUnit.value = boxes.current.value ?? undefined })
 const regError = ref('')
 const editing = ref<{ id: number, name: string } | null>(null)
 async function addRegister() {
   regError.value = ''
   if (!regName.value.trim()) return void (regError.value = 'Informe o nome')
   busy.value = true
-  const { error } = await api.POST('/cash/registers', { body: { name: regName.value.trim() } })
+  const { error } = await api.POST('/cash/registers', { body: { name: regName.value.trim(), unitId: regUnit.value ?? undefined } })
   busy.value = false
   if (error) return void (regError.value = apiErrorMessage(error))
   regName.value = ''
@@ -284,14 +290,15 @@ async function saveRegister(r: CashRegister, patch: { name?: string, active?: bo
                   <UButton icon="i-lucide-x" size="sm" color="neutral" variant="ghost" aria-label="Cancelar" @click="editing = null" />
                 </template>
                 <template v-else>
-                  <span class="min-w-0 flex-1 text-sm" :class="r.active ? 'font-medium text-highlighted' : 'text-muted line-through'">{{ r.name }}</span>
+                  <span class="min-w-0 flex-1 text-sm" :class="r.active ? 'font-medium text-highlighted' : 'text-muted line-through'">{{ r.name }}<span v-if="boxes.multi.value" class="font-normal text-muted"> · {{ r.unitName }}</span></span>
                   <UBadge v-if="r.openUserName" :label="`Caixa de ${r.openUserName}`" color="primary" variant="subtle" size="sm" />
                   <UButton icon="i-lucide-pencil" size="sm" color="neutral" variant="ghost" aria-label="Renomear" @click="editing = { id: r.id, name: r.name }" />
                   <UButton :label="r.active ? 'Desativar' : 'Ativar'" size="sm" color="neutral" variant="outline" :disabled="!!r.openUserName" @click="saveRegister(r, { active: !r.active })" />
                 </template>
               </li>
             </ul>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              <USelect v-if="boxes.multi.value" v-model="regUnit" :items="boxes.items()" class="w-full sm:w-40" aria-label="Box do novo balcão" data-testid="cash-register-unit" />
               <UInput v-model="regName" placeholder="Novo balcão" class="min-w-0 flex-1" maxlength="60" aria-label="Nome do novo balcão" @keydown.enter.prevent="addRegister" />
               <UButton label="Adicionar" icon="i-lucide-plus" :loading="busy" @click="addRegister" />
             </div>

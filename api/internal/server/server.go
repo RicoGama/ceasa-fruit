@@ -51,6 +51,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/stocklocation"
 	"github.com/RicoGama/ceasa-fruit/api/internal/supplier"
 	"github.com/RicoGama/ceasa-fruit/api/internal/supplierproduct"
+	"github.com/RicoGama/ceasa-fruit/api/internal/unit"
 	"github.com/RicoGama/ceasa-fruit/api/internal/user"
 	"github.com/RicoGama/ceasa-fruit/api/internal/weborder"
 )
@@ -264,6 +265,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	paymentterm.Register(authed, database)
 	cardfee.Register(authed, database)
 	stocklocation.Register(authed, database)
+	unit.Register(authed, database)
 	pallet.Register(authed, database)
 	check.Register(authed, database)
 	sale.Register(authed, database, func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error {

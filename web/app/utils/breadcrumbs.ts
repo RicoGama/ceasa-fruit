@@ -42,7 +42,7 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/settings\/payment-terms$/, [home, admin, { label: 'Condições de pagamento' }]],
   [/^\/app\/settings\/day-colors$/, [home, admin, { label: 'Cores do dia' }]],
   [/^\/app\/settings\/fiscal$/, [home, admin, { label: 'Configuração fiscal' }]],
-  [/^\/app\/settings\/stock-locations$/, [home, admin, { label: 'Locais de estoque' }]],
+  [/^\/app\/settings\/stock-locations$/, [home, admin, { label: 'Boxes e locais de estoque' }]],
   [/^\/app\/settings\/site$/, [home, admin, { label: 'Catálogo do site' }]],
   [/^\/app\/settings\/card-fees$/, [home, admin, { label: 'Maquininhas e taxas' }]],
   [/^\/app\/sales\/?$/, [home, { label: 'Comercial' }, { label: 'Vendas e pedidos' }]],

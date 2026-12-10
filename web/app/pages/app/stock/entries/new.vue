@@ -7,6 +7,8 @@ useHead({ title: 'Entrada de mercadoria · CEASA Fruit' })
 
 // Entrada de mercadoria: chegou a carga do fornecedor. Cada produto vira um
 // lote, com a cor do dia de hoje, e depois imprime as etiquetas das pilhas.
+// Com mais de um box, a carga entra no box escolhido (o atual, no topo do
+// menu) e os locais são os dele.
 
 const api = useApi()
 const toast = useToast()
@@ -24,12 +26,18 @@ const form = reactive({
 interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, weightAuto: boolean, unitCost: number | null, locationId: number | undefined }
 let nextKey = 1
 
+const boxes = useUnits()
+const unitId = ref<number | undefined>(boxes.current.value ?? undefined)
+watch(boxes.current, (v) => { if (!unitId.value) unitId.value = v ?? undefined })
 const { data: locations } = await useAsyncData('stock-locations-active', async () => {
   const { data } = await api.GET('/stock-locations')
   return (data?.items ?? []).filter(l => l.active)
 })
-const defaultLocation = computed(() => (locations.value ?? []).find(l => l.isDefault)?.id)
-const locationItems = computed(() => (locations.value ?? []).map(l => ({ value: l.id, label: l.name })))
+const boxLocations = computed(() => (locations.value ?? []).filter(l => !unitId.value || l.unitId === unitId.value))
+const defaultLocation = computed(() => boxLocations.value.find(l => l.isDefault)?.id)
+const locationItems = computed(() => boxLocations.value.map(l => ({ value: l.id, label: l.name })))
+// Trocou de box: as linhas vão para o local padrão do box novo.
+watch(unitId, () => { for (const l of lines.value) l.locationId = defaultLocation.value })
 const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, weightAuto: true, unitCost: null, locationId: defaultLocation.value })
 const lines = ref<Line[]>([newLine()])
 
@@ -110,6 +118,7 @@ async function save() {
   const { data, error: err } = await api.POST('/stock/entries', {
     body: {
       supplierId: form.supplierId,
+      unitId: unitId.value ?? undefined,
       receivedOn: form.receivedOn,
       purchaseMode: form.purchaseMode,
       consignmentCommission: form.purchaseMode === 'consignment' ? String(form.commission) : undefined,
@@ -150,6 +159,9 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
           <div class="grid grid-cols-6 gap-3">
             <UFormField label="Fornecedor" class="col-span-6 sm:col-span-4">
               <PartySelect v-model="form.supplierId" source="suppliers" placeholder="Buscar fornecedor" data-testid="entry-supplier" />
+            </UFormField>
+            <UFormField v-if="boxes.multi.value" label="Box que recebe" class="col-span-6 sm:col-span-2">
+              <USelect v-model="unitId" :items="boxes.items()" class="w-full" data-testid="entry-unit" />
             </UFormField>
             <UFormField label="Data da entrada" class="col-span-6 sm:col-span-2">
               <UInput v-model="form.receivedOn" type="date" :max="today()" class="w-full" />

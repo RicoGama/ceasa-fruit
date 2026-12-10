@@ -18,16 +18,18 @@ SELECT count(*), coalesce(sum(s.total) FILTER (WHERE s.status <> 'cancelled'), 0
 FROM sales s
 LEFT JOIN parties p ON p.id = s.customer_id
 WHERE ($1::text IS NULL OR s.status = $1)
-  AND ($2::bigint IS NULL OR s.customer_id = $2)
-  AND ($3::date IS NULL OR s.sold_at >= $3::date)
-  AND ($4::date IS NULL OR s.sold_at < $4::date + 1)
-  AND ($5::text IS NULL
-       OR s.number::text = $5
-       OR unaccent(coalesce(p.trade_name, '') || ' ' || coalesce(p.legal_name, '')) ILIKE '%' || like_escape(unaccent($5)) || '%')
+  AND ($2::bigint IS NULL OR s.unit_id = $2)
+  AND ($3::bigint IS NULL OR s.customer_id = $3)
+  AND ($4::date IS NULL OR s.sold_at >= $4::date)
+  AND ($5::date IS NULL OR s.sold_at < $5::date + 1)
+  AND ($6::text IS NULL
+       OR s.number::text = $6
+       OR unaccent(coalesce(p.trade_name, '') || ' ' || coalesce(p.legal_name, '')) ILIKE '%' || like_escape(unaccent($6)) || '%')
 `
 
 type CountSalesParams struct {
 	Status     *string
+	UnitID     *int64
 	CustomerID *int64
 	SoldFrom   *time.Time
 	SoldTo     *time.Time
@@ -42,6 +44,7 @@ type CountSalesRow struct {
 func (q *Queries) CountSales(ctx context.Context, arg CountSalesParams) (CountSalesRow, error) {
 	row := q.db.QueryRow(ctx, countSales,
 		arg.Status,
+		arg.UnitID,
 		arg.CustomerID,
 		arg.SoldFrom,
 		arg.SoldTo,
@@ -53,15 +56,16 @@ func (q *Queries) CountSales(ctx context.Context, arg CountSalesParams) (CountSa
 }
 
 const createSale = `-- name: CreateSale :one
-INSERT INTO sales (number, customer_id, channel, salesperson_id, status, delivery_mode, delivery_date,
+INSERT INTO sales (unit_id, number, customer_id, channel, salesperson_id, status, delivery_mode, delivery_date,
                    payment_term_id, subtotal, discount, total, notes, created_by, delivered_at)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $11, $12,
-        $13, CASE WHEN $5::text = 'delivered' THEN now() END)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, $12, $13,
+        $14, CASE WHEN $6::text = 'delivered' THEN now() END)
 RETURNING id
 `
 
 type CreateSaleParams struct {
+	UnitID        int64
 	Number        int64
 	CustomerID    *int64
 	Channel       string
@@ -79,6 +83,7 @@ type CreateSaleParams struct {
 
 func (q *Queries) CreateSale(ctx context.Context, arg CreateSaleParams) (int64, error) {
 	row := q.db.QueryRow(ctx, createSale,
+		arg.UnitID,
 		arg.Number,
 		arg.CustomerID,
 		arg.Channel,
@@ -201,9 +206,10 @@ func (q *Queries) GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxD
 }
 
 const getSale = `-- name: GetSale :one
-SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
-       u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name
+SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, s.unit_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
+       u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name, un.name AS unit_name
 FROM sales s
+JOIN units un ON un.id = s.unit_id
 LEFT JOIN parties p ON p.id = s.customer_id
 LEFT JOIN users u ON u.id = s.salesperson_id
 LEFT JOIN users c ON c.id = s.created_by
@@ -234,12 +240,14 @@ type GetSaleRow struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	CreditOverrideBy  *int64
+	UnitID            int64
 	CustomerTradeName *string
 	CustomerLegalName *string
 	CustomerDocument  *string
 	SalespersonName   *string
 	PaymentTermName   *string
 	CreatedByName     *string
+	UnitName          string
 }
 
 func (q *Queries) GetSale(ctx context.Context, id int64) (GetSaleRow, error) {
@@ -268,12 +276,14 @@ func (q *Queries) GetSale(ctx context.Context, id int64) (GetSaleRow, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CreditOverrideBy,
+		&i.UnitID,
 		&i.CustomerTradeName,
 		&i.CustomerLegalName,
 		&i.CustomerDocument,
 		&i.SalespersonName,
 		&i.PaymentTermName,
 		&i.CreatedByName,
+		&i.UnitName,
 	)
 	return i, err
 }
@@ -462,24 +472,27 @@ func (q *Queries) ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleIt
 const listSales = `-- name: ListSales :many
 SELECT s.id, s.number, s.channel, s.status, s.delivery_mode, s.delivery_date, s.total, s.sold_at,
        s.customer_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name,
-       u.name AS salesperson_name,
+       u.name AS salesperson_name, s.unit_id, un.name AS unit_name,
        (SELECT count(*) FROM sale_items i WHERE i.sale_id = s.id)::int AS items
 FROM sales s
+JOIN units un ON un.id = s.unit_id
 LEFT JOIN parties p ON p.id = s.customer_id
 LEFT JOIN users u ON u.id = s.salesperson_id
 WHERE ($1::text IS NULL OR s.status = $1)
-  AND ($2::bigint IS NULL OR s.customer_id = $2)
-  AND ($3::date IS NULL OR s.sold_at >= $3::date)
-  AND ($4::date IS NULL OR s.sold_at < $4::date + 1)
-  AND ($5::text IS NULL
-       OR s.number::text = $5
-       OR unaccent(coalesce(p.trade_name, '') || ' ' || coalesce(p.legal_name, '')) ILIKE '%' || like_escape(unaccent($5)) || '%')
+  AND ($2::bigint IS NULL OR s.unit_id = $2)
+  AND ($3::bigint IS NULL OR s.customer_id = $3)
+  AND ($4::date IS NULL OR s.sold_at >= $4::date)
+  AND ($5::date IS NULL OR s.sold_at < $5::date + 1)
+  AND ($6::text IS NULL
+       OR s.number::text = $6
+       OR unaccent(coalesce(p.trade_name, '') || ' ' || coalesce(p.legal_name, '')) ILIKE '%' || like_escape(unaccent($6)) || '%')
 ORDER BY s.number DESC
-LIMIT $7::int OFFSET $6::int
+LIMIT $8::int OFFSET $7::int
 `
 
 type ListSalesParams struct {
 	Status     *string
+	UnitID     *int64
 	CustomerID *int64
 	SoldFrom   *time.Time
 	SoldTo     *time.Time
@@ -501,12 +514,15 @@ type ListSalesRow struct {
 	CustomerTradeName *string
 	CustomerLegalName *string
 	SalespersonName   *string
+	UnitID            int64
+	UnitName          string
 	Items             int32
 }
 
 func (q *Queries) ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error) {
 	rows, err := q.db.Query(ctx, listSales,
 		arg.Status,
+		arg.UnitID,
 		arg.CustomerID,
 		arg.SoldFrom,
 		arg.SoldTo,
@@ -534,6 +550,8 @@ func (q *Queries) ListSales(ctx context.Context, arg ListSalesParams) ([]ListSal
 			&i.CustomerTradeName,
 			&i.CustomerLegalName,
 			&i.SalespersonName,
+			&i.UnitID,
+			&i.UnitName,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -590,14 +608,15 @@ func (q *Queries) SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (i
 
 const updateSale = `-- name: UpdateSale :execrows
 UPDATE sales
-SET customer_id = $1, channel = $2, salesperson_id = $3,
-    delivery_mode = $4, delivery_date = $5,
-    payment_term_id = $6, subtotal = $7, discount = $8, total = $9,
-    notes = $10, version = version + 1, updated_at = now()
-WHERE id = $11 AND version = $12 AND status = 'confirmed'
+SET unit_id = $1, customer_id = $2, channel = $3, salesperson_id = $4,
+    delivery_mode = $5, delivery_date = $6,
+    payment_term_id = $7, subtotal = $8, discount = $9, total = $10,
+    notes = $11, version = version + 1, updated_at = now()
+WHERE id = $12 AND version = $13 AND status = 'confirmed'
 `
 
 type UpdateSaleParams struct {
+	UnitID        int64
 	CustomerID    *int64
 	Channel       string
 	SalespersonID *int64
@@ -614,6 +633,7 @@ type UpdateSaleParams struct {
 
 func (q *Queries) UpdateSale(ctx context.Context, arg UpdateSaleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateSale,
+		arg.UnitID,
 		arg.CustomerID,
 		arg.Channel,
 		arg.SalespersonID,

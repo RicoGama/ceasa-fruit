@@ -219,6 +219,18 @@ const translations: Record<string, string> = {
   'weight must be positive': 'O peso precisa ser maior que zero',
   'cost cannot be negative': 'O custo não pode ser negativo',
   'quantity cannot be negative': 'A quantidade não pode ser negativa',
+  // Boxes
+  'box not found or inactive': 'Box não encontrado ou inativo',
+  'box not found': 'Box não encontrado',
+  'a box with this name already exists': 'Já existe um box com esse nome',
+  'there must always be a main box: mark another one as main first': 'Sempre há um box principal: marque outro como principal antes',
+  'the main box cannot be deactivated: mark another one as main first': 'O box principal não pode ser desativado: marque outro como principal antes',
+  'the box still has stock: transfer or write off its lots first': 'O box ainda tem estoque: transfira ou dê baixa nos lotes antes',
+  'the box has sales in progress: deliver or cancel them first': 'O box tem vendas em andamento: entregue ou cancele antes',
+  'the box has a cash session open: close it first': 'O box tem caixa aberto: feche antes',
+  'the location has stock: move its lots before changing its box': 'O local tem estoque: mude os lotes de local antes de trocar o box',
+  'the location is in another box: goods change box by a transfer': 'Esse local é de outro box: a mercadoria muda de box por transferência',
+  'stock location not found in this box': 'Local de estoque não encontrado neste box',
   // Locais de estoque
   'stock location not found': 'Local de estoque não encontrado',
   'a location with this name already exists': 'Já existe um local com este nome',
@@ -328,6 +340,7 @@ const patterns: [RegExp, (...m: string[]) => string][] = [
   [/^check all the Select criteria: (.*)$/s, c => `Confira todos os critérios da ficha: falta ${c}`],
   [/^could not reach the site: (.*)$/s, () => 'Não deu para falar com o site agora (sem internet ou o site fora do ar). O sistema tenta de novo sozinho.'],
   [/^lot (L\d+) is not of this product or has no balance$/, c => `O lote ${c} não é deste produto ou está sem saldo`],
+  [/^lot (L\d+) is in another box \((.+)\)$/, (c, b) => `O lote ${c} está em outro box (${b})`],
   [/^number (\d+) was already used$/, n => `O número ${n} já foi usado: escolha um maior`],
   [/^installments add up to (\S+) but the sale total is (\S+)$/, (a, b) => `As parcelas somam ${brl(a)}, mas o total da venda é ${brl(b)}`],
 ]

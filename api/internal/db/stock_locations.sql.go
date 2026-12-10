@@ -13,22 +13,28 @@ import (
 
 const clearDefaultStockLocation = `-- name: ClearDefaultStockLocation :exec
 UPDATE stock_locations SET is_default = false, version = version + 1, updated_at = now()
-WHERE is_default AND id <> $1
+WHERE is_default AND unit_id = $1 AND id <> $2
 `
 
-// Antes de marcar outro como padrão (só pode haver um).
-func (q *Queries) ClearDefaultStockLocation(ctx context.Context, keepID int64) error {
-	_, err := q.db.Exec(ctx, clearDefaultStockLocation, keepID)
+type ClearDefaultStockLocationParams struct {
+	UnitID int64
+	KeepID int64
+}
+
+// Antes de marcar outro como padrão (um por box).
+func (q *Queries) ClearDefaultStockLocation(ctx context.Context, arg ClearDefaultStockLocationParams) error {
+	_, err := q.db.Exec(ctx, clearDefaultStockLocation, arg.UnitID, arg.KeepID)
 	return err
 }
 
 const createStockLocation = `-- name: CreateStockLocation :one
-INSERT INTO stock_locations (name, kind, min_temp, max_temp, is_default, notes)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at
+INSERT INTO stock_locations (unit_id, name, kind, min_temp, max_temp, is_default, notes)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at, unit_id
 `
 
 type CreateStockLocationParams struct {
+	UnitID    int64
 	Name      string
 	Kind      string
 	MinTemp   *temperature.Celsius
@@ -39,6 +45,7 @@ type CreateStockLocationParams struct {
 
 func (q *Queries) CreateStockLocation(ctx context.Context, arg CreateStockLocationParams) (StockLocation, error) {
 	row := q.db.QueryRow(ctx, createStockLocation,
+		arg.UnitID,
 		arg.Name,
 		arg.Kind,
 		arg.MinTemp,
@@ -59,6 +66,7 @@ func (q *Queries) CreateStockLocation(ctx context.Context, arg CreateStockLocati
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UnitID,
 	)
 	return i, err
 }
@@ -76,8 +84,33 @@ func (q *Queries) DeactivateStockLocation(ctx context.Context, id int64) (int64,
 	return result.RowsAffected(), nil
 }
 
+const getDefaultStockLocation = `-- name: GetDefaultStockLocation :one
+SELECT id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at, unit_id FROM stock_locations WHERE unit_id = $1 AND is_default
+`
+
+// O local padrão do box (para onde vai a mercadoria quando ninguém escolhe).
+func (q *Queries) GetDefaultStockLocation(ctx context.Context, unitID int64) (StockLocation, error) {
+	row := q.db.QueryRow(ctx, getDefaultStockLocation, unitID)
+	var i StockLocation
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.MinTemp,
+		&i.MaxTemp,
+		&i.IsDefault,
+		&i.Notes,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UnitID,
+	)
+	return i, err
+}
+
 const getStockLocation = `-- name: GetStockLocation :one
-SELECT id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at FROM stock_locations WHERE id = $1
+SELECT id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at, unit_id FROM stock_locations WHERE id = $1
 `
 
 func (q *Queries) GetStockLocation(ctx context.Context, id int64) (StockLocation, error) {
@@ -95,20 +128,27 @@ func (q *Queries) GetStockLocation(ctx context.Context, id int64) (StockLocation
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UnitID,
 	)
 	return i, err
 }
 
 const listStockLocations = `-- name: ListStockLocations :many
-SELECT id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at FROM stock_locations
+SELECT id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at, unit_id FROM stock_locations
 WHERE ($1::boolean OR active)
-ORDER BY active DESC, is_default DESC,
+  AND ($2::bigint IS NULL OR unit_id = $2)
+ORDER BY active DESC, unit_id, is_default DESC,
          array_position(ARRAY['box', 'cold_room', 'warehouse', 'other'], kind), lower(name)
 `
 
+type ListStockLocationsParams struct {
+	IncludeInactive bool
+	UnitID          *int64
+}
+
 // O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
-func (q *Queries) ListStockLocations(ctx context.Context, includeInactive bool) ([]StockLocation, error) {
-	rows, err := q.db.Query(ctx, listStockLocations, includeInactive)
+func (q *Queries) ListStockLocations(ctx context.Context, arg ListStockLocationsParams) ([]StockLocation, error) {
+	rows, err := q.db.Query(ctx, listStockLocations, arg.IncludeInactive, arg.UnitID)
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +168,7 @@ func (q *Queries) ListStockLocations(ctx context.Context, includeInactive bool) 
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UnitID,
 		); err != nil {
 			return nil, err
 		}
@@ -137,6 +178,17 @@ func (q *Queries) ListStockLocations(ctx context.Context, includeInactive bool) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const locationHasStock = `-- name: LocationHasStock :one
+SELECT EXISTS (SELECT 1 FROM lots WHERE location_id = $1 AND balance > 0)
+`
+
+func (q *Queries) LocationHasStock(ctx context.Context, locationID int64) (bool, error) {
+	row := q.db.QueryRow(ctx, locationHasStock, locationID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const lockStockLocations = `-- name: LockStockLocations :exec
@@ -152,14 +204,15 @@ func (q *Queries) LockStockLocations(ctx context.Context) error {
 
 const updateStockLocation = `-- name: UpdateStockLocation :one
 UPDATE stock_locations
-SET name = $1, kind = $2, min_temp = $3, max_temp = $4,
-    is_default = $5, notes = $6, active = $7,
+SET unit_id = $1, name = $2, kind = $3, min_temp = $4, max_temp = $5,
+    is_default = $6, notes = $7, active = $8,
     version = version + 1, updated_at = now()
-WHERE id = $8 AND version = $9
-RETURNING id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at
+WHERE id = $9 AND version = $10
+RETURNING id, name, kind, min_temp, max_temp, is_default, notes, active, version, created_at, updated_at, unit_id
 `
 
 type UpdateStockLocationParams struct {
+	UnitID    int64
 	Name      string
 	Kind      string
 	MinTemp   *temperature.Celsius
@@ -173,6 +226,7 @@ type UpdateStockLocationParams struct {
 
 func (q *Queries) UpdateStockLocation(ctx context.Context, arg UpdateStockLocationParams) (StockLocation, error) {
 	row := q.db.QueryRow(ctx, updateStockLocation,
+		arg.UnitID,
 		arg.Name,
 		arg.Kind,
 		arg.MinTemp,
@@ -196,6 +250,7 @@ func (q *Queries) UpdateStockLocation(ctx context.Context, arg UpdateStockLocati
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UnitID,
 	)
 	return i, err
 }

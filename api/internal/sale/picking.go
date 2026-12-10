@@ -67,6 +67,10 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 		if err != nil {
 			return err
 		}
+		saleUnit, err := tx.GetSaleUnit(ctx, in.ID) // só os lotes do box da venda
+		if err != nil {
+			return err
+		}
 		// Saldos por produto e linha, compartilhados entre os itens iguais. O
 		// item Select só sai de lote Select; o convencional, de convencional.
 		key := func(pid int64, line string) string { return fmt.Sprintf("%d/%s", pid, line) }
@@ -79,7 +83,7 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 				continue
 			}
 			pid, line := it.ProductID, it.Line
-			rows, err := tx.ListLots(ctx, db.ListLotsParams{OnlyAvailable: true, ProductID: &pid, MaxRows: 200, Line: &line})
+			rows, err := tx.ListLots(ctx, db.ListLotsParams{OnlyAvailable: true, ProductID: &pid, MaxRows: 200, Line: &line, UnitID: &saleUnit})
 			if err != nil {
 				return err
 			}

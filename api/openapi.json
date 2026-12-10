@@ -458,7 +458,8 @@
               "web_order",
               "site_item",
               "card_acquirer",
-              "cash_register"
+              "cash_register",
+              "unit"
             ],
             "type": "string"
           },
@@ -1254,6 +1255,14 @@
               "null"
             ]
           },
+          "unitId": {
+            "description": "The box this counter is in",
+            "format": "int64",
+            "type": "integer"
+          },
+          "unitName": {
+            "type": "string"
+          },
           "version": {
             "format": "int32",
             "type": "integer"
@@ -1261,6 +1270,8 @@
         },
         "required": [
           "id",
+          "unitId",
+          "unitName",
           "name",
           "active",
           "openSessionId",
@@ -2655,6 +2666,12 @@
             "minimum": 1,
             "type": "integer"
           },
+          "unitId": {
+            "description": "The box selling (stock leaves from its lots). Empty = the user's box, or the main one; on update, keep",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "webOrderId": {
             "description": "The customer's web order this sale confirms",
             "format": "int64",
@@ -2782,6 +2799,12 @@
             "maxLength": 60,
             "minLength": 1,
             "type": "string"
+          },
+          "unitId": {
+            "description": "The box (empty = the main box)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -2817,6 +2840,12 @@
             "type": "string"
           },
           "roleId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitId": {
+            "description": "Work box (empty = none: the main box)",
             "format": "int64",
             "minimum": 1,
             "type": "integer"
@@ -2906,6 +2935,13 @@
           },
           "role": {
             "$ref": "#/components/schemas/RoleName"
+          },
+          "unitId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2913,7 +2949,8 @@
           "name",
           "email",
           "role",
-          "permissions"
+          "permissions",
+          "unitId"
         ],
         "type": "object"
       },
@@ -4282,6 +4319,12 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "unitId": {
+            "description": "The box receiving the goods (empty = the user's box, or the main one); lines without a location go to its default location",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -4567,6 +4610,33 @@
           "installments",
           "feePercent",
           "settlementDays"
+        ],
+        "type": "object"
+      },
+      "Fields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Fields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -6286,6 +6356,43 @@
           },
           "items": {
             "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totals": {
+            "description": "Count and amount per status (whole direction, ignoring filters)",
+            "items": {
+              "$ref": "#/components/schemas/StatusTotal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "ListOutputBody11": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody11.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
               "$ref": "#/components/schemas/Sale"
             },
             "type": "array"
@@ -6310,13 +6417,13 @@
         ],
         "type": "object"
       },
-      "ListOutputBody11": {
+      "ListOutputBody12": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/ListOutputBody11.json"
+              "https://example.com/schemas/ListOutputBody12.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -6556,26 +6663,13 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/Check"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "totals": {
-            "description": "Count and amount per status (whole direction, ignoring filters)",
-            "items": {
-              "$ref": "#/components/schemas/StatusTotal"
+              "$ref": "#/components/schemas/Unit"
             },
             "type": "array"
           }
         },
         "required": [
-          "items",
-          "total",
-          "totals"
+          "items"
         ],
         "type": "object"
       },
@@ -6769,6 +6863,12 @@
           "notes": {
             "maxLength": 500,
             "type": "string"
+          },
+          "unitId": {
+            "description": "The box (empty = the main box)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -6982,6 +7082,10 @@
           "supplier": {
             "$ref": "#/components/schemas/StockRef"
           },
+          "unit": {
+            "$ref": "#/components/schemas/StockRef",
+            "description": "The box the lot is in (its location's box)"
+          },
           "unitCost": {
             "description": "Amount in BRL, dot as decimal separator, up to 2 places",
             "examples": [
@@ -7024,6 +7128,7 @@
           "stockUnit",
           "supplier",
           "location",
+          "unit",
           "purchaseMode",
           "receivedOn",
           "weekday",
@@ -7206,6 +7311,10 @@
           "supplier": {
             "$ref": "#/components/schemas/StockRef"
           },
+          "unit": {
+            "$ref": "#/components/schemas/StockRef",
+            "description": "The box the lot is in (its location's box)"
+          },
           "unitCost": {
             "description": "Amount in BRL, dot as decimal separator, up to 2 places",
             "examples": [
@@ -7256,6 +7365,7 @@
           "stockUnit",
           "supplier",
           "location",
+          "unit",
           "purchaseMode",
           "receivedOn",
           "weekday",
@@ -11296,6 +11406,14 @@
             ],
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
+          },
+          "unitId": {
+            "description": "The box that sold",
+            "format": "int64",
+            "type": "integer"
+          },
+          "unitName": {
+            "type": "string"
           }
         },
         "required": [
@@ -11308,6 +11426,8 @@
           "deliveryDate",
           "salesperson",
           "total",
+          "unitId",
+          "unitName",
           "items",
           "soldAt"
         ],
@@ -11492,6 +11612,14 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "unitId": {
+            "description": "The box that sold (stock leaves only from its lots)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "unitName": {
+            "type": "string"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -11504,6 +11632,8 @@
         "required": [
           "id",
           "number",
+          "unitId",
+          "unitName",
           "customer",
           "channel",
           "salespersonId",
@@ -13018,6 +13148,11 @@
               "null"
             ]
           },
+          "unitId": {
+            "description": "The box this location belongs to",
+            "format": "int64",
+            "type": "integer"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -13029,6 +13164,7 @@
         },
         "required": [
           "id",
+          "unitId",
           "name",
           "kind",
           "minTemp",
@@ -14253,6 +14389,73 @@
         ],
         "type": "object"
       },
+      "Unit": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Unit.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isMain": {
+            "description": "The main box (where the server is)",
+            "type": "boolean"
+          },
+          "locations": {
+            "description": "Active stock locations in this box",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lots": {
+            "description": "Lots with balance in this box",
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "examples": [
+              "Box principal"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isMain",
+          "notes",
+          "active",
+          "locations",
+          "lots",
+          "version",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "UnsettleInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -14671,6 +14874,12 @@
             "maxLength": 500,
             "type": "string"
           },
+          "unitId": {
+            "description": "The box (empty = the main box)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "version": {
             "format": "int32",
             "minimum": 1,
@@ -14692,6 +14901,47 @@
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
               "https://example.com/schemas/UpdateInputBody5.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isMain": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "isMain",
+          "active",
+          "version",
+          "name"
+        ],
+        "type": "object"
+      },
+      "UpdateInputBody6": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UpdateInputBody6.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -14774,13 +15024,13 @@
         ],
         "type": "object"
       },
-      "UpdateInputBody6": {
+      "UpdateInputBody7": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/UpdateInputBody6.json"
+              "https://example.com/schemas/UpdateInputBody7.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -14858,6 +15108,12 @@
             "minimum": 1,
             "type": "integer"
           },
+          "unitId": {
+            "description": "The box selling (stock leaves from its lots). Empty = the user's box, or the main one; on update, keep",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "version": {
             "format": "int32",
             "minimum": 1,
@@ -14872,13 +15128,13 @@
         ],
         "type": "object"
       },
-      "UpdateInputBody7": {
+      "UpdateInputBody8": {
         "additionalProperties": false,
         "properties": {
           "$schema": {
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
-              "https://example.com/schemas/UpdateInputBody7.json"
+              "https://example.com/schemas/UpdateInputBody8.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -14946,6 +15202,12 @@
             "maxLength": 60,
             "minLength": 1,
             "type": "string"
+          },
+          "unitId": {
+            "description": "The box (empty = keep)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "version": {
             "format": "int32",
@@ -15037,6 +15299,12 @@
             "minimum": 1,
             "type": "integer"
           },
+          "unitId": {
+            "description": "Work box (empty = none: the main box)",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "version": {
             "format": "int32",
             "minimum": 1,
@@ -15094,6 +15362,14 @@
           "roleName": {
             "type": "string"
           },
+          "unitId": {
+            "description": "Work box: the default of the person's screens (empty = the main box)",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -15110,6 +15386,7 @@
           "email",
           "roleId",
           "roleName",
+          "unitId",
           "active",
           "lastSeenAt",
           "version",
@@ -15858,6 +16135,7 @@
                 "site_item",
                 "card_acquirer",
                 "cash_register",
+                "unit",
                 "all"
               ],
               "type": "string"
@@ -15944,7 +16222,8 @@
                 "web_order",
                 "site_item",
                 "card_acquirer",
-                "cash_register"
+                "cash_register",
+                "unit"
               ],
               "type": "string"
             }
@@ -17234,7 +17513,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutputBody9"
+                  "$ref": "#/components/schemas/ListOutputBody10"
                 }
               }
             },
@@ -17418,7 +17697,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody5"
+                "$ref": "#/components/schemas/UpdateInputBody6"
               }
             }
           },
@@ -22346,7 +22625,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutputBody11"
+                  "$ref": "#/components/schemas/ListOutputBody12"
                 }
               }
             },
@@ -22685,6 +22964,18 @@
         "operationId": "list-sales",
         "parameters": [
           {
+            "description": "Only this box (empty = all)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only this box (empty = all)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
             "explode": false,
             "in": "query",
             "name": "status",
@@ -22766,7 +23057,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutputBody10"
+                  "$ref": "#/components/schemas/ListOutputBody11"
                 }
               }
             },
@@ -22912,7 +23203,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody6"
+                "$ref": "#/components/schemas/UpdateInputBody7"
               }
             }
           },
@@ -23430,7 +23721,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateInputBody7"
+                "$ref": "#/components/schemas/UpdateInputBody8"
               }
             }
           },
@@ -23570,6 +23861,18 @@
             "name": "includeInactive",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Only this box (empty = all)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only this box (empty = all)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -24038,6 +24341,18 @@
       "get": {
         "operationId": "list-lots",
         "parameters": [
+          {
+            "description": "Only lots in this box (empty = all)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only lots in this box (empty = all)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           {
             "explode": false,
             "in": "query",
@@ -24519,6 +24834,18 @@
               "maxLength": 60,
               "type": "string"
             }
+          },
+          {
+            "description": "Only this box (empty = all boxes added up)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only this box (empty = all boxes added up)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -24577,6 +24904,18 @@
             "name": "excludeSaleId",
             "schema": {
               "description": "The sale being edited (its items do not count as reserved)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only this box (empty = all boxes added up)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only this box (empty = all boxes added up)",
               "format": "int64",
               "minimum": 0,
               "type": "integer"
@@ -25167,6 +25506,161 @@
         ],
         "x-permissions": [
           "suppliers.edit"
+        ]
+      }
+    },
+    "/units": {
+      "get": {
+        "operationId": "list-units",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody9"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The company's boxes at CEASA, the main one first",
+        "tags": [
+          "Boxes"
+        ]
+      },
+      "post": {
+        "description": "The box is created with its own stock location (its default).",
+        "operationId": "create-unit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unit"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add a box",
+        "tags": [
+          "Boxes"
+        ],
+        "x-permissions": [
+          "stock_locations.edit"
+        ]
+      }
+    },
+    "/units/{id}": {
+      "put": {
+        "description": "Deactivating needs the box empty: no lot with balance, no sale in progress, no cash session open.",
+        "operationId": "update-unit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInputBody5"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unit"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Rename, mark as main or deactivate a box",
+        "tags": [
+          "Boxes"
+        ],
+        "x-permissions": [
+          "stock_locations.edit"
         ]
       }
     },

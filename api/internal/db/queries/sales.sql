@@ -3,16 +3,16 @@
 UPDATE sale_numbers SET last = last + 1 WHERE id = 1 RETURNING last;
 
 -- name: CreateSale :one
-INSERT INTO sales (number, customer_id, channel, salesperson_id, status, delivery_mode, delivery_date,
+INSERT INTO sales (unit_id, number, customer_id, channel, salesperson_id, status, delivery_mode, delivery_date,
                    payment_term_id, subtotal, discount, total, notes, created_by, delivered_at)
-VALUES (@number, sqlc.narg('customer_id'), @channel, sqlc.narg('salesperson_id'), @status, @delivery_mode,
+VALUES (@unit_id, @number, sqlc.narg('customer_id'), @channel, sqlc.narg('salesperson_id'), @status, @delivery_mode,
         sqlc.narg('delivery_date'), sqlc.narg('payment_term_id'), @subtotal, @discount, @total, sqlc.narg('notes'),
         sqlc.narg('created_by'), CASE WHEN @status::text = 'delivered' THEN now() END)
 RETURNING id;
 
 -- name: UpdateSale :execrows
 UPDATE sales
-SET customer_id = sqlc.narg('customer_id'), channel = @channel, salesperson_id = sqlc.narg('salesperson_id'),
+SET unit_id = @unit_id, customer_id = sqlc.narg('customer_id'), channel = @channel, salesperson_id = sqlc.narg('salesperson_id'),
     delivery_mode = @delivery_mode, delivery_date = sqlc.narg('delivery_date'),
     payment_term_id = sqlc.narg('payment_term_id'), subtotal = @subtotal, discount = @discount, total = @total,
     notes = sqlc.narg('notes'), version = version + 1, updated_at = now()
@@ -29,8 +29,9 @@ WHERE id = @id AND version = @version;
 
 -- name: GetSale :one
 SELECT s.*, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
-       u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name
+       u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name, un.name AS unit_name
 FROM sales s
+JOIN units un ON un.id = s.unit_id
 LEFT JOIN parties p ON p.id = s.customer_id
 LEFT JOIN users u ON u.id = s.salesperson_id
 LEFT JOIN users c ON c.id = s.created_by
@@ -40,12 +41,14 @@ WHERE s.id = @id;
 -- name: ListSales :many
 SELECT s.id, s.number, s.channel, s.status, s.delivery_mode, s.delivery_date, s.total, s.sold_at,
        s.customer_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name,
-       u.name AS salesperson_name,
+       u.name AS salesperson_name, s.unit_id, un.name AS unit_name,
        (SELECT count(*) FROM sale_items i WHERE i.sale_id = s.id)::int AS items
 FROM sales s
+JOIN units un ON un.id = s.unit_id
 LEFT JOIN parties p ON p.id = s.customer_id
 LEFT JOIN users u ON u.id = s.salesperson_id
 WHERE (sqlc.narg('status')::text IS NULL OR s.status = sqlc.narg('status'))
+  AND (sqlc.narg('unit_id')::bigint IS NULL OR s.unit_id = sqlc.narg('unit_id'))
   AND (sqlc.narg('customer_id')::bigint IS NULL OR s.customer_id = sqlc.narg('customer_id'))
   AND (sqlc.narg('sold_from')::date IS NULL OR s.sold_at >= sqlc.narg('sold_from')::date)
   AND (sqlc.narg('sold_to')::date IS NULL OR s.sold_at < sqlc.narg('sold_to')::date + 1)
@@ -60,6 +63,7 @@ SELECT count(*), coalesce(sum(s.total) FILTER (WHERE s.status <> 'cancelled'), 0
 FROM sales s
 LEFT JOIN parties p ON p.id = s.customer_id
 WHERE (sqlc.narg('status')::text IS NULL OR s.status = sqlc.narg('status'))
+  AND (sqlc.narg('unit_id')::bigint IS NULL OR s.unit_id = sqlc.narg('unit_id'))
   AND (sqlc.narg('customer_id')::bigint IS NULL OR s.customer_id = sqlc.narg('customer_id'))
   AND (sqlc.narg('sold_from')::date IS NULL OR s.sold_at >= sqlc.narg('sold_from')::date)
   AND (sqlc.narg('sold_to')::date IS NULL OR s.sold_at < sqlc.narg('sold_to')::date + 1)

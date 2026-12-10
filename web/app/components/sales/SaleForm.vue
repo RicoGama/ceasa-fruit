@@ -35,7 +35,10 @@ let nextKey = 1
 const emptyRow = (): Row => ({ key: nextKey++, product: null, info: null, unit: 'stock', line: 'conventional', quantity: 1, unitPrice: null, discount: null, quotes: [], priceTouched: false, available: null })
 
 const s = props.sale
+// Box que vende: o estoque sai só dos lotes dele (padrão: o box atual).
+const boxes = useUnits()
 const form = reactive({
+  unitId: (s?.unitId ?? boxes.current.value ?? undefined) as number | undefined,
   channel: (s?.channel ?? 'counter') as Channel,
   customerId: s?.customer?.id ?? null as number | null,
   deliveryMode: (s?.deliveryMode ?? 'pickup') as 'pickup' | 'delivery',
@@ -94,11 +97,13 @@ async function changeLine(row: Row, select: boolean) {
 }
 
 // --- Estoque: vende sem estoque, mas avisa ---------------------------------------------
+watch(boxes.current, (v) => { if (!form.unitId) form.unitId = v ?? undefined })
+watch(() => form.unitId, () => { for (const r of rows.value) loadAvailability(r) })
 async function loadAvailability(row: Row) {
   row.available = null
   if (!row.product) return
   const { data } = await api.GET('/stock/products/{id}/availability', {
-    params: { path: { id: row.product.id }, query: { excludeSaleId: props.sale?.id, line: row.line } },
+    params: { path: { id: row.product.id }, query: { excludeSaleId: props.sale?.id, line: row.line, unitId: form.unitId ?? undefined } },
   })
   row.available = data ? Number(data.available) : null
 }
@@ -320,6 +325,7 @@ async function save() {
   if (!form.customerId && !isCounter.value) return void (error.value = 'Escolha o cliente (só a venda de balcão pode ser sem cliente)')
   saving.value = true
   const body = {
+    unitId: form.unitId ?? undefined,
     customerId: form.customerId ?? undefined,
     channel: form.channel,
     deliveryMode: form.deliveryMode,
@@ -382,6 +388,9 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
         <!-- Cliente e entrega -->
         <UPageCard variant="subtle">
           <div class="grid grid-cols-6 gap-3">
+            <UFormField v-if="boxes.multi.value" label="Box" help="O estoque sai deste box" class="col-span-6 sm:col-span-2">
+              <USelect v-model="form.unitId" :items="boxes.items()" class="w-full" data-testid="sale-unit" />
+            </UFormField>
             <UFormField label="Canal" class="col-span-6 sm:col-span-2">
               <USelect v-model="form.channel" :items="Object.entries(saleChannelLabels).map(([value, label]) => ({ value, label }))" class="w-full" data-testid="sale-channel" />
             </UFormField>

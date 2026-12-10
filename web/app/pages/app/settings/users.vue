@@ -70,12 +70,17 @@ const schema = z.object({
   email: z.email('E-mail inválido'),
   roleId: z.number({ error: 'Escolha o papel' }).int().positive('Escolha o papel'),
   active: z.boolean(),
+  unitId: z.number().int().nullable(),
 })
 type Schema = z.output<typeof schema>
 
 const modalOpen = ref(false)
 const editing = ref<User | null>(null) // null = criando
-const form = reactive<Schema>({ name: '', email: '', roleId: 0, active: true })
+const form = reactive<Schema>({ name: '', email: '', roleId: 0, active: true, unitId: null })
+// Box de trabalho: só aparece com mais de um box (0 = sem box fixo).
+const boxes = useUnits()
+const unitItems = computed(() => [{ label: 'Sem box fixo (o principal)', value: 0 }, ...boxes.items()])
+const unitModel = computed({ get: () => form.unitId ?? 0, set: (v: number) => { form.unitId = v || null } })
 // Papel sugerido para usuário novo: Vendedor, se existir.
 const defaultRoleId = () => roles.value?.find(r => r.name === 'Vendedor')?.id ?? 0
 const formRef = useTemplateRef('formRef')
@@ -83,22 +88,23 @@ const saving = ref(false)
 
 function openCreate() {
   editing.value = null
-  Object.assign(form, { name: '', email: '', roleId: defaultRoleId(), active: true })
+  Object.assign(form, { name: '', email: '', roleId: defaultRoleId(), active: true, unitId: null })
   modalOpen.value = true
 }
 
 function openEdit(u: User) {
   editing.value = u
-  Object.assign(form, { name: u.name, email: u.email, roleId: u.roleId, active: u.active })
+  Object.assign(form, { name: u.name, email: u.email, roleId: u.roleId, active: u.active, unitId: u.unitId ?? null })
   modalOpen.value = true
 }
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   saving.value = true
   const { name, email, roleId, active } = event.data
+  const unitId = event.data.unitId ?? undefined
   const { error } = editing.value
-    ? await api.PUT('/users/{id}', { params: { path: { id: editing.value.id } }, body: { name, roleId, active, version: editing.value.version } })
-    : await api.POST('/users', { body: { name, email, roleId } })
+    ? await api.PUT('/users/{id}', { params: { path: { id: editing.value.id } }, body: { name, roleId, active, unitId, version: editing.value.version } })
+    : await api.POST('/users', { body: { name, email, roleId, unitId } })
   saving.value = false
 
   if (error) {
@@ -219,6 +225,9 @@ async function resendInvite(u: User) {
             {{ roleDescription(form.roleId) }}
             <ULink to="/app/settings/roles" class="text-primary">Ver papéis e permissões</ULink>
           </template>
+        </UFormField>
+        <UFormField v-if="boxes.multi.value" label="Box de trabalho" name="unitId" help="Onde a pessoa trabalha: as vendas, o estoque e as entradas dela abrem nesse box.">
+          <USelect v-model="unitModel" :items="unitItems" class="w-full" data-testid="user-unit" />
         </UFormField>
         <UFormField v-if="editing" name="active">
           <USwitch

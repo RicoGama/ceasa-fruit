@@ -20,6 +20,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
 	"github.com/RicoGama/ceasa-fruit/api/internal/receivable"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stock"
+	"github.com/RicoGama/ceasa-fruit/api/internal/unit"
 )
 
 // ---------------------------------------------------------------------------
@@ -44,6 +45,8 @@ type Sale struct {
 	DeliveryDate *string       `json:"deliveryDate" format:"date"`
 	Salesperson  *string       `json:"salesperson"`
 	Total        money.Money   `json:"total"`
+	UnitID       int64         `json:"unitId" doc:"The box that sold"`
+	UnitName     string        `json:"unitName"`
 	Items        int32         `json:"items" doc:"Number of items"`
 	SoldAt       time.Time     `json:"soldAt"`
 }
@@ -99,6 +102,8 @@ type SalePaymentTerm struct {
 type SaleDetail struct {
 	ID            int64             `json:"id"`
 	Number        int64             `json:"number"`
+	UnitID        int64             `json:"unitId" doc:"The box that sold (stock leaves only from its lots)"`
+	UnitName      string            `json:"unitName"`
 	Customer      *SaleCustomer     `json:"customer"`
 	Channel       string            `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
 	SalespersonID *int64            `json:"salespersonId"`
@@ -148,6 +153,7 @@ type SaleInstallmentInput struct {
 
 // SaleFields: os dados da venda (criar e alterar).
 type SaleFields struct {
+	UnitID        int64                  `json:"unitId,omitempty" minimum:"0" doc:"The box selling (stock leaves from its lots). Empty = the user's box, or the main one; on update, keep"`
 	CustomerID    *int64                 `json:"customerId,omitempty" minimum:"1" doc:"Empty = walk-in customer (counter only)"`
 	Channel       string                 `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
 	SalespersonID *int64                 `json:"salespersonId,omitempty" minimum:"1" doc:"Empty = the logged user"`
@@ -253,6 +259,7 @@ type Pick struct {
 }
 
 type listInput struct {
+	UnitID     int64  `query:"unitId" minimum:"0" doc:"Only this box (empty = all)"`
 	Status     string `query:"status" enum:"confirmed,separated,delivered,cancelled"`
 	CustomerID int64  `query:"customerId" minimum:"0"`
 	SoldFrom   string `query:"soldFrom" format:"date"`
@@ -336,7 +343,10 @@ func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) 
 		*p.dst = &d
 	}
 	var status, search *string
-	var customer *int64
+	var customer, unitFilter *int64
+	if in.UnitID > 0 {
+		unitFilter = &in.UnitID
+	}
 	if in.Status != "" {
 		status = &in.Status
 	}
@@ -350,7 +360,7 @@ func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) 
 	out.Body.Items = []Sale{}
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
 		rows, err := tx.ListSales(ctx, db.ListSalesParams{
-			Status: status, CustomerID: customer, SoldFrom: from, SoldTo: to, Search: search,
+			Status: status, CustomerID: customer, SoldFrom: from, SoldTo: to, Search: search, UnitID: unitFilter,
 			MaxRows: in.PageSize, Skip: (in.Page - 1) * in.PageSize,
 		})
 		if err != nil {
@@ -360,10 +370,10 @@ func (h *handler) list(ctx context.Context, in *listInput) (*listOutput, error) 
 			out.Body.Items = append(out.Body.Items, Sale{
 				ID: r.ID, Number: r.Number, Customer: customerRef(r.CustomerID, r.CustomerTradeName, r.CustomerLegalName, nil),
 				Channel: r.Channel, Status: r.Status, DeliveryMode: r.DeliveryMode, DeliveryDate: dateStr(r.DeliveryDate),
-				Salesperson: r.SalespersonName, Total: r.Total, Items: r.Items, SoldAt: r.SoldAt,
+				Salesperson: r.SalespersonName, Total: r.Total, Items: r.Items, SoldAt: r.SoldAt, UnitID: r.UnitID, UnitName: r.UnitName,
 			})
 		}
-		c, err := tx.CountSales(ctx, db.CountSalesParams{Status: status, CustomerID: customer, SoldFrom: from, SoldTo: to, Search: search})
+		c, err := tx.CountSales(ctx, db.CountSalesParams{Status: status, CustomerID: customer, SoldFrom: from, SoldTo: to, Search: search, UnitID: unitFilter})
 		out.Body.Total, out.Body.Sum = c.Count, c.Total
 		return err
 	})
@@ -397,6 +407,13 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 	}
 	var out SaleDetail
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		unitID, err := unit.Resolve(ctx, tx, &f.UnitID)
+		if errors.Is(err, unit.ErrUnknown) {
+			return unit.FieldError("body.unitId", f.UnitID)
+		}
+		if err != nil {
+			return err
+		}
 		p, err := prepare(ctx, tx, &f, nil)
 		if err != nil {
 			return err
@@ -408,7 +425,7 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 			return err
 		}
 		id, err := tx.CreateSale(ctx, db.CreateSaleParams{
-			Number: number, CustomerID: f.CustomerID, Channel: f.Channel, SalespersonID: p.salesperson,
+			UnitID: unitID, Number: number, CustomerID: f.CustomerID, Channel: f.Channel, SalespersonID: p.salesperson,
 			Status: status, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate, PaymentTermID: p.term,
 			Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes, CreatedBy: actor(ctx),
 		})
@@ -463,12 +480,21 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, e
 		if err := invoiceAllows(ctx, tx, in.ID, false); err != nil {
 			return err
 		}
+		unitID := cur.UnitID
+		if f.UnitID > 0 && f.UnitID != cur.UnitID {
+			if unitID, err = unit.Resolve(ctx, tx, &f.UnitID); err != nil {
+				if errors.Is(err, unit.ErrUnknown) {
+					return unit.FieldError("body.unitId", f.UnitID)
+				}
+				return err
+			}
+		}
 		p, err := prepare(ctx, tx, &f, &cur)
 		if err != nil {
 			return err
 		}
 		rows, err := tx.UpdateSale(ctx, db.UpdateSaleParams{
-			ID: in.ID, Version: in.Body.Version, CustomerID: f.CustomerID, Channel: f.Channel,
+			ID: in.ID, UnitID: unitID, Version: in.Body.Version, CustomerID: f.CustomerID, Channel: f.Channel,
 			SalespersonID: p.salesperson, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate,
 			PaymentTermID: p.term, Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes,
 		})
@@ -913,8 +939,9 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 		return SaleDetail{}, err
 	}
 	out := SaleDetail{
-		ID: r.ID, Number: r.Number, Customer: customerRef(r.CustomerID, r.CustomerTradeName, r.CustomerLegalName, r.CustomerDocument),
-		Channel: r.Channel, SalespersonID: r.SalespersonID, Salesperson: r.SalespersonName, Status: r.Status,
+		ID: r.ID, Number: r.Number, UnitID: r.UnitID, UnitName: r.UnitName,
+		Customer: customerRef(r.CustomerID, r.CustomerTradeName, r.CustomerLegalName, r.CustomerDocument),
+		Channel:  r.Channel, SalespersonID: r.SalespersonID, Salesperson: r.SalespersonName, Status: r.Status,
 		DeliveryMode: r.DeliveryMode, DeliveryDate: dateStr(r.DeliveryDate), Subtotal: r.Subtotal, Discount: r.Discount,
 		Total: r.Total, Notes: r.Notes, CancelReason: r.CancelReason, CreatedBy: r.CreatedByName, SoldAt: r.SoldAt,
 		DeliveredAt: r.DeliveredAt, CancelledAt: r.CancelledAt, Actions: Allowed(r.Status),

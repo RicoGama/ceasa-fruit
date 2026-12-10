@@ -7,6 +7,8 @@ import type { InstallmentToReceive } from '~/components/finance/ReceiveDialog.vu
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ saleId: number | null, canEdit: boolean }>()
 
+// Com mais de um box, mostra de qual box é a venda.
+const boxesState = useUnits()
 const api = useApi()
 const toast = useToast()
 
@@ -150,7 +152,7 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
               {{ money(sale.total) }}
             </p>
             <p class="text-sm text-muted">
-              {{ saleChannelLabels[sale.channel] }} · {{ formatDate(sale.soldAt) }}
+              <template v-if="boxesState.multi.value"><span data-testid="sale-unit-name">{{ sale.unitName }}</span> · </template>{{ saleChannelLabels[sale.channel] }} · {{ formatDate(sale.soldAt) }}
               <template v-if="sale.salesperson">
                 · {{ sale.salesperson }}
               </template>

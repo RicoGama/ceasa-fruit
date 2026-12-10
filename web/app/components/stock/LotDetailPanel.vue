@@ -45,7 +45,9 @@ const { data: locations } = await useAsyncData('stock-locations-active', async (
   const { data } = await api.GET('/stock-locations')
   return (data?.items ?? []).filter(l => l.active)
 })
-const locationItems = computed(() => (locations.value ?? []).map(l => ({ value: l.id, label: l.name })))
+// Mudar de local só dentro do box do lote (de um box para outro é transferência).
+const boxesState = useUnits()
+const locationItems = computed(() => (locations.value ?? []).filter(l => !lot.value || l.unitId === lot.value.unit.id).map(l => ({ value: l.id, label: l.name })))
 const reasonItems = Object.entries(lossReasonLabels).map(([value, label]) => ({ value, label }))
 
 function start(a: 'loss' | 'count' | 'move') {
@@ -175,7 +177,9 @@ async function confirmSelect() {
               Local
             </dt>
             <dd class="font-medium text-highlighted">
-              {{ lot.location.name }}
+              {{ lot.location.name }}<template v-if="boxesState.multi.value">
+                · {{ lot.unit.name }}
+              </template>
             </dd>
           </div>
           <div v-if="lot.avgWeightKg">

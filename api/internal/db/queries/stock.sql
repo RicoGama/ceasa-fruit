@@ -43,14 +43,16 @@ RETURNING id;
 SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance,
        l.weight_kg, l.unit_cost, l.version, l.line, l.parent_lot_id,
        pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
-       sl.name AS location_name, e.purchase_mode, e.supplier_id,
+       sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.supplier_id,
        p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
 FROM lots l
 JOIN products pr ON pr.id = l.product_id
 JOIN stock_locations sl ON sl.id = l.location_id
+JOIN units un ON un.id = sl.unit_id
 JOIN stock_entries e ON e.id = l.entry_id
 JOIN parties p ON p.id = e.supplier_id
 WHERE (NOT @only_available::boolean OR l.balance > 0)
+  AND (sqlc.narg('unit_id')::bigint IS NULL OR sl.unit_id = sqlc.narg('unit_id'))
   AND (sqlc.narg('product_id')::bigint IS NULL OR l.product_id = sqlc.narg('product_id'))
   AND (sqlc.narg('location_id')::bigint IS NULL OR l.location_id = sqlc.narg('location_id'))
   AND (sqlc.narg('entry_id')::bigint IS NULL OR l.entry_id = sqlc.narg('entry_id'))
@@ -64,11 +66,12 @@ LIMIT sqlc.arg('max_rows')::int;
 
 -- name: GetLot :one
 SELECT l.*, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
-       sl.name AS location_name, e.purchase_mode, e.consignment_commission, e.supplier_id, e.document_number,
-       p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
+       sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.consignment_commission, e.supplier_id,
+       e.document_number, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
 FROM lots l
 JOIN products pr ON pr.id = l.product_id
 JOIN stock_locations sl ON sl.id = l.location_id
+JOIN units un ON un.id = sl.unit_id
 JOIN stock_entries e ON e.id = l.entry_id
 JOIN parties p ON p.id = e.supplier_id
 WHERE l.id = @id;
@@ -76,9 +79,11 @@ WHERE l.id = @id;
 -- name: LockProductLots :many
 -- Trava os lotes com saldo de um produto numa linha (o item convencional sai
 -- de lote convencional; o Select, de lote Select), sempre na ordem do id
--- (assim duas separações ao mesmo tempo não se travam uma à outra).
+-- (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
+-- lotes do box da venda.
 SELECT id, balance, received_on, expires_on, location_id
 FROM lots WHERE product_id = @product_id AND balance > 0 AND line = @line
+  AND location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = @unit_id)
 ORDER BY id
 FOR UPDATE;
 
@@ -113,7 +118,8 @@ ORDER BY m.created_at, m.id;
 
 -- name: StockByProduct :many
 -- Saldo de cada produto ativo, o lote mais antigo, o que vence primeiro e o
--- que já está prometido em pedidos confirmados (ainda sem baixa).
+-- que já está prometido em pedidos confirmados (ainda sem baixa). unit_id
+-- vazio = todos os boxes somados.
 SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days, pr.select_eligible,
        coalesce(sum(l.balance) FILTER (WHERE l.line = 'conventional'), 0)::quantity_amount AS balance,
        coalesce(sum(l.balance) FILTER (WHERE l.line = 'select'), 0)::quantity_amount AS select_balance,
@@ -121,11 +127,15 @@ SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shel
        coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
        coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = pr.id AND i.line = 'conventional' AND s.status = 'confirmed'), 0)::quantity_amount AS reserved,
+                 WHERE i.product_id = pr.id AND i.line = 'conventional' AND s.status = 'confirmed'
+                   AND (sqlc.narg('unit_id')::bigint IS NULL OR s.unit_id = sqlc.narg('unit_id'))), 0)::quantity_amount AS reserved,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
-                 WHERE i.product_id = pr.id AND i.line = 'select' AND s.status = 'confirmed'), 0)::quantity_amount AS select_reserved
+                 WHERE i.product_id = pr.id AND i.line = 'select' AND s.status = 'confirmed'
+                   AND (sqlc.narg('unit_id')::bigint IS NULL OR s.unit_id = sqlc.narg('unit_id'))), 0)::quantity_amount AS select_reserved
 FROM products pr
 LEFT JOIN lots l ON l.product_id = pr.id AND l.balance > 0
+  AND (sqlc.narg('unit_id')::bigint IS NULL
+       OR l.location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = sqlc.narg('unit_id')))
 WHERE pr.active
   AND (sqlc.narg('search')::text IS NULL
        OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(pr.grade, '')) ILIKE '%' || like_escape(unaccent(sqlc.narg('search'))) || '%')
@@ -133,10 +143,15 @@ GROUP BY pr.id
 ORDER BY (count(l.id) = 0), min(l.expires_on) NULLS LAST, lower(pr.name);
 
 -- name: ProductAvailability :one
+-- unit_id vazio = todos os boxes somados.
 SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = sqlc.arg('product_id')::bigint AND l.balance > 0
-                    AND l.line = sqlc.arg('line')::text), 0)::quantity_amount AS balance,
+                    AND l.line = sqlc.arg('line')::text
+                    AND (sqlc.narg('unit_id')::bigint IS NULL
+                         OR l.location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = sqlc.narg('unit_id')))),
+                0)::quantity_amount AS balance,
        coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales s ON s.id = i.sale_id
                  WHERE i.product_id = sqlc.arg('product_id')::bigint AND i.line = sqlc.arg('line')::text AND s.status = 'confirmed'
+                   AND (sqlc.narg('unit_id')::bigint IS NULL OR s.unit_id = sqlc.narg('unit_id'))
                    AND s.id IS DISTINCT FROM sqlc.narg('exclude_sale_id')::bigint), 0)::quantity_amount AS reserved;
 
 -- Baixa da venda ---------------------------------------------------------------------
@@ -234,3 +249,9 @@ SELECT id, balance FROM lots WHERE parent_lot_id = @parent_lot_id;
 -- name: GetLotLine :one
 -- De que produto e linha é um lote (sem travar: só para a mensagem de erro).
 SELECT product_id, line FROM lots WHERE id = @id;
+
+-- name: GetSaleUnit :one
+SELECT unit_id FROM sales WHERE id = @id;
+
+-- name: GetLocationUnit :one
+SELECT unit_id FROM stock_locations WHERE id = @id;

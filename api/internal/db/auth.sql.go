@@ -73,7 +73,7 @@ const createUser = `-- name: CreateUser :one
 
 INSERT INTO users (name, email, password_hash, role_id)
 VALUES ($1, $2, $3, $4)
-RETURNING id, name, email, password_hash, active, created_at, updated_at, version, role_id
+RETURNING id, name, email, password_hash, active, created_at, updated_at, version, role_id, unit_id
 `
 
 type CreateUserParams struct {
@@ -102,6 +102,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.UpdatedAt,
 		&i.Version,
 		&i.RoleID,
+		&i.UnitID,
 	)
 	return i, err
 }
@@ -146,7 +147,7 @@ func (q *Queries) EndUserSessions(ctx context.Context, arg EndUserSessionsParams
 }
 
 const getSession = `-- name: GetSession :one
-SELECT u.id AS user_id, u.name AS user_name, u.email AS user_email,
+SELECT u.id AS user_id, u.name AS user_name, u.email AS user_email, u.unit_id AS user_unit_id,
        r.id AS role_id, r.key AS role_key, r.name AS role_name,
        s.access_log_id, a.last_seen_at,
        ARRAY(SELECT rp.permission FROM role_permissions rp
@@ -164,6 +165,7 @@ type GetSessionRow struct {
 	UserID      int64
 	UserName    string
 	UserEmail   string
+	UserUnitID  *int64
 	RoleID      int64
 	RoleKey     *string
 	RoleName    string
@@ -181,6 +183,7 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 		&i.UserID,
 		&i.UserName,
 		&i.UserEmail,
+		&i.UserUnitID,
 		&i.RoleID,
 		&i.RoleKey,
 		&i.RoleName,
@@ -192,7 +195,7 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, name, email, password_hash, active, created_at, updated_at, version, role_id FROM users
+SELECT id, name, email, password_hash, active, created_at, updated_at, version, role_id, unit_id FROM users
 WHERE email = $1
 `
 
@@ -209,6 +212,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.UpdatedAt,
 		&i.Version,
 		&i.RoleID,
+		&i.UnitID,
 	)
 	return i, err
 }

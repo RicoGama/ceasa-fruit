@@ -16,7 +16,7 @@ VALUES (@token_hash, @user_id, @expires_at, @access_log_id);
 -- Carrega o que uma requisição autenticada precisa numa consulta só,
 -- inclusive as permissões do papel: mudar um papel vale na próxima requisição.
 -- name: GetSession :one
-SELECT u.id AS user_id, u.name AS user_name, u.email AS user_email,
+SELECT u.id AS user_id, u.name AS user_name, u.email AS user_email, u.unit_id AS user_unit_id,
        r.id AS role_id, r.key AS role_key, r.name AS role_name,
        s.access_log_id, a.last_seen_at,
        ARRAY(SELECT rp.permission FROM role_permissions rp

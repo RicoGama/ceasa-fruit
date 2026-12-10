@@ -2249,6 +2249,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The company's boxes at CEASA, the main one first */
+        get: operations["list-units"];
+        put?: never;
+        /**
+         * Add a box
+         * @description The box is created with its own stock location (its default).
+         */
+        post: operations["create-unit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/units/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename, mark as main or deactivate a box
+         * @description Deactivating needs the box empty: no lot with balance, no sale in progress, no cash session open.
+         */
+        put: operations["update-unit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -2552,7 +2593,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2837,6 +2878,12 @@ export interface components {
             openSessionId: number | null;
             /** @description Who has the cash session open */
             openUserName: string | null;
+            /**
+             * Format: int64
+             * @description The box this counter is in
+             */
+            unitId: number;
+            unitName: string;
             /** Format: int32 */
             version: number;
         };
@@ -3372,6 +3419,11 @@ export interface components {
             salespersonId?: number;
             /**
              * Format: int64
+             * @description The box selling (stock leaves from its lots). Empty = the user's box, or the main one; on update, keep
+             */
+            unitId?: number;
+            /**
+             * Format: int64
              * @description The customer's web order this sale confirms
              */
             webOrderId?: number;
@@ -3421,6 +3473,11 @@ export interface components {
              */
             readonly $schema?: string;
             name: string;
+            /**
+             * Format: int64
+             * @description The box (empty = the main box)
+             */
+            unitId?: number;
         };
         CreateUserInputBody: {
             /**
@@ -3435,6 +3492,11 @@ export interface components {
             password?: string;
             /** Format: int64 */
             roleId: number;
+            /**
+             * Format: int64
+             * @description Work box (empty = none: the main box)
+             */
+            unitId?: number;
         };
         CurrentOutputBody: {
             /**
@@ -3453,6 +3515,8 @@ export interface components {
             name: string;
             permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
+            /** Format: int64 */
+            unitId: number | null;
         };
         Customer: {
             /**
@@ -3949,6 +4013,11 @@ export interface components {
             receivedOn?: string;
             /** Format: int64 */
             supplierId: number;
+            /**
+             * Format: int64
+             * @description The box receiving the goods (empty = the user's box, or the main one); lines without a location go to its default location
+             */
+            unitId?: number;
         };
         ErrorDetail: {
             /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
@@ -4074,6 +4143,16 @@ export interface components {
              * @description D+N: calendar days until the money arrives (installments without anticipation: the first one)
              */
             settlementDays: number;
+        };
+        Fields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Fields.json
+             */
+            readonly $schema?: string;
+            name: string;
+            notes?: string;
         };
         FinancialInstitution: {
             /**
@@ -4685,6 +4764,19 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody10.json
              */
             readonly $schema?: string;
+            items: components["schemas"]["Check"][];
+            /** Format: int64 */
+            total: number;
+            /** @description Count and amount per status (whole direction, ignoring filters) */
+            totals: components["schemas"]["StatusTotal"][];
+        };
+        ListOutputBody11: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody11.json
+             */
+            readonly $schema?: string;
             items: components["schemas"]["Sale"][];
             /**
              * @description Sum of the filtered sales, cancelled ones excluded
@@ -4694,11 +4786,11 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
-        ListOutputBody11: {
+        ListOutputBody12: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListOutputBody11.json
+             * @example https://example.com/schemas/ListOutputBody12.json
              */
             readonly $schema?: string;
             items: components["schemas"]["Receivable"][];
@@ -4789,11 +4881,7 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody9.json
              */
             readonly $schema?: string;
-            items: components["schemas"]["Check"][];
-            /** Format: int64 */
-            total: number;
-            /** @description Count and amount per status (whole direction, ignoring filters) */
-            totals: components["schemas"]["StatusTotal"][];
+            items: components["schemas"]["Unit"][];
         };
         ListSuppliersOutputBody: {
             /**
@@ -4871,6 +4959,11 @@ export interface components {
             minTemp?: string;
             name: string;
             notes?: string;
+            /**
+             * Format: int64
+             * @description The box (empty = the main box)
+             */
+            unitId?: number;
         };
         LocationInputBody: {
             /**
@@ -4961,6 +5054,8 @@ export interface components {
             state: "ok" | "attention" | "critical" | "expired";
             stockUnit: string;
             supplier: components["schemas"]["StockRef"];
+            /** @description The box the lot is in (its location's box) */
+            unit: components["schemas"]["StockRef"];
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -5051,6 +5146,8 @@ export interface components {
             state: "ok" | "attention" | "critical" | "expired";
             stockUnit: string;
             supplier: components["schemas"]["StockRef"];
+            /** @description The box the lot is in (its location's box) */
+            unit: components["schemas"]["StockRef"];
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
@@ -6485,6 +6582,12 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+            /**
+             * Format: int64
+             * @description The box that sold
+             */
+            unitId: number;
+            unitName: string;
         };
         SaleCustomer: {
             document: string | null;
@@ -6546,6 +6649,12 @@ export interface components {
              * @example 1234.56
              */
             total: string;
+            /**
+             * Format: int64
+             * @description The box that sold (stock leaves only from its lots)
+             */
+            unitId: number;
+            unitName: string;
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -7122,6 +7231,11 @@ export interface components {
             /** @example Câmara 1 */
             name: string;
             notes: string | null;
+            /**
+             * Format: int64
+             * @description The box this location belongs to
+             */
+            unitId: number;
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -7532,6 +7646,36 @@ export interface components {
             /** Format: date-time */
             t: string;
         };
+        Unit: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Unit.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            /** Format: int64 */
+            id: number;
+            /** @description The main box (where the server is) */
+            isMain: boolean;
+            /**
+             * Format: int32
+             * @description Active stock locations in this box
+             */
+            locations: number;
+            /**
+             * Format: int32
+             * @description Lots with balance in this box
+             */
+            lots: number;
+            /** @example Box principal */
+            name: string;
+            notes: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+        };
         UnsettleInputBody: {
             /**
              * Format: uri
@@ -7690,6 +7834,11 @@ export interface components {
             minTemp?: string;
             name: string;
             notes?: string;
+            /**
+             * Format: int64
+             * @description The box (empty = the main box)
+             */
+            unitId?: number;
             /** Format: int32 */
             version: number;
         };
@@ -7698,6 +7847,20 @@ export interface components {
              * Format: uri
              * @description A URL to the JSON Schema for this object.
              * @example https://example.com/schemas/UpdateInputBody5.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            isMain: boolean;
+            name: string;
+            notes?: string;
+            /** Format: int32 */
+            version: number;
+        };
+        UpdateInputBody6: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateInputBody6.json
              */
             readonly $schema?: string;
             /** @description Account with check digit, e.g. 12345-6 */
@@ -7733,11 +7896,11 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody6: {
+        UpdateInputBody7: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody6.json
+             * @example https://example.com/schemas/UpdateInputBody7.json
              */
             readonly $schema?: string;
             /** @enum {string} */
@@ -7773,14 +7936,19 @@ export interface components {
              * @description Empty = the logged user
              */
             salespersonId?: number;
+            /**
+             * Format: int64
+             * @description The box selling (stock leaves from its lots). Empty = the user's box, or the main one; on update, keep
+             */
+            unitId?: number;
             /** Format: int32 */
             version: number;
         };
-        UpdateInputBody7: {
+        UpdateInputBody8: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateInputBody7.json
+             * @example https://example.com/schemas/UpdateInputBody8.json
              */
             readonly $schema?: string;
             /** @description Shown on the site (empty = true) */
@@ -7805,6 +7973,11 @@ export interface components {
             readonly $schema?: string;
             active: boolean;
             name: string;
+            /**
+             * Format: int64
+             * @description The box (empty = keep)
+             */
+            unitId?: number;
             /** Format: int32 */
             version: number;
         };
@@ -7839,6 +8012,11 @@ export interface components {
             name: string;
             /** Format: int64 */
             roleId: number;
+            /**
+             * Format: int64
+             * @description Work box (empty = none: the main box)
+             */
+            unitId?: number;
             /** Format: int32 */
             version: number;
         };
@@ -7861,6 +8039,11 @@ export interface components {
             /** Format: int64 */
             roleId: number;
             roleName: string;
+            /**
+             * Format: int64
+             * @description Work box: the default of the person's screens (empty = the main box)
+             */
+            unitId: number | null;
             /** Format: date-time */
             updatedAt: string;
             /**
@@ -8127,7 +8310,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "all";
                 before?: number;
             };
             header?: never;
@@ -8164,7 +8347,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit";
                 entityId: number;
             };
             cookie?: never;
@@ -8903,7 +9086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody9"];
+                    "application/json": components["schemas"]["ListOutputBody10"];
                 };
             };
             /** @description Error */
@@ -9021,7 +9204,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody5"];
+                "application/json": components["schemas"]["UpdateInputBody6"];
             };
         };
         responses: {
@@ -11978,7 +12161,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody11"];
+                    "application/json": components["schemas"]["ListOutputBody12"];
                 };
             };
             /** @description Error */
@@ -12188,6 +12371,8 @@ export interface operations {
     "list-sales": {
         parameters: {
             query?: {
+                /** @description Only this box (empty = all) */
+                unitId?: number;
                 status?: "confirmed" | "separated" | "delivered" | "cancelled";
                 customerId?: number;
                 soldFrom?: string;
@@ -12209,7 +12394,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody10"];
+                    "application/json": components["schemas"]["ListOutputBody11"];
                 };
             };
             /** @description Error */
@@ -12298,7 +12483,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody6"];
+                "application/json": components["schemas"]["UpdateInputBody7"];
             };
         };
         responses: {
@@ -12624,7 +12809,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateInputBody7"];
+                "application/json": components["schemas"]["UpdateInputBody8"];
             };
         };
         responses: {
@@ -12714,6 +12899,8 @@ export interface operations {
         parameters: {
             query?: {
                 includeInactive?: boolean;
+                /** @description Only this box (empty = all) */
+                unitId?: number;
             };
             header?: never;
             path?: never;
@@ -13029,6 +13216,8 @@ export interface operations {
     "list-lots": {
         parameters: {
             query?: {
+                /** @description Only lots in this box (empty = all) */
+                unitId?: number;
                 productId?: number;
                 locationId?: number;
                 entryId?: number;
@@ -13277,6 +13466,8 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string;
+                /** @description Only this box (empty = all boxes added up) */
+                unitId?: number;
             };
             header?: never;
             path?: never;
@@ -13309,6 +13500,8 @@ export interface operations {
             query?: {
                 /** @description The sale being edited (its items do not count as reserved) */
                 excludeSaleId?: number;
+                /** @description Only this box (empty = all boxes added up) */
+                unitId?: number;
                 /** @description Conventional or Faisão Select stock */
                 line?: "conventional" | "select";
             };
@@ -13625,6 +13818,105 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-units": {
+        parameters: {
+            query?: {
+                includeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody9"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Fields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-unit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInputBody5"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unit"];
+                };
             };
             /** @description Error */
             default: {

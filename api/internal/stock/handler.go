@@ -17,6 +17,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
+	"github.com/RicoGama/ceasa-fruit/api/internal/unit"
 )
 
 // ---------------------------------------------------------------------------
@@ -38,6 +39,7 @@ type Lot struct {
 	StockUnit    string             `json:"stockUnit"`
 	Supplier     StockRef           `json:"supplier"`
 	Location     StockRef           `json:"location"`
+	Unit         StockRef           `json:"unit" doc:"The box the lot is in (its location's box)"`
 	PurchaseMode string             `json:"purchaseMode" enum:"direct,consignment"`
 	ReceivedOn   string             `json:"receivedOn" format:"date"`
 	Weekday      string             `json:"weekday" enum:"sunday,monday,tuesday,wednesday,thursday,friday,saturday" doc:"Day of the entry: the label color"`
@@ -144,6 +146,7 @@ type entryInput struct {
 		ConsignmentCommission *money.Percent        `json:"consignmentCommission,omitempty" doc:"Consignment: empty = the supplier's"`
 		DocumentNumber        *string               `json:"documentNumber,omitempty" maxLength:"60"`
 		Notes                 *string               `json:"notes,omitempty" maxLength:"500"`
+		UnitID                int64                 `json:"unitId,omitempty" minimum:"0" doc:"The box receiving the goods (empty = the user's box, or the main one); lines without a location go to its default location"`
 		Lines                 []StockEntryLineInput `json:"lines" minItems:"1" maxItems:"100"`
 	}
 }
@@ -165,6 +168,7 @@ type entriesOutput struct {
 }
 
 type lotsInput struct {
+	UnitID     int64  `query:"unitId" minimum:"0" doc:"Only lots in this box (empty = all)"`
 	ProductID  int64  `query:"productId" minimum:"0"`
 	LocationID int64  `query:"locationId" minimum:"0"`
 	EntryID    int64  `query:"entryId" minimum:"0"`
@@ -184,6 +188,7 @@ type lotOutput struct{ Body LotDetail }
 
 type productsInput struct {
 	Search string `query:"search" maxLength:"60"`
+	UnitID int64  `query:"unitId" minimum:"0" doc:"Only this box (empty = all boxes added up)"`
 }
 
 type productsOutput struct {
@@ -195,6 +200,7 @@ type productsOutput struct {
 type availabilityInput struct {
 	ID            int64  `path:"id"`
 	ExcludeSaleID int64  `query:"excludeSaleId" minimum:"0" doc:"The sale being edited (its items do not count as reserved)"`
+	UnitID        int64  `query:"unitId" minimum:"0" doc:"Only this box (empty = all boxes added up)"`
 	Line          string `query:"line" enum:"conventional,select" default:"conventional" doc:"Conventional or Faisão Select stock"`
 }
 
@@ -299,7 +305,7 @@ func (h *handler) products(ctx context.Context, in *productsInput) (*productsOut
 	out := &productsOutput{}
 	out.Body.Items = []ProductStock{}
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		rows, err := tx.StockByProduct(ctx, search)
+		rows, err := tx.StockByProduct(ctx, db.StockByProductParams{Search: search, UnitID: optID(in.UnitID)})
 		for _, r := range rows {
 			ps := ProductStock{
 				Product: StockRef{ID: r.ID, Name: productName(r.Name, r.Variety, r.Grade)}, Category: r.Category, StockUnit: r.StockUnit,
@@ -333,7 +339,8 @@ func (h *handler) availability(ctx context.Context, in *availabilityInput) (*ava
 	}
 	out := &availabilityOutput{}
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		a, err := tx.ProductAvailability(ctx, db.ProductAvailabilityParams{ProductID: in.ID, Line: in.Line, ExcludeSaleID: exclude})
+		a, err := tx.ProductAvailability(ctx, db.ProductAvailabilityParams{ProductID: in.ID, Line: in.Line, ExcludeSaleID: exclude,
+			UnitID: optID(in.UnitID)})
 		out.Body.Balance, out.Body.Reserved, out.Body.Available = a.Balance, a.Reserved, a.Balance.Sub(a.Reserved)
 		return err
 	})
@@ -360,7 +367,7 @@ func (h *handler) lots(ctx context.Context, in *lotsInput) (*lotsOutput, error) 
 	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
 		rows, err := tx.ListLots(ctx, db.ListLotsParams{
 			OnlyAvailable: !in.All, ProductID: opt(in.ProductID), LocationID: opt(in.LocationID), EntryID: opt(in.EntryID),
-			Search: search, MaxRows: in.Limit, Line: optLine(in.Line),
+			Search: search, MaxRows: in.Limit, Line: optLine(in.Line), UnitID: opt(in.UnitID),
 		})
 		for _, r := range rows {
 			out.Body.Items = append(out.Body.Items, fromListRow(r, today))
@@ -423,6 +430,13 @@ func (h *handler) move(ctx context.Context, in *locationInput) (*lotOutput, erro
 		}
 		if err != nil {
 			return err
+		}
+		cur, err := tx.GetLot(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if cur.UnitID != loc.UnitID {
+			return huma.Error409Conflict("the location is in another box: goods change box by a transfer")
 		}
 		n, err := tx.SetLotLocation(ctx, db.SetLotLocationParams{ID: in.ID, LocationID: loc.ID, Version: in.Body.Version})
 		if err != nil {
@@ -544,13 +558,20 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 		if commission != nil && !commission.Between(0, money.PercentFromInt(100)) {
 			return fieldError("body.consignmentCommission", "must be between 0 and 100", *commission)
 		}
-		// Local padrão para as linhas sem local.
-		var defaultLoc *int64
-		locs, err := tx.ListStockLocations(ctx, false)
+		// O box que recebe e o local padrão dele para as linhas sem local.
+		unitID, err := unit.Resolve(ctx, tx, &b.UnitID)
+		if errors.Is(err, unit.ErrUnknown) {
+			return unit.FieldError("body.unitId", b.UnitID)
+		}
 		if err != nil {
 			return err
 		}
-		active := map[int64]bool{}
+		var defaultLoc *int64
+		locs, err := tx.ListStockLocations(ctx, db.ListStockLocationsParams{UnitID: &unitID})
+		if err != nil {
+			return err
+		}
+		active := map[int64]bool{} // só os locais deste box
 		for _, l := range locs {
 			active[l.ID] = true
 			if l.IsDefault {
@@ -588,7 +609,7 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 				location = defaultLoc
 			}
 			if location == nil || !active[*location] {
-				return fieldError(loc+"locationId", "stock location not found", location)
+				return fieldError(loc+"locationId", "stock location not found in this box", location)
 			}
 			var expires *time.Time
 			if p.ShelfLifeDays != nil {
@@ -651,6 +672,7 @@ func loadLot(ctx context.Context, tx postgres.Tx, id int64) (LotDetail, error) {
 		r.SupplierID, partyName(r.SupplierTradeName, r.SupplierLegalName), r.LocationID, r.LocationName, r.PurchaseMode,
 		r.ReceivedOn, r.ExpiresOn, r.Quantity, r.Balance, r.WeightKg, r.UnitCost, r.Version, price.Today())
 	setLine(&lot, r.Line, r.ParentLotID)
+	lot.Unit = StockRef{ID: r.UnitID, Name: r.UnitName}
 	out := LotDetail{Lot: lot, ConsignmentCommission: r.ConsignmentCommission, DocumentNumber: r.DocumentNumber, Notes: r.Notes, Movements: []StockMovement{}}
 	if err := loadSelect(ctx, tx, &out); err != nil {
 		return LotDetail{}, err
@@ -673,7 +695,16 @@ func fromListRow(r db.ListLotsRow, today time.Time) Lot {
 		r.SupplierID, partyName(r.SupplierTradeName, r.SupplierLegalName), r.LocationID, r.LocationName, r.PurchaseMode,
 		r.ReceivedOn, r.ExpiresOn, r.Quantity, r.Balance, r.WeightKg, r.UnitCost, r.Version, today)
 	setLine(&l, r.Line, r.ParentLotID)
+	l.Unit = StockRef{ID: r.UnitID, Name: r.UnitName}
 	return l
+}
+
+// optID: 0 = sem filtro.
+func optID(v int64) *int64 {
+	if v > 0 {
+		return &v
+	}
+	return nil
 }
 
 func buildLot(id, entryID, productID int64, product, stockUnit string, supplierID int64, supplier string, locationID int64,

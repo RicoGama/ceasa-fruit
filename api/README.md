@@ -933,7 +933,35 @@ Lançamento errado é cancelado com o motivo, nunca apagado. Ver: `stock.view`
   tabela especial é sempre "% sobre o dia" ou preço combinado. As duas formas
   já funcionam.
 
-## Locais de estoque
+## Boxes (unidades)
+
+`internal/unit` (migration `00045`). A empresa opera em mais de um box da
+CEASA, cada um no seu pavilhão. **Um servidor só**, no box principal; o outro
+box acessa pela internet (como já era com o sistema antigo).
+
+- **Cada box tem os seus locais de estoque, balcões e vendas.** O lote está
+  num local e o local é de um box: o saldo do box é a soma dos lotes dos
+  locais dele (`stock_locations.unit_id`; o lote não guarda o box).
+- **A venda é de um box** (`sales.unit_id`) e **só baixa lotes do box dela**
+  (`LockProductLots` filtra pelo box; o lote lido na etiqueta de outro box é
+  recusado). A reserva (disponível = saldo − pedidos confirmados) também é por
+  box. O gestor vê cada box ou todos somados (`unitId` vazio nas consultas).
+- **Mudar o lote de local** só dentro do box; de um box para outro é
+  transferência (próxima parte). Local com estoque não muda de box.
+- **Box de trabalho** do usuário (`users.unit_id`, vai na sessão e no
+  `/auth/me`): o padrão das telas dele. `unit.Resolve`: o box pedido, senão o
+  de trabalho, senão o principal.
+- **Box novo** nasce com o local "Box" (o padrão dele). Um local padrão por
+  box; nomes de local e de balcão se repetem entre boxes. Sempre há um box
+  principal; desativar só box vazio (sem lote com saldo, venda em andamento
+  ou caixa aberto).
+- **Telas:** o cartão da empresa no topo do menu mostra o box atual e, com
+  mais de um, troca de box (a escolha fica no navegador). Estoque, entrada,
+  venda, lista de vendas e caixa abrem no box atual; com um box só, a escolha
+  some e tudo funciona como antes.
+- **Ainda não:** transferência entre boxes (com conferência na chegada e, se
+  a inscrição estadual for diferente, nota fiscal) e pallets por box.
+
 
 `internal/stocklocation`: o box, as câmaras frias, um depósito (migration `00020`).
 

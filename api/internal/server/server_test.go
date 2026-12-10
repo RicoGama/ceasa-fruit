@@ -131,6 +131,8 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		// locais de estoque: entrada e saída de mercadoria escolhem um
 		"list-stock-locations": true,
 		"get-stock-location":   true,
+		// boxes: as telas escolhem um (venda, entrada, estoque)
+		"list-units": true,
 		// tabelas de preço: o cadastro de cliente escolhe uma
 		"list-price-tables": true,
 		"get-price-table":   true,

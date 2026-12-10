@@ -279,12 +279,13 @@ WHERE id = 1;
 
 -- name: ListCashRegisters :many
 -- Com quem está com o caixa aberto em cada um.
-SELECT cr.*, cs.id AS open_session_id, u.name AS open_user_name
+SELECT cr.*, cs.id AS open_session_id, u.name AS open_user_name, un.name AS unit_name
 FROM cash_registers cr
+JOIN units un ON un.id = cr.unit_id
 LEFT JOIN cash_sessions cs ON cs.register_id = cr.id AND cs.closed_at IS NULL
 LEFT JOIN users u ON u.id = cs.user_id
 WHERE (NOT sqlc.arg('active_only')::boolean OR cr.active)
-ORDER BY cr.active DESC, lower(cr.name);
+ORDER BY cr.active DESC, un.is_main DESC, lower(un.name), lower(cr.name);
 
 -- name: GetCashRegister :one
 SELECT * FROM cash_registers WHERE id = @id;
@@ -293,10 +294,10 @@ SELECT * FROM cash_registers WHERE id = @id;
 SELECT count(*) FROM cash_registers WHERE active;
 
 -- name: CreateCashRegister :one
-INSERT INTO cash_registers (name) VALUES (@name) RETURNING id;
+INSERT INTO cash_registers (unit_id, name) VALUES (@unit_id, @name) RETURNING id;
 
 -- name: UpdateCashRegister :execrows
-UPDATE cash_registers SET name = @name, active = @active, version = version + 1, updated_at = now()
+UPDATE cash_registers SET unit_id = @unit_id, name = @name, active = @active, version = version + 1, updated_at = now()
 WHERE id = @id AND version = @version;
 
 -- name: AuditCashRegisterNames :many

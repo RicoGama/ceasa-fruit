@@ -38,6 +38,8 @@ type CurrentUser struct {
 	// O front usa para mostrar ou esconder menus e botões; quem barra de
 	// verdade é a API.
 	Permissions []Permission `json:"permissions"`
+	// Box de trabalho: o padrão das telas (vazio = o principal).
+	UnitID *int64 `json:"unitId"`
 }
 
 // RoleName é o papel do usuário, resumido.
@@ -51,7 +53,7 @@ func currentUser(s *Session) CurrentUser {
 	return CurrentUser{
 		ID: s.UserID, Name: s.UserName, Email: s.UserEmail,
 		Role:        RoleName{ID: s.RoleID, Name: s.RoleName, IsAdmin: s.IsAdmin()},
-		Permissions: s.EffectivePermissions(),
+		Permissions: s.EffectivePermissions(), UnitID: s.UnitID,
 	}
 }
 

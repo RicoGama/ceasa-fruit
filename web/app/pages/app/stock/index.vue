@@ -6,7 +6,8 @@ useHead({ title: 'Estoque por lote · CEASA Fruit' })
 
 // Estoque por lote (api/internal/stock). "Por produto": quanto tem de cada um
 // e o lote mais antigo. "Lotes": cada pilha, com a cor do dia, o local e a
-// validade. Ler a etiqueta (L123) abre o lote.
+// validade. Ler a etiqueta (L123) abre o lote. Com mais de um box, abre no
+// box atual (topo do menu) e dá para ver outro ou todos somados.
 
 const api = useApi()
 const auth = useAuthStore()
@@ -22,27 +23,35 @@ watch(search, (v) => {
   timer = setTimeout(() => { debounced.value = v.trim() }, 250)
 })
 onScopeDispose(() => clearTimeout(timer))
+const boxes = useUnits()
+// 0 = todos os boxes somados.
+const unitFilter = ref<number>(boxes.current.value ?? 0)
+watch(boxes.current, (v) => { unitFilter.value = v ?? 0 })
+const unitQuery = computed(() => boxes.multi.value && unitFilter.value ? unitFilter.value : undefined)
 const productId = ref<number | undefined>(undefined)
 const locationId = ref<number | undefined>(undefined)
 const showEmpty = ref(false)
 
 const { data: products, refresh: refreshProducts, pending: pendingProducts } = await useAsyncData('stock-products', async () => {
-  const { data } = await api.GET('/stock/products', { params: { query: { search: tab.value === 'products' ? debounced.value || undefined : undefined } } })
+  const { data } = await api.GET('/stock/products', { params: { query: { search: tab.value === 'products' ? debounced.value || undefined : undefined, unitId: unitQuery.value } } })
   return (data?.items ?? []) as ProductStock[]
-}, { watch: [debounced, tab] })
+}, { watch: [debounced, tab, unitQuery] })
 const { data: lots, refresh: refreshLots, pending: pendingLots } = await useAsyncData('stock-lots', async () => {
   const { data } = await api.GET('/stock/lots', {
-    params: { query: { search: tab.value === 'lots' ? debounced.value || undefined : undefined, productId: productId.value, locationId: locationId.value, all: showEmpty.value } },
+    params: { query: { search: tab.value === 'lots' ? debounced.value || undefined : undefined, productId: productId.value, locationId: locationId.value, all: showEmpty.value, unitId: unitQuery.value } },
   })
   return (data?.items ?? []) as Lot[]
-}, { watch: [debounced, productId, locationId, showEmpty, tab] })
+}, { watch: [debounced, productId, locationId, showEmpty, tab, unitQuery] })
 useLiveRefresh('stock', async () => { await Promise.all([refreshProducts(), refreshLots()]) })
 
 const { data: locations } = await useAsyncData('stock-locations-active', async () => {
   const { data } = await api.GET('/stock-locations')
   return (data?.items ?? []).filter(l => l.active)
 })
-const locationItems = computed(() => [{ value: undefined, label: 'Todos os locais' }, ...(locations.value ?? []).map(l => ({ value: l.id as number | undefined, label: l.name }))])
+const locationItems = computed(() => [{ value: undefined, label: 'Todos os locais' }, ...(locations.value ?? [])
+  .filter(l => !unitQuery.value || l.unitId === unitQuery.value)
+  .map(l => ({ value: l.id as number | undefined, label: boxes.multi.value && !unitQuery.value ? `${l.name} (${boxes.name(l.unitId)})` : l.name }))])
+watch(unitQuery, () => { locationId.value = undefined })
 
 // Alertas: lotes vencidos ou que vencem hoje/amanhã.
 const alerts = computed(() => {
@@ -132,6 +141,7 @@ onMounted(() => {
         <UPageCard>
           <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <UTabs v-model="tab" :items="[{ label: 'Por produto', value: 'products' }, { label: 'Lotes', value: 'lots' }]" :content="false" size="sm" class="w-full sm:w-fit" />
+            <USelect v-if="boxes.multi.value" v-model="unitFilter" :items="boxes.items(true)" class="w-full sm:w-44" aria-label="Box" data-testid="stock-unit" />
             <UInput v-model="search" icon="i-lucide-search" :placeholder="tab === 'products' ? 'Buscar produto' : 'Código, produto ou fornecedor'" class="w-full sm:max-w-xs" :loading="pendingProducts || pendingLots" />
             <form class="w-full sm:w-44" @submit.prevent="readLabel">
               <UInput v-model="scan" icon="i-lucide-scan-line" placeholder="Ler etiqueta (L123)" class="w-full" aria-label="Ler etiqueta" data-testid="scan-lot" />
@@ -205,7 +215,7 @@ onMounted(() => {
                   <p class="truncate text-xs text-muted">
                     {{ l.supplier.name }}<template v-if="l.purchaseMode === 'consignment'">
                       (consignação)
-                    </template> · {{ l.location.name }} · entrou {{ date(l.receivedOn) }}, {{ ageText(l.ageDays) }}
+                    </template> · <template v-if="boxes.multi.value && !unitQuery">{{ l.unit.name }}, </template>{{ l.location.name }} · entrou {{ date(l.receivedOn) }}, {{ ageText(l.ageDays) }}
                   </p>
                 </div>
                 <div class="flex items-center gap-3">

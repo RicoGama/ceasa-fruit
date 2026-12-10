@@ -318,11 +318,16 @@ func (q *Queries) CreateCashMovement(ctx context.Context, arg CreateCashMovement
 }
 
 const createCashRegister = `-- name: CreateCashRegister :one
-INSERT INTO cash_registers (name) VALUES ($1) RETURNING id
+INSERT INTO cash_registers (unit_id, name) VALUES ($1, $2) RETURNING id
 `
 
-func (q *Queries) CreateCashRegister(ctx context.Context, name string) (int64, error) {
-	row := q.db.QueryRow(ctx, createCashRegister, name)
+type CreateCashRegisterParams struct {
+	UnitID int64
+	Name   string
+}
+
+func (q *Queries) CreateCashRegister(ctx context.Context, arg CreateCashRegisterParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createCashRegister, arg.UnitID, arg.Name)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -481,7 +486,7 @@ func (q *Queries) GetCardRateForReceipt(ctx context.Context, arg GetCardRateForR
 }
 
 const getCashRegister = `-- name: GetCashRegister :one
-SELECT id, name, active, version, created_at, updated_at FROM cash_registers WHERE id = $1
+SELECT id, name, active, version, created_at, updated_at, unit_id FROM cash_registers WHERE id = $1
 `
 
 func (q *Queries) GetCashRegister(ctx context.Context, id int64) (CashRegister, error) {
@@ -494,6 +499,7 @@ func (q *Queries) GetCashRegister(ctx context.Context, id int64) (CashRegister, 
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.UnitID,
 	)
 	return i, err
 }
@@ -869,12 +875,13 @@ func (q *Queries) ListCashMovements(ctx context.Context, sessionID int64) ([]Lis
 
 const listCashRegisters = `-- name: ListCashRegisters :many
 
-SELECT cr.id, cr.name, cr.active, cr.version, cr.created_at, cr.updated_at, cs.id AS open_session_id, u.name AS open_user_name
+SELECT cr.id, cr.name, cr.active, cr.version, cr.created_at, cr.updated_at, cr.unit_id, cs.id AS open_session_id, u.name AS open_user_name, un.name AS unit_name
 FROM cash_registers cr
+JOIN units un ON un.id = cr.unit_id
 LEFT JOIN cash_sessions cs ON cs.register_id = cr.id AND cs.closed_at IS NULL
 LEFT JOIN users u ON u.id = cs.user_id
 WHERE (NOT $1::boolean OR cr.active)
-ORDER BY cr.active DESC, lower(cr.name)
+ORDER BY cr.active DESC, un.is_main DESC, lower(un.name), lower(cr.name)
 `
 
 type ListCashRegistersRow struct {
@@ -884,8 +891,10 @@ type ListCashRegistersRow struct {
 	Version       int32
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	UnitID        int64
 	OpenSessionID *int64
 	OpenUserName  *string
+	UnitName      string
 }
 
 // Balcões ------------------------------------------------------------------------
@@ -906,8 +915,10 @@ func (q *Queries) ListCashRegisters(ctx context.Context, activeOnly bool) ([]Lis
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.UnitID,
 			&i.OpenSessionID,
 			&i.OpenUserName,
+			&i.UnitName,
 		); err != nil {
 			return nil, err
 		}
@@ -1430,11 +1441,12 @@ func (q *Queries) UnsettleCardSettlements(ctx context.Context, ids []int64) (int
 }
 
 const updateCashRegister = `-- name: UpdateCashRegister :execrows
-UPDATE cash_registers SET name = $1, active = $2, version = version + 1, updated_at = now()
-WHERE id = $3 AND version = $4
+UPDATE cash_registers SET unit_id = $1, name = $2, active = $3, version = version + 1, updated_at = now()
+WHERE id = $4 AND version = $5
 `
 
 type UpdateCashRegisterParams struct {
+	UnitID  int64
 	Name    string
 	Active  bool
 	ID      int64
@@ -1443,6 +1455,7 @@ type UpdateCashRegisterParams struct {
 
 func (q *Queries) UpdateCashRegister(ctx context.Context, arg UpdateCashRegisterParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateCashRegister,
+		arg.UnitID,
 		arg.Name,
 		arg.Active,
 		arg.ID,

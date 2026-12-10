@@ -115,6 +115,7 @@ type CashRegister struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	UnitID    int64
 }
 
 type CashSession struct {
@@ -664,6 +665,7 @@ type Sale struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	CreditOverrideBy *int64
+	UnitID           int64
 }
 
 type SaleInstallment struct {
@@ -783,6 +785,7 @@ type StockLocation struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	UnitID    int64
 }
 
 type StockMovement struct {
@@ -852,6 +855,17 @@ type TaxRule struct {
 	IbsCbsClass *string
 }
 
+type Unit struct {
+	ID        int64
+	Name      string
+	IsMain    bool
+	Notes     *string
+	Active    bool
+	Version   int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type User struct {
 	ID           int64
 	Name         string
@@ -862,6 +876,7 @@ type User struct {
 	UpdatedAt    time.Time
 	Version      int32
 	RoleID       int64
+	UnitID       *int64
 }
 
 type Vehicle struct {

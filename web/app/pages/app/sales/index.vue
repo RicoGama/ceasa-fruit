@@ -13,6 +13,11 @@ const route = useRoute()
 const canEdit = computed(() => auth.can('sales.edit'))
 
 const status = ref<Sale['status'] | undefined>(undefined)
+// Box: abre no atual; 0 = todos os boxes.
+const boxes = useUnits()
+const unitFilter = ref<number>(boxes.current.value ?? 0)
+watch(boxes.current, (v) => { unitFilter.value = v ?? 0 })
+const unitQuery = computed(() => boxes.multi.value && unitFilter.value ? unitFilter.value : undefined)
 const search = ref('')
 const debouncedSearch = ref('')
 const soldFrom = ref('')
@@ -32,12 +37,13 @@ const { data, refresh, pending } = await useAsyncData('sales', async () => {
         search: debouncedSearch.value || undefined,
         soldFrom: soldFrom.value || undefined,
         soldTo: soldTo.value || undefined,
+        unitId: unitQuery.value,
         pageSize: 100,
       },
     },
   })
   return data ?? { items: [], total: 0, sum: '0.00' }
-}, { watch: [status, debouncedSearch, soldFrom, soldTo] })
+}, { watch: [status, debouncedSearch, soldFrom, soldTo, unitQuery] })
 useLiveRefresh('sales', refresh)
 
 const items = computed(() => (data.value?.items ?? []) as Sale[])
@@ -92,6 +98,7 @@ onMounted(() => {
 
         <UPageCard>
           <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <USelect v-if="boxes.multi.value" v-model="unitFilter" :items="boxes.items(true)" class="w-full sm:w-44" aria-label="Box" data-testid="sales-unit" />
             <UInput v-model="search" icon="i-lucide-search" placeholder="Número ou cliente" class="w-full sm:max-w-xs" :loading="pending" />
             <div class="flex items-center gap-2">
               <UInput v-model="soldFrom" type="date" class="w-full sm:w-40" aria-label="De" />
@@ -127,7 +134,7 @@ onMounted(() => {
                     {{ v.customer?.name ?? 'Consumidor no balcão' }}
                   </p>
                   <p class="truncate text-xs text-muted">
-                    {{ saleChannelLabels[v.channel] }} · {{ v.items }} {{ v.items === 1 ? 'item' : 'itens' }} · {{ deliveryModeLabels[v.deliveryMode] }} {{ v.deliveryDate ? formatDate(`${v.deliveryDate}T12:00:00`) : '' }}
+                    <template v-if="boxes.multi.value && !unitQuery">{{ v.unitName }} · </template>{{ saleChannelLabels[v.channel] }} · {{ v.items }} {{ v.items === 1 ? 'item' : 'itens' }} · {{ deliveryModeLabels[v.deliveryMode] }} {{ v.deliveryDate ? formatDate(`${v.deliveryDate}T12:00:00`) : '' }}
                   </p>
                 </div>
                 <div class="flex items-center gap-3">

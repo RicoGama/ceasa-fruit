@@ -82,8 +82,8 @@ export const permissionGroups = [
         ],
       },
       {
-        label: 'Locais de estoque',
-        description: 'Box, câmaras frias e depósitos, com a faixa de temperatura de cada câmara. Ver, todos podem.',
+        label: 'Boxes e locais de estoque',
+        description: 'Os boxes da empresa e, em cada um, câmaras frias e depósitos, com a faixa de temperatura de cada câmara. Ver, todos podem.',
         actions: [{ permission: 'stock_locations.edit', label: 'Cadastrar e editar' }],
       },
     ],

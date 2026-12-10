@@ -92,7 +92,7 @@ func Catalog(ctx context.Context, tx postgres.Tx, tableID *int64, date time.Time
 			own[key(it.ProductID, it.UnitKind, it.PackagingID)] = it.Price
 		}
 	}
-	stock, err := tx.StockByProduct(ctx, search)
+	stock, err := tx.StockByProduct(ctx, db.StockByProductParams{Search: search}) // todos os boxes
 	if err != nil {
 		return nil, err
 	}

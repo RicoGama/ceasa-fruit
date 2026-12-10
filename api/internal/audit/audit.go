@@ -44,6 +44,8 @@ var entityPermissions = map[string][]auth.Permission{
 	"payment_term": {auth.PaymentTermsEdit},
 	// locais de estoque
 	"stock_location": {auth.StockLocationsEdit},
+	// boxes (unidades)
+	"unit": {auth.StockLocationsEdit},
 	// cheques: quem vê os cheques vê o caminho de cada um
 	"check": {auth.ChecksView},
 	// vendas: itens e parcelas entram no histórico da venda
@@ -83,6 +85,7 @@ var refFields = map[string]string{
 	"salesperson_id":          "user",
 	"price_table_id":          "price_table",
 	"location_id":             "stock_location",
+	"unit_id":                 "unit",
 	"entry_id":                "stock_entry",
 	"acquirer_id":             "card_acquirer",
 	"register_id":             "cash_register",
@@ -128,7 +131,7 @@ type AuditEvent struct {
 	OccurredAt time.Time     `json:"occurredAt"`
 	Actor      *AuditRef     `json:"actor" doc:"null = the system (sync, seed, script)"`
 	ByCustomer bool          `json:"byCustomer" doc:"The actor is a customer login (customer portal), not a user"`
-	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register"`
+	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit"`
 	EntityID   int64         `json:"entityId"`
 	EntityName string        `json:"entityName"`
 	Changes    []AuditChange `json:"changes"`
@@ -147,7 +150,7 @@ type historyBody struct {
 type historyOutput struct{ Body historyBody }
 
 type entityInput struct {
-	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register"`
+	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit"`
 	EntityID   int64  `path:"entityId" minimum:"1"`
 	Before     int64  `query:"before" minimum:"0" doc:"Only rows older than this id"`
 }
@@ -155,7 +158,7 @@ type entityInput struct {
 type listInput struct {
 	Days       int32  `query:"days" minimum:"1" maximum:"366" default:"7"`
 	ActorID    int64  `query:"actorId" minimum:"0" doc:"Only changes made by this user"`
-	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,all" default:"all"`
+	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit,all" default:"all"`
 	Before     int64  `query:"before" minimum:"0"`
 }
 
@@ -423,6 +426,8 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCheckNames(ctx, list))(func(r db.AuditCheckNamesRow) { add(r.ID, r.Name) })
 		case "stock_location":
 			err = collect(tx.AuditStockLocationNames(ctx, list))(func(r db.AuditStockLocationNamesRow) { add(r.ID, r.Name) })
+		case "unit":
+			err = collect(tx.AuditUnitNames(ctx, list))(func(r db.AuditUnitNamesRow) { add(r.ID, r.Name) })
 		case "cash_register":
 			err = collect(tx.AuditCashRegisterNames(ctx, list))(func(r db.AuditCashRegisterNamesRow) { add(r.ID, r.Name) })
 		case "card_acquirer":

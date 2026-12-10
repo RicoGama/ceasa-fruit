@@ -44,6 +44,8 @@ type Session struct {
 	// AccessLogID é a linha desta sessão no registro de acessos (nil nas
 	// sessões criadas antes do registro existir).
 	AccessLogID *int64
+	// UnitID: o box de trabalho (nil = sem box fixo; as telas abrem no principal).
+	UnitID *int64
 }
 
 // IsAdmin diz se o usuário tem o papel de sistema "Administrador".
@@ -79,7 +81,7 @@ func SessionFromRow(tokenHash []byte, row db.GetSessionRow) *Session {
 	return &Session{
 		TokenHash: tokenHash, UserID: row.UserID, UserName: row.UserName, UserEmail: row.UserEmail,
 		RoleID: row.RoleID, RoleKey: row.RoleKey, RoleName: row.RoleName, Permissions: perms,
-		AccessLogID: row.AccessLogID,
+		AccessLogID: row.AccessLogID, UnitID: row.UserUnitID,
 	}
 }
 

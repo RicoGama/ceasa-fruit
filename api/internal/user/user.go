@@ -29,6 +29,7 @@ type User struct {
 	Email    string `json:"email"`
 	RoleID   int64  `json:"roleId"`
 	RoleName string `json:"roleName"`
+	UnitID   *int64 `json:"unitId" doc:"Work box: the default of the person's screens (empty = the main box)"`
 	Active   bool   `json:"active"`
 	// Último acesso (null = nunca entrou).
 	LastSeenAt *time.Time `json:"lastSeenAt"`
@@ -52,6 +53,7 @@ type createUserInput struct {
 		Name   string `json:"name" minLength:"2" maxLength:"120"`
 		Email  string `json:"email" format:"email" maxLength:"254"`
 		RoleID int64  `json:"roleId" minimum:"1"`
+		UnitID *int64 `json:"unitId,omitempty" minimum:"1" doc:"Work box (empty = none: the main box)"`
 		// Opcional: sem senha, a pessoa recebe um convite por e-mail para criar a dela.
 		Password *string `json:"password,omitempty" minLength:"8" maxLength:"128"`
 	}
@@ -68,6 +70,7 @@ type updateUserInput struct {
 	Body struct {
 		Name   string `json:"name" minLength:"2" maxLength:"120"`
 		RoleID int64  `json:"roleId" minimum:"1"`
+		UnitID *int64 `json:"unitId,omitempty" minimum:"1" doc:"Work box (empty = none: the main box)"`
 		Active bool   `json:"active"`
 		// Versão que a tela leu; se outra pessoa salvou depois, a API responde 409.
 		Version int32 `json:"version" minimum:"1"`
@@ -174,6 +177,9 @@ func (h *handler) create(ctx context.Context, in *createUserInput) (*userOutput,
 		if err != nil {
 			return err
 		}
+		if err := setUnit(ctx, tx, created.ID, b.UnitID); err != nil {
+			return err
+		}
 		if b.Password == nil {
 			if err := auth.SendPasswordLink(ctx, tx, h.emails, h.appURL, created, auth.PasswordLinkInvite); err != nil {
 				return err
@@ -200,6 +206,9 @@ func (h *handler) update(ctx context.Context, in *updateUserInput) (*userOutput,
 	var out User
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
 		if err := applyUpdate(ctx, tx, in.ID, b.Version, b.Name, b.RoleID, b.Active); err != nil {
+			return err
+		}
+		if err := setUnit(ctx, tx, in.ID, b.UnitID); err != nil {
 			return err
 		}
 		var err error
@@ -299,9 +308,24 @@ func loadUser(ctx context.Context, tx postgres.Tx, id int64) (User, error) {
 	return toAPI(r.User, r.RoleName), nil
 }
 
+// setUnit grava o box de trabalho (nil = sem box fixo).
+func setUnit(ctx context.Context, tx postgres.Tx, id int64, unitID *int64) error {
+	if unitID != nil {
+		u, err := tx.GetUnit(ctx, *unitID)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !u.Active) {
+			return huma.Error422UnprocessableEntity("validation failed",
+				&huma.ErrorDetail{Location: "body.unitId", Message: "box not found or inactive", Value: *unitID})
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return tx.SetUserUnit(ctx, db.SetUserUnitParams{ID: id, UnitID: unitID})
+}
+
 func toAPI(u db.User, roleName string) User {
 	return User{
-		ID: u.ID, Name: u.Name, Email: u.Email, RoleID: u.RoleID, RoleName: roleName,
+		ID: u.ID, Name: u.Name, Email: u.Email, RoleID: u.RoleID, RoleName: roleName, UnitID: u.UnitID,
 		Active: u.Active, Version: u.Version, CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
 	}
 }
