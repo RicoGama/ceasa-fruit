@@ -185,6 +185,8 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*unitOutput, err
 				return huma.Error409Conflict("the box has sales in progress: deliver or cancel them first")
 			case busy.OpenCash > 0:
 				return huma.Error409Conflict("the box has a cash session open: close it first")
+			case busy.OpenTransfers > 0:
+				return huma.Error409Conflict("the box has transfers in transit: receive or cancel them first")
 			}
 			if err := tx.DeactivateUnitRegisters(ctx, in.ID); err != nil {
 				return err

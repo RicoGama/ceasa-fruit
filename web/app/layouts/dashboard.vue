@@ -17,6 +17,15 @@ const webOrdersPending = useWebOrdersPending()
 const unitsState = useUnits()
 onMounted(unitsState.load)
 useLiveRefresh('units', unitsState.load)
+// Mercadoria em trânsito chegando no box atual (selo no menu).
+const transfersArriving = ref(0)
+async function loadArriving() {
+  if (!auth.can('stock.view') || !unitsState.multi.value) return
+  const { data } = await useApi().GET('/stock/transfers', { params: { query: { status: 'in_transit', unitId: unitsState.current.value ?? undefined, limit: 1 } } })
+  transfersArriving.value = data?.arriving ?? 0
+}
+watch([unitsState.current, unitsState.multi], loadArriving)
+useLiveRefresh('stock', loadArriving)
 const unitMenu = computed(() => [unitsState.units.value.map(u => ({
   label: u.name,
   icon: u.id === unitsState.current.value ? 'i-lucide-check' : (u.isMain ? 'i-lucide-star' : 'i-lucide-store'),
@@ -38,6 +47,12 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
     : []),
   ...(auth.can('stock.view') ? [{ label: 'Estoque por lote', icon: 'i-lucide-package', to: '/app/stock', exact: true }] : []),
   ...(auth.can('stock.edit') ? [{ label: 'Entrada de mercadoria', icon: 'i-lucide-package-plus', to: '/app/stock/entries/new' }] : []),
+  ...(auth.can('stock.view') && unitsState.multi.value
+    ? [{
+        label: 'Transferências', icon: 'i-lucide-truck', to: '/app/stock/transfers',
+        badge: transfersArriving.value ? { label: String(transfersArriving.value), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
+      }]
+    : []),
   ...(auth.can('stock.view') ? [{ label: 'Pallets', icon: 'i-lucide-layers', to: '/app/stock/pallets' }] : []),
   { label: 'Compras e vendas', icon: 'i-lucide-chart-column', ...soon },
   { label: 'Diagnóstico operacional', icon: 'i-lucide-clipboard-check', ...soon },

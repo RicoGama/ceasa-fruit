@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register' | 'unit'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register' | 'unit' | 'stock_transfer'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -21,6 +21,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   payment_term: 'Condição de pagamento',
   stock_location: 'Local de estoque',
   unit: 'Box',
+  stock_transfer: 'Transferência entre boxes',
   check: 'Cheque',
   sale: 'Venda',
   price_table: 'Tabela de preço',
@@ -50,6 +51,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'payment_term': return '/app/settings/payment-terms'
     case 'stock_location': return '/app/settings/stock-locations'
     case 'unit': return '/app/settings/stock-locations'
+    case 'stock_transfer': return `/app/stock/transfers?t=${id}`
     case 'check': return `/app/finance/checks?cheque=${id}`
     case 'sale': return `/app/sales?venda=${id}`
     case 'price_table': return `/app/sales/price-tables?tabela=${id}`
@@ -88,6 +90,8 @@ export const auditTableLabels: Record<string, string> = {
   payment_terms: 'Condição de pagamento',
   stock_locations: 'Local de estoque',
   units: 'Box',
+  stock_transfers: 'Transferência entre boxes',
+  stock_transfer_items: 'Item da transferência',
   checks: 'Cheque',
   check_movements: 'Movimentação do cheque',
   sales: 'Venda',

@@ -140,6 +140,9 @@ async function confirmSelect() {
                 {{ lot.parentCode }}
               </ULink>
             </p>
+            <p v-if="lot.transferredFrom" class="text-sm text-muted" data-testid="lot-transferred-from">
+              Veio de outro box (lote {{ lot.transferredFrom }})
+            </p>
             <p class="text-sm text-muted">
               {{ lot.supplier.name }} · {{ purchaseModeLabels[lot.purchaseMode] }}{{ lot.consignmentCommission ? ` ${Number(lot.consignmentCommission).toLocaleString('pt-BR')}%` : '' }}
             </p>
@@ -214,6 +217,7 @@ async function confirmSelect() {
             <UButton label="Perda" icon="i-lucide-trash" size="sm" color="warning" variant="outline" :disabled="!Number(lot.balance)" data-testid="lot-loss" @click="start('loss')" />
             <UButton label="Contar" icon="i-lucide-clipboard-check" size="sm" color="neutral" variant="outline" data-testid="lot-count" @click="start('count')" />
             <UButton label="Trocar de local" icon="i-lucide-move" size="sm" color="neutral" variant="ghost" @click="start('move')" />
+            <UButton v-if="boxesState.multi.value && Number(lot.balance)" label="Mandar para outro box" icon="i-lucide-truck" size="sm" color="neutral" variant="ghost" :to="`/app/stock/transfers/new?lote=${lot.id}`" data-testid="lot-transfer" />
           </template>
           <AuditHistoryButton entity-type="lot" :entity-id="lot.id" :title="`Lote ${lot.code}`" />
         </div>
@@ -350,6 +354,7 @@ async function confirmSelect() {
                 <span class="text-muted">
                   <template v-if="m.saleNumber"> · venda nº {{ m.saleNumber }}</template>
                   <template v-if="m.relatedLot"> · {{ m.kind === 'select_out' ? 'para' : 'de' }} {{ m.relatedLot }}</template>
+                  <template v-if="m.transfer"> · <NuxtLink :to="`/app/stock/transfers?t=${m.transferId}`" class="text-primary">{{ m.transfer }}</NuxtLink></template>
                   <template v-if="m.reason"> · {{ lossReasonLabels[m.reason] }}</template>
                   <template v-if="m.notes"> · {{ m.notes }}</template>
                   · {{ formatDateTime(m.createdAt) }} · {{ m.createdBy ?? 'Sistema' }}

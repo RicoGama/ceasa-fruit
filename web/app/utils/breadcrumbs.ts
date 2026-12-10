@@ -48,6 +48,8 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/sales\/?$/, [home, { label: 'Comercial' }, { label: 'Vendas e pedidos' }]],
   [/^\/app\/stock\/?$/, [home, { label: 'Comercial' }, { label: 'Estoque por lote' }]],
   [/^\/app\/stock\/pallets$/, [home, { label: 'Comercial' }, { label: 'Pallets' }]],
+  [/^\/app\/stock\/transfers\/?$/, [home, { label: 'Comercial' }, { label: 'Transferências entre boxes' }]],
+  [/^\/app\/stock\/transfers\/new$/, [home, { label: 'Transferências entre boxes', to: '/app/stock/transfers' }, { label: 'Nova transferência' }]],
   [/^\/app\/stock\/entries\/new$/, [home, { label: 'Estoque por lote', to: '/app/stock' }, { label: 'Entrada de mercadoria' }]],
   [/^\/app\/stock\/entries\/[^/]+$/, [home, { label: 'Estoque por lote', to: '/app/stock' }, { label: 'Entrada' }]],
   [/^\/app\/sales\/prices$/, [home, { label: 'Comercial' }, { label: 'Preço do dia' }]],

@@ -2173,6 +2173,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transfers between boxes, newest first */
+        get: operations["list-stock-transfers"];
+        put?: never;
+        /**
+         * Send goods to another box
+         * @description The stock leaves the origin lots now and stays in transit until the destination checks it.
+         */
+        post: operations["create-stock-transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/transfers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A transfer with its items */
+        get: operations["get-stock-transfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/transfers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a transfer in transit (the stock goes back to the origin lots) */
+        post: operations["cancel-stock-transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/transfers/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the goods at the destination box
+         * @description Each item becomes a new lot in the destination box with what arrived (same entry day, expiry and cost as the origin lot).
+         */
+        post: operations["receive-stock-transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -2593,7 +2668,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -2833,6 +2908,17 @@ export interface components {
             readonly $schema?: string;
             /** @description Why the invoice is cancelled (15 to 255 characters) */
             reason: string;
+        };
+        CancelTransferInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CancelTransferInputBody.json
+             */
+            readonly $schema?: string;
+            reason: string;
+            /** Format: int32 */
+            version: number;
         };
         CardSettlementIn: {
             /**
@@ -3478,6 +3564,23 @@ export interface components {
              * @description The box (empty = the main box)
              */
             unitId?: number;
+        };
+        CreateTransferInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateTransferInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Empty = the user's box, or the main one
+             */
+            fromUnitId?: number;
+            lines: components["schemas"]["TransferLineInput"][];
+            notes?: string;
+            /** Format: int64 */
+            toUnitId: number;
         };
         CreateUserInputBody: {
             /**
@@ -5054,6 +5157,8 @@ export interface components {
             state: "ok" | "attention" | "critical" | "expired";
             stockUnit: string;
             supplier: components["schemas"]["StockRef"];
+            /** @description Lot it came from in another box (L123), when it arrived by a transfer */
+            transferredFrom: string | null;
             /** @description The box the lot is in (its location's box) */
             unit: components["schemas"]["StockRef"];
             /**
@@ -5146,6 +5251,8 @@ export interface components {
             state: "ok" | "attention" | "critical" | "expired";
             stockUnit: string;
             supplier: components["schemas"]["StockRef"];
+            /** @description Lot it came from in another box (L123), when it arrived by a transfer */
+            transferredFrom: string | null;
             /** @description The box the lot is in (its location's box) */
             unit: components["schemas"]["StockRef"];
             /**
@@ -6433,6 +6540,19 @@ export interface components {
              */
             receivedOn?: string;
         };
+        ReceiveTransferInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReceiveTransferInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Items not listed arrived complete, to the default location */
+            items?: components["schemas"]["TransferReceiveItem"][];
+            notes?: string;
+            /** Format: int32 */
+            version: number;
+        };
         RegistersOutputBody: {
             /**
              * Format: uri
@@ -7248,7 +7368,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "entry" | "sale" | "sale_return" | "loss" | "adjustment" | "select_in" | "select_out";
+            kind: "entry" | "sale" | "sale_return" | "loss" | "adjustment" | "select_in" | "select_out" | "transfer_out" | "transfer_in" | "transfer_return";
             notes: string | null;
             /**
              * @description + in, − out
@@ -7263,11 +7383,112 @@ export interface components {
             saleId: number | null;
             /** Format: int64 */
             saleNumber: number | null;
+            /** @description Transfer between boxes (T12) */
+            transfer: string | null;
+            /** Format: int64 */
+            transferId: number | null;
         };
         StockRef: {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        StockTransfer: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StockTransfer.json
+             */
+            readonly $schema?: string;
+            cancelReason: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelledBy: string | null;
+            /** @example T12 */
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            fromUnit: components["schemas"]["StockRef"];
+            /** Format: int64 */
+            id: number;
+            items: components["schemas"]["StockTransferItem"][];
+            notes: string | null;
+            receiveNotes: string | null;
+            /** Format: date-time */
+            receivedAt: string | null;
+            receivedBy: string | null;
+            /** @enum {string} */
+            status: "in_transit" | "received" | "cancelled";
+            toUnit: components["schemas"]["StockRef"];
+            /** Format: int32 */
+            version: number;
+        };
+        StockTransferItem: {
+            destLocation: string | null;
+            destLotCode: string | null;
+            /**
+             * Format: int64
+             * @description The new lot in the destination box
+             */
+            destLotId: number | null;
+            /** Format: date */
+            expiresOn: string | null;
+            fromLocation: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            line: "conventional" | "select";
+            lotCode: string;
+            /**
+             * Format: int64
+             * @description Lot it left from (origin box)
+             */
+            lotId: number;
+            /**
+             * @description Sent − arrived
+             * @example 12.5
+             */
+            missing: string;
+            product: components["schemas"]["StockRef"];
+            /**
+             * @description Sent
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * Format: date
+             * @description Day of the original entry (the label color)
+             */
+            receivedOn: string;
+            /**
+             * @description Arrived (after the check at the destination)
+             * @example 12.5
+             */
+            receivedQuantity: string;
+            stockUnit: string;
+            weekday: string;
+        };
+        StockTransferSummary: {
+            /** Format: date-time */
+            cancelledAt: string | null;
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            fromUnit: components["schemas"]["StockRef"];
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            items: number;
+            notes: string | null;
+            /** @description Product names, comma separated */
+            products: string;
+            /** Format: date-time */
+            receivedAt: string | null;
+            /** @enum {string} */
+            status: "in_transit" | "received" | "cancelled";
+            toUnit: components["schemas"]["StockRef"];
         };
         Supplier: {
             /**
@@ -7645,6 +7866,56 @@ export interface components {
             speedKmh: number;
             /** Format: date-time */
             t: string;
+        };
+        TransferLineInput: {
+            /**
+             * @description With productId: conventional (default) or Faisão Select
+             * @enum {string}
+             */
+            line?: "conventional" | "select" | "";
+            /**
+             * Format: int64
+             * @description The lot read on the label
+             */
+            lotId?: number;
+            /**
+             * Format: int64
+             * @description Or a product: leaves from its lots that expire first
+             */
+            productId?: number;
+            /**
+             * @description In stock units
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        TransferReceiveItem: {
+            /** Format: int64 */
+            itemId: number;
+            /**
+             * Format: int64
+             * @description Where it goes in the destination box (empty = its default location)
+             */
+            locationId?: number;
+            /**
+             * @description What arrived (0 to what was sent)
+             * @example 12.5
+             */
+            receivedQuantity: string;
+        };
+        TransfersOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/TransfersOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int32
+             * @description In transit to unitId (or to any box)
+             */
+            arriving: number;
+            items: components["schemas"]["StockTransferSummary"][];
         };
         Unit: {
             /**
@@ -8310,7 +8581,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "all";
                 before?: number;
             };
             header?: never;
@@ -8347,7 +8618,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer";
                 entityId: number;
             };
             cookie?: never;
@@ -13520,6 +13791,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-stock-transfers": {
+        parameters: {
+            query?: {
+                status?: "in_transit" | "received" | "cancelled" | "";
+                /** @description Leaving or arriving at this box (empty = all) */
+                unitId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransfersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-stock-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTransferInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransfer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-stock-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransfer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "cancel-stock-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelTransferInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransfer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "receive-stock-transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveTransferInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransfer"];
                 };
             };
             /** @description Error */

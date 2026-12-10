@@ -429,22 +429,23 @@ type InvoiceSequence struct {
 }
 
 type Lot struct {
-	ID          int64
-	EntryID     int64
-	ProductID   int64
-	LocationID  int64
-	ReceivedOn  time.Time
-	ExpiresOn   *time.Time
-	Quantity    quantity.Quantity
-	Balance     quantity.Quantity
-	WeightKg    *quantity.Quantity
-	UnitCost    *money.Money
-	Notes       *string
-	Version     int32
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Line        string
-	ParentLotID *int64
+	ID                   int64
+	EntryID              int64
+	ProductID            int64
+	LocationID           int64
+	ReceivedOn           time.Time
+	ExpiresOn            *time.Time
+	Quantity             quantity.Quantity
+	Balance              quantity.Quantity
+	WeightKg             *quantity.Quantity
+	UnitCost             *money.Money
+	Notes                *string
+	Version              int32
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	Line                 string
+	ParentLotID          *int64
+	TransferredFromLotID *int64
 }
 
 type PalletMovement struct {
@@ -799,6 +800,35 @@ type StockMovement struct {
 	CreatedBy    *int64
 	CreatedAt    time.Time
 	RelatedLotID *int64
+	TransferID   *int64
+}
+
+type StockTransfer struct {
+	ID           int64
+	FromUnitID   int64
+	ToUnitID     int64
+	Status       string
+	Notes        *string
+	CreatedBy    *int64
+	CreatedAt    time.Time
+	ReceivedBy   *int64
+	ReceivedAt   *time.Time
+	ReceiveNotes *string
+	CancelledBy  *int64
+	CancelledAt  *time.Time
+	CancelReason *string
+	Version      int32
+	UpdatedAt    time.Time
+}
+
+type StockTransferItem struct {
+	ID               int64
+	TransferID       int64
+	Position         int16
+	LotID            int64
+	Quantity         quantity.Quantity
+	ReceivedQuantity *quantity.Quantity
+	DestLotID        *int64
 }
 
 type Supplier struct {

@@ -283,3 +283,174 @@ func TestIntegrationUnits(t *testing.T) {
 	admin.expect(http.StatusOK, "PUT", fmt.Sprintf("/units/%d", main.ID), map[string]any{"name": main.Name, "isMain": true, "active": true,
 		"version": units.Items[1].Version}, nil)
 }
+
+// Transferência entre boxes: sai na hora do envio, fica em trânsito, entra no
+// destino na conferência (lote novo, mesmo dia de entrada); cancelar devolve.
+func TestIntegrationStockTransfers(t *testing.T) {
+	env := setupIntegrationEnv(t)
+	resetDatabase(t, env.pool)
+	createAdmin(t, env.pool, "admin@test.com", "admin-password")
+	admin := newClient(t, env.srv.URL)
+	admin.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "admin@test.com", "password": "admin-password"}, nil)
+
+	var units struct {
+		Items []struct {
+			ID int64 `json:"id"`
+		} `json:"items"`
+	}
+	admin.expect(http.StatusOK, "GET", "/units", nil, &units)
+	main := units.Items[0].ID
+	var box2 idResp
+	admin.expect(http.StatusCreated, "POST", "/units", map[string]any{"name": "Box 2"}, &box2)
+	var cold idResp
+	admin.expect(http.StatusCreated, "POST", "/stock-locations", map[string]any{"unitId": box2.ID, "name": "Câmara 1", "kind": "cold_room"}, &cold)
+
+	var mango, sup idResp
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Manga", "category": "fruit", "stockUnit": "box",
+		"shelfLifeDays": 10}, &mango)
+	admin.expect(http.StatusCreated, "POST", "/suppliers", map[string]any{"personType": "company", "legalName": "Sítio"}, &sup)
+	type lotR struct {
+		ID         int64   `json:"id"`
+		Balance    string  `json:"balance"`
+		ReceivedOn string  `json:"receivedOn"`
+		ExpiresOn  *string `json:"expiresOn"`
+		Unit       struct {
+			ID int64 `json:"id"`
+		} `json:"unit"`
+		Location struct {
+			ID int64 `json:"id"`
+		} `json:"location"`
+		TransferredFrom *string `json:"transferredFrom"`
+		Movements       []struct {
+			Kind     string  `json:"kind"`
+			Quantity string  `json:"quantity"`
+			Transfer *string `json:"transfer"`
+		} `json:"movements"`
+	}
+	var e1, e2 struct {
+		Lots []lotR `json:"lots"`
+	}
+	admin.expect(http.StatusCreated, "POST", "/stock/entries", map[string]any{"supplierId": sup.ID, "receivedOn": day(-2),
+		"lines": []map[string]any{{"productId": mango.ID, "quantity": "10", "weightKg": "60"}}}, &e1)
+	admin.expect(http.StatusCreated, "POST", "/stock/entries", map[string]any{"supplierId": sup.ID,
+		"lines": []map[string]any{{"productId": mango.ID, "quantity": "5"}}}, &e2)
+	old, recent := e1.Lots[0], e2.Lots[0]
+
+	type transferR struct {
+		ID      int64  `json:"id"`
+		Code    string `json:"code"`
+		Status  string `json:"status"`
+		Version int32  `json:"version"`
+		Items   []struct {
+			ID               int64   `json:"id"`
+			LotID            int64   `json:"lotId"`
+			Quantity         string  `json:"quantity"`
+			ReceivedQuantity *string `json:"receivedQuantity"`
+			Missing          *string `json:"missing"`
+			DestLotID        *int64  `json:"destLotId"`
+		} `json:"items"`
+	}
+	stock := func(unitID int64) string {
+		t.Helper()
+		var av struct {
+			Balance string `json:"balance"`
+		}
+		admin.expect(http.StatusOK, "GET", fmt.Sprintf("/stock/products/%d/availability?unitId=%d", mango.ID, unitID), nil, &av)
+		return av.Balance
+	}
+
+	// --- Recusas ---------------------------------------------------------------------------
+	for name, body := range map[string]map[string]any{
+		"mesmo box":        {"toUnitId": main, "lines": []map[string]any{{"productId": mango.ID, "quantity": "1"}}},
+		"mais que o box":   {"toUnitId": box2.ID, "lines": []map[string]any{{"productId": mango.ID, "quantity": "16"}}},
+		"mais que o lote":  {"toUnitId": box2.ID, "lines": []map[string]any{{"lotId": recent.ID, "quantity": "6"}}},
+		"sem lote/produto": {"toUnitId": box2.ID, "lines": []map[string]any{{"quantity": "1"}}},
+	} {
+		if st, out := admin.raw("POST", "/stock/transfers", body); st != http.StatusUnprocessableEntity {
+			t.Fatalf("%s: %d %s", name, st, out)
+		}
+	}
+
+	// --- Enviar 12 caixas pelo produto: 10 do lote antigo + 2 do novo -------------------------
+	var tr transferR
+	admin.expect(http.StatusCreated, "POST", "/stock/transfers", map[string]any{"toUnitId": box2.ID, "notes": "para a loja do pavilhão",
+		"lines": []map[string]any{{"productId": mango.ID, "quantity": "12"}}}, &tr)
+	if tr.Status != "in_transit" || tr.Code != fmt.Sprintf("T%d", tr.ID) || len(tr.Items) != 2 || tr.Items[0].LotID != old.ID ||
+		tr.Items[0].Quantity != "10" || tr.Items[1].LotID != recent.ID || tr.Items[1].Quantity != "2" {
+		t.Fatalf("sent: %+v", tr)
+	}
+	if s := stock(main); s != "3" {
+		t.Fatalf("main after send: %s", s)
+	}
+	if s := stock(box2.ID); s != "0" {
+		t.Fatalf("box 2 while in transit: %s", s)
+	}
+	var list struct {
+		Items []struct {
+			Code     string `json:"code"`
+			Products string `json:"products"`
+		} `json:"items"`
+		Arriving int `json:"arriving"`
+	}
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/stock/transfers?unitId=%d", box2.ID), nil, &list)
+	if len(list.Items) != 1 || list.Arriving != 1 || list.Items[0].Products != "Manga" {
+		t.Fatalf("list: %+v", list)
+	}
+	// O box com transferência em trânsito não desativa.
+	if st, out := admin.raw("PUT", fmt.Sprintf("/units/%d", box2.ID), map[string]any{"name": "Box 2", "isMain": false, "active": false,
+		"version": 1}); st != http.StatusConflict || !strings.Contains(out, "transit") {
+		t.Fatalf("deactivate with transfer: %d %s", st, out)
+	}
+
+	// --- Conferência: o lote antigo chegou com 9 (1 amassada), vai para a câmara ----------------
+	if st, _ := admin.raw("POST", fmt.Sprintf("/stock/transfers/%d/receive", tr.ID), map[string]any{"version": tr.Version,
+		"items": []map[string]any{{"itemId": tr.Items[0].ID, "receivedQuantity": "11"}}}); st != http.StatusUnprocessableEntity {
+		t.Fatalf("more than sent: %d", st)
+	}
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/stock/transfers/%d/receive", tr.ID), map[string]any{"version": tr.Version,
+		"notes": "uma caixa amassada", "items": []map[string]any{{"itemId": tr.Items[0].ID, "receivedQuantity": "9", "locationId": cold.ID}}}, &tr)
+	if tr.Status != "received" || *tr.Items[0].ReceivedQuantity != "9" || *tr.Items[0].Missing != "1" || *tr.Items[1].Missing != "0" ||
+		tr.Items[0].DestLotID == nil {
+		t.Fatalf("received: %+v", tr)
+	}
+	if s := stock(box2.ID); s != "11" {
+		t.Fatalf("box 2 after receive: %s", s)
+	}
+	var dest lotR
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/stock/lots/%d", *tr.Items[0].DestLotID), nil, &dest)
+	if dest.Unit.ID != box2.ID || dest.Location.ID != cold.ID || dest.ReceivedOn != old.ReceivedOn || *dest.ExpiresOn != *old.ExpiresOn ||
+		dest.TransferredFrom == nil || *dest.TransferredFrom != fmt.Sprintf("L%d", old.ID) || dest.Balance != "9" ||
+		len(dest.Movements) != 1 || dest.Movements[0].Kind != "transfer_in" || *dest.Movements[0].Transfer != tr.Code {
+		t.Fatalf("destination lot: %+v", dest)
+	}
+	if st, _ := admin.raw("POST", fmt.Sprintf("/stock/transfers/%d/receive", tr.ID), map[string]any{"version": tr.Version}); st != http.StatusConflict {
+		t.Fatalf("receive twice: %d", st)
+	}
+	// O lote de origem mostra a saída.
+	var src lotR
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/stock/lots/%d", old.ID), nil, &src)
+	if src.Balance != "0" || src.Movements[len(src.Movements)-1].Kind != "transfer_out" {
+		t.Fatalf("origin lot: %+v", src)
+	}
+
+	// --- Cancelar: volta para o lote de origem ------------------------------------------------
+	var tr2 transferR
+	admin.expect(http.StatusCreated, "POST", "/stock/transfers", map[string]any{"toUnitId": box2.ID,
+		"lines": []map[string]any{{"lotId": recent.ID, "quantity": "3"}}}, &tr2)
+	if s := stock(main); s != "0" {
+		t.Fatalf("main after second send: %s", s)
+	}
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/stock/transfers/%d/cancel", tr2.ID), map[string]any{"reason": "caminhão quebrou",
+		"version": tr2.Version}, &tr2)
+	if tr2.Status != "cancelled" || stock(main) != "3" {
+		t.Fatalf("cancelled: %+v %s", tr2, stock(main))
+	}
+	// O lote que chegou volta pelo mesmo caminho (do box 2 para o principal).
+	var back transferR
+	admin.expect(http.StatusCreated, "POST", "/stock/transfers", map[string]any{"fromUnitId": box2.ID, "toUnitId": main,
+		"lines": []map[string]any{{"lotId": dest.ID, "quantity": "2"}}}, &back)
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/stock/transfers/%d/receive", back.ID), map[string]any{"version": back.Version}, &back)
+	if stock(main) != "5" || stock(box2.ID) != "9" {
+		t.Fatalf("back: main %s box2 %s", stock(main), stock(box2.ID))
+	}
+}

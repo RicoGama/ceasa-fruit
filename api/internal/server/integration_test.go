@@ -110,6 +110,9 @@ func setupIntegrationEnv(t *testing.T, opts ...func(*Deps)) *integrationEnv {
 	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if os.Getenv("TEST_LOG") != "" {
+		logger = slog.New(slog.NewTextHandler(os.Stderr, nil))
+	}
 
 	deps := Deps{Logger: logger, Pool: pool, AppURL: "http://app.test",
 		// Nunca consulta a Receita de verdade nos testes.
@@ -214,7 +217,8 @@ func resetDatabase(t *testing.T, pool *pgxpool.Pool) {
 	_, err := pool.Exec(context.Background(),
 		"TRUNCATE users, parties, company, products, sales, card_acquirers, cash_registers, river_job RESTART IDENTITY CASCADE; "+
 			"UPDATE sale_numbers SET last = 0; "+
-			"DELETE FROM stock_locations WHERE unit_id IN (SELECT id FROM units WHERE NOT is_main); DELETE FROM units WHERE NOT is_main; "+
+			"TRUNCATE stock_transfers CASCADE; "+
+			"DELETE FROM stock_locations WHERE NOT is_default OR unit_id IN (SELECT id FROM units WHERE NOT is_main); DELETE FROM units WHERE NOT is_main; "+
 			"INSERT INTO cash_registers (unit_id, name) SELECT id, n FROM units, unnest(ARRAY['Balcão 1', 'Balcão 2']) n WHERE is_main")
 	if err != nil {
 		t.Fatal(err)

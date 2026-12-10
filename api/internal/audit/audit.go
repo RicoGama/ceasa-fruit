@@ -59,7 +59,9 @@ var entityPermissions = map[string][]auth.Permission{
 	// estoque: o lote (com as movimentações) e a entrada de mercadoria
 	"lot":         {auth.StockView},
 	"stock_entry": {auth.StockView},
-	"day_color":   {auth.StockView},
+	// transferência entre boxes (com os itens)
+	"stock_transfer": {auth.StockView},
+	"day_color":      {auth.StockView},
 	// fiscal: configuração, regras de imposto e notas
 	"fiscal_settings": {auth.FiscalEdit},
 	"tax_group":       {auth.ProductsView},
@@ -86,6 +88,12 @@ var refFields = map[string]string{
 	"price_table_id":          "price_table",
 	"location_id":             "stock_location",
 	"unit_id":                 "unit",
+	"from_unit_id":            "unit",
+	"to_unit_id":              "unit",
+	"transfer_id":             "stock_transfer",
+	"transferred_from_lot_id": "lot",
+	"dest_lot_id":             "lot",
+	"lot_id":                  "lot",
 	"entry_id":                "stock_entry",
 	"acquirer_id":             "card_acquirer",
 	"register_id":             "cash_register",
@@ -131,7 +139,7 @@ type AuditEvent struct {
 	OccurredAt time.Time     `json:"occurredAt"`
 	Actor      *AuditRef     `json:"actor" doc:"null = the system (sync, seed, script)"`
 	ByCustomer bool          `json:"byCustomer" doc:"The actor is a customer login (customer portal), not a user"`
-	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit"`
+	EntityType string        `json:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit,stock_transfer"`
 	EntityID   int64         `json:"entityId"`
 	EntityName string        `json:"entityName"`
 	Changes    []AuditChange `json:"changes"`
@@ -150,7 +158,7 @@ type historyBody struct {
 type historyOutput struct{ Body historyBody }
 
 type entityInput struct {
-	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit"`
+	EntityType string `path:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit,stock_transfer"`
 	EntityID   int64  `path:"entityId" minimum:"1"`
 	Before     int64  `query:"before" minimum:"0" doc:"Only rows older than this id"`
 }
@@ -158,7 +166,7 @@ type entityInput struct {
 type listInput struct {
 	Days       int32  `query:"days" minimum:"1" maximum:"366" default:"7"`
 	ActorID    int64  `query:"actorId" minimum:"0" doc:"Only changes made by this user"`
-	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit,all" default:"all"`
+	EntityType string `query:"entityType" enum:"party,product,user,role,company,vehicle,driver,certificate,payment_term,stock_location,check,sale,price_table,cash_session,lot,stock_entry,day_color,fiscal_settings,tax_group,invoice,web_order,site_item,card_acquirer,cash_register,unit,stock_transfer,all" default:"all"`
 	Before     int64  `query:"before" minimum:"0"`
 }
 
@@ -426,6 +434,8 @@ func lookupNames(ctx context.Context, tx postgres.Tx, ids map[string]map[int64]b
 			err = collect(tx.AuditCheckNames(ctx, list))(func(r db.AuditCheckNamesRow) { add(r.ID, r.Name) })
 		case "stock_location":
 			err = collect(tx.AuditStockLocationNames(ctx, list))(func(r db.AuditStockLocationNamesRow) { add(r.ID, r.Name) })
+		case "stock_transfer":
+			err = collect(tx.AuditStockTransferNames(ctx, list))(func(r db.AuditStockTransferNamesRow) { add(r.ID, r.Name) })
 		case "unit":
 			err = collect(tx.AuditUnitNames(ctx, list))(func(r db.AuditUnitNamesRow) { add(r.ID, r.Name) })
 		case "cash_register":

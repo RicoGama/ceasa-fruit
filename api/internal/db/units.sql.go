@@ -205,20 +205,27 @@ SELECT (SELECT count(*) FROM lots l JOIN stock_locations sl ON sl.id = l.locatio
          WHERE sl.unit_id = $1 AND l.balance > 0)::int AS lots,
        (SELECT count(*) FROM sales s WHERE s.unit_id = $1 AND s.status IN ('confirmed', 'separated'))::int AS open_sales,
        (SELECT count(*) FROM cash_sessions cs JOIN cash_registers cr ON cr.id = cs.register_id
-         WHERE cr.unit_id = $1 AND cs.closed_at IS NULL)::int AS open_cash
+         WHERE cr.unit_id = $1 AND cs.closed_at IS NULL)::int AS open_cash,
+       (SELECT count(*) FROM stock_transfers t WHERE t.status = 'in_transit' AND (t.from_unit_id = $1 OR t.to_unit_id = $1))::int AS open_transfers
 `
 
 type UnitBusyRow struct {
-	Lots      int32
-	OpenSales int32
-	OpenCash  int32
+	Lots          int32
+	OpenSales     int32
+	OpenCash      int32
+	OpenTransfers int32
 }
 
 // O que impede desativar um box: lotes com saldo, vendas em andamento, caixa aberto.
 func (q *Queries) UnitBusy(ctx context.Context, id int64) (UnitBusyRow, error) {
 	row := q.db.QueryRow(ctx, unitBusy, id)
 	var i UnitBusyRow
-	err := row.Scan(&i.Lots, &i.OpenSales, &i.OpenCash)
+	err := row.Scan(
+		&i.Lots,
+		&i.OpenSales,
+		&i.OpenCash,
+		&i.OpenTransfers,
+	)
 	return i, err
 }
 

@@ -32,41 +32,44 @@ type StockRef struct {
 
 // Lot: um lote como a API devolve.
 type Lot struct {
-	ID           int64              `json:"id"`
-	Code         string             `json:"code" example:"L123" doc:"Code on the label and in the QR Code"`
-	EntryID      int64              `json:"entryId"`
-	Product      StockRef           `json:"product"`
-	StockUnit    string             `json:"stockUnit"`
-	Supplier     StockRef           `json:"supplier"`
-	Location     StockRef           `json:"location"`
-	Unit         StockRef           `json:"unit" doc:"The box the lot is in (its location's box)"`
-	PurchaseMode string             `json:"purchaseMode" enum:"direct,consignment"`
-	ReceivedOn   string             `json:"receivedOn" format:"date"`
-	Weekday      string             `json:"weekday" enum:"sunday,monday,tuesday,wednesday,thursday,friday,saturday" doc:"Day of the entry: the label color"`
-	AgeDays      int                `json:"ageDays"`
-	ExpiresOn    *string            `json:"expiresOn" format:"date"`
-	State        string             `json:"state" enum:"ok,attention,critical,expired"`
-	Quantity     quantity.Quantity  `json:"quantity" doc:"Received"`
-	Balance      quantity.Quantity  `json:"balance" doc:"Left in stock"`
-	WeightKg     *quantity.Quantity `json:"weightKg" doc:"Total weight received"`
-	AvgWeightKg  *quantity.Quantity `json:"avgWeightKg" doc:"Average weight of one stock unit of this lot"`
-	UnitCost     *money.Money       `json:"unitCost"`
-	Line         string             `json:"line" enum:"conventional,select" doc:"Faisão Select lots come from classifying part of a conventional lot"`
-	ParentLotID  *int64             `json:"parentLotId" doc:"Select lot: the lot it was classified from"`
-	ParentCode   *string            `json:"parentCode" doc:"Select lot: code of the lot it came from (L123)"`
-	Version      int32              `json:"version"`
+	ID              int64              `json:"id"`
+	Code            string             `json:"code" example:"L123" doc:"Code on the label and in the QR Code"`
+	EntryID         int64              `json:"entryId"`
+	Product         StockRef           `json:"product"`
+	StockUnit       string             `json:"stockUnit"`
+	Supplier        StockRef           `json:"supplier"`
+	Location        StockRef           `json:"location"`
+	Unit            StockRef           `json:"unit" doc:"The box the lot is in (its location's box)"`
+	TransferredFrom *string            `json:"transferredFrom" doc:"Lot it came from in another box (L123), when it arrived by a transfer"`
+	PurchaseMode    string             `json:"purchaseMode" enum:"direct,consignment"`
+	ReceivedOn      string             `json:"receivedOn" format:"date"`
+	Weekday         string             `json:"weekday" enum:"sunday,monday,tuesday,wednesday,thursday,friday,saturday" doc:"Day of the entry: the label color"`
+	AgeDays         int                `json:"ageDays"`
+	ExpiresOn       *string            `json:"expiresOn" format:"date"`
+	State           string             `json:"state" enum:"ok,attention,critical,expired"`
+	Quantity        quantity.Quantity  `json:"quantity" doc:"Received"`
+	Balance         quantity.Quantity  `json:"balance" doc:"Left in stock"`
+	WeightKg        *quantity.Quantity `json:"weightKg" doc:"Total weight received"`
+	AvgWeightKg     *quantity.Quantity `json:"avgWeightKg" doc:"Average weight of one stock unit of this lot"`
+	UnitCost        *money.Money       `json:"unitCost"`
+	Line            string             `json:"line" enum:"conventional,select" doc:"Faisão Select lots come from classifying part of a conventional lot"`
+	ParentLotID     *int64             `json:"parentLotId" doc:"Select lot: the lot it was classified from"`
+	ParentCode      *string            `json:"parentCode" doc:"Select lot: code of the lot it came from (L123)"`
+	Version         int32              `json:"version"`
 }
 
 // StockMovement: uma mudança no saldo do lote.
 type StockMovement struct {
 	ID         int64             `json:"id"`
-	Kind       string            `json:"kind" enum:"entry,sale,sale_return,loss,adjustment,select_in,select_out"`
+	Kind       string            `json:"kind" enum:"entry,sale,sale_return,loss,adjustment,select_in,select_out,transfer_out,transfer_in,transfer_return"`
 	Quantity   quantity.Quantity `json:"quantity" doc:"+ in, − out"`
 	Reason     *string           `json:"reason" enum:"damaged,overripe,rotten,temperature,other"`
 	SaleID     *int64            `json:"saleId"`
 	SaleNumber *int64            `json:"saleNumber"`
 	Notes      *string           `json:"notes"`
 	RelatedLot *string           `json:"relatedLot" doc:"Select classification: the other lot (L123)"`
+	Transfer   *string           `json:"transfer" doc:"Transfer between boxes (T12)"`
+	TransferID *int64            `json:"transferId"`
 	CreatedBy  *string           `json:"createdBy"`
 	CreatedAt  time.Time         `json:"createdAt"`
 }
@@ -251,6 +254,7 @@ func Register(api huma.API, database postgres.DB) {
 	tags := []string{"Stock"}
 	registerDayColors(api, h)
 	registerSelect(api, h, tags)
+	registerTransfers(api, h, tags)
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "stock-by-product", Method: http.MethodGet, Path: "/stock/products",
@@ -673,6 +677,7 @@ func loadLot(ctx context.Context, tx postgres.Tx, id int64) (LotDetail, error) {
 		r.ReceivedOn, r.ExpiresOn, r.Quantity, r.Balance, r.WeightKg, r.UnitCost, r.Version, price.Today())
 	setLine(&lot, r.Line, r.ParentLotID)
 	lot.Unit = StockRef{ID: r.UnitID, Name: r.UnitName}
+	lot.TransferredFrom = codePtr(r.TransferredFromLotID)
 	out := LotDetail{Lot: lot, ConsignmentCommission: r.ConsignmentCommission, DocumentNumber: r.DocumentNumber, Notes: r.Notes, Movements: []StockMovement{}}
 	if err := loadSelect(ctx, tx, &out); err != nil {
 		return LotDetail{}, err
@@ -685,6 +690,7 @@ func loadLot(ctx context.Context, tx postgres.Tx, id int64) (LotDetail, error) {
 		out.Movements = append(out.Movements, StockMovement{
 			ID: m.ID, Kind: m.Kind, Quantity: m.Quantity, Reason: m.Reason, SaleID: m.SaleID, SaleNumber: m.SaleNumber,
 			Notes: m.Notes, CreatedBy: m.CreatedByName, CreatedAt: m.CreatedAt, RelatedLot: codePtr(m.RelatedLotID),
+			Transfer: transferCodePtr(m.TransferID), TransferID: m.TransferID,
 		})
 	}
 	return out, nil
@@ -697,6 +703,14 @@ func fromListRow(r db.ListLotsRow, today time.Time) Lot {
 	setLine(&l, r.Line, r.ParentLotID)
 	l.Unit = StockRef{ID: r.UnitID, Name: r.UnitName}
 	return l
+}
+
+func transferCodePtr(id *int64) *string {
+	if id == nil {
+		return nil
+	}
+	s := TransferCode(*id)
+	return &s
 }
 
 // optID: 0 = sem filtro.

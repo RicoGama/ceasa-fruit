@@ -394,6 +394,9 @@ export const stockMovementLabels = {
   adjustment: 'Ajuste de contagem',
   select_out: 'Classificação Select (saída)',
   select_in: 'Classificação Select (entrada)',
+  transfer_out: 'Transferência (saída)',
+  transfer_in: 'Transferência (chegada)',
+  transfer_return: 'Transferência cancelada (volta)',
 } as const
 
 // --- Fiscal ------------------------------------------------------------------------
@@ -461,4 +464,16 @@ export const palletKindColors = {
   returned: 'success',
   received: 'info',
   given_back: 'neutral',
+} as const
+
+// Transferência entre boxes.
+export const transferStatusLabels = {
+  in_transit: 'Em trânsito',
+  received: 'Recebida',
+  cancelled: 'Cancelada',
+} as const
+export const transferStatusColors = {
+  in_transit: 'warning',
+  received: 'success',
+  cancelled: 'neutral',
 } as const

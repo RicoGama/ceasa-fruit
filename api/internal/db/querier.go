@@ -45,6 +45,7 @@ type Querier interface {
 	AuditSiteItemNames(ctx context.Context, ids []int64) ([]AuditSiteItemNamesRow, error)
 	AuditStockEntryNames(ctx context.Context, ids []int64) ([]AuditStockEntryNamesRow, error)
 	AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error)
+	AuditStockTransferNames(ctx context.Context, ids []int64) ([]AuditStockTransferNamesRow, error)
 	AuditTaxGroupNames(ctx context.Context, ids []int64) ([]AuditTaxGroupNamesRow, error)
 	AuditUnitNames(ctx context.Context, ids []int64) ([]AuditUnitNamesRow, error)
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
@@ -90,6 +91,8 @@ type Querier interface {
 	CountActiveCashRegisters(ctx context.Context) (int64, error)
 	// O cliente existe e não está inativo (bloqueado por crédito ainda entra).
 	CountActivePortalCustomer(ctx context.Context, customerID int64) (int64, error)
+	// Em trânsito para o box (o selo no menu).
+	CountArrivingTransfers(ctx context.Context, unitID *int64) (int32, error)
 	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
 	CountChecks(ctx context.Context, arg CountChecksParams) (int64, error)
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
@@ -160,10 +163,16 @@ type Querier interface {
 	CreateStockEntry(ctx context.Context, arg CreateStockEntryParams) (int64, error)
 	CreateStockLocation(ctx context.Context, arg CreateStockLocationParams) (StockLocation, error)
 	CreateStockMovement(ctx context.Context, arg CreateStockMovementParams) error
+	// Transferências entre boxes ------------------------------------------------------
+	CreateStockTransfer(ctx context.Context, arg CreateStockTransferParams) (int64, error)
+	CreateStockTransferItem(ctx context.Context, arg CreateStockTransferItemParams) (int64, error)
 	CreateSupplier(ctx context.Context, arg CreateSupplierParams) error
 	CreateSupplierProduct(ctx context.Context, arg CreateSupplierProductParams) error
 	CreateTaxGroup(ctx context.Context, arg CreateTaxGroupParams) (int64, error)
 	CreateTaxRule(ctx context.Context, arg CreateTaxRuleParams) error
+	// O lote no destino: mesma entrada, produto, linha, dia de entrada, validade
+	// e custo; o peso acompanha a proporção da quantidade.
+	CreateTransferredLot(ctx context.Context, arg CreateTransferredLotParams) (int64, error)
 	CreateUnit(ctx context.Context, arg CreateUnitParams) (Unit, error)
 	// Queries de autenticação e senha.
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
@@ -313,6 +322,7 @@ type Querier interface {
 	GetStockEntry(ctx context.Context, id int64) (GetStockEntryRow, error)
 	GetStockLocation(ctx context.Context, id int64) (StockLocation, error)
 	GetStockProduct(ctx context.Context, id int64) (GetStockProductRow, error)
+	GetStockTransfer(ctx context.Context, id int64) (GetStockTransferRow, error)
 	// sqlc.embed devolve as colunas de cada tabela agrupadas (row.Party, row.Supplier).
 	GetSupplier(ctx context.Context, id int64) (GetSupplierRow, error)
 	GetSupplierProduct(ctx context.Context, arg GetSupplierProductParams) (GetSupplierProductRow, error)
@@ -446,6 +456,9 @@ type Querier interface {
 	ListStockEntries(ctx context.Context, maxRows int32) ([]ListStockEntriesRow, error)
 	// O padrão primeiro; depois box, câmaras, depósitos e outros, pelo nome.
 	ListStockLocations(ctx context.Context, arg ListStockLocationsParams) ([]StockLocation, error)
+	ListStockTransferItems(ctx context.Context, transferID int64) ([]ListStockTransferItemsRow, error)
+	// unit_id: as que saem OU chegam no box (vazio = todas).
+	ListStockTransfers(ctx context.Context, arg ListStockTransfersParams) ([]ListStockTransfersRow, error)
 	// Fornecedor × produto (ver migration 00008).
 	ListSupplierProducts(ctx context.Context, supplierID int64) ([]ListSupplierProductsRow, error)
 	ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([]ListSuppliersRow, error)
@@ -497,6 +510,7 @@ type Querier interface {
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
+	LockStockTransfer(ctx context.Context, id int64) (LockStockTransferRow, error)
 	// Uma alteração de box por vez (dois "principal" ao mesmo tempo não).
 	LockUnits(ctx context.Context) error
 	LockWebOrder(ctx context.Context, id int64) (LockWebOrderRow, error)
@@ -558,6 +572,9 @@ type Querier interface {
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
 	SetSiteItemPosition(ctx context.Context, arg SetSiteItemPositionParams) error
 	SetSiteSortMode(ctx context.Context, sortMode string) error
+	SetStockTransferCancelled(ctx context.Context, arg SetStockTransferCancelledParams) (int64, error)
+	SetStockTransferItemReceived(ctx context.Context, arg SetStockTransferItemReceivedParams) error
+	SetStockTransferReceived(ctx context.Context, arg SetStockTransferReceivedParams) (int64, error)
 	// O box de trabalho (vazio = sem box fixo: as telas abrem no principal).
 	SetUserUnit(ctx context.Context, arg SetUserUnitParams) error
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error

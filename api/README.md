@@ -959,8 +959,29 @@ box acessa pela internet (como já era com o sistema antigo).
   mais de um, troca de box (a escolha fica no navegador). Estoque, entrada,
   venda, lista de vendas e caixa abrem no box atual; com um box só, a escolha
   some e tudo funciona como antes.
-- **Ainda não:** transferência entre boxes (com conferência na chegada e, se
-  a inscrição estadual for diferente, nota fiscal) e pallets por box.
+- **Transferência entre boxes** (`internal/stock/transfer.go`, migration
+  `00046`, rotas `/stock/transfers`): cada linha é um lote lido na etiqueta
+  ou um produto (sai dos lotes que vencem primeiro no box de origem).
+  - **Enviar:** o saldo sai na hora dos lotes de origem (movimentação
+    `transfer_out`) e a transferência fica `in_transit`: não está disponível
+    em nenhum box enquanto viaja.
+  - **Receber** (conferência no destino): cada item vira um **lote novo** no
+    box de destino com o que chegou (`transfer_in`), no local escolhido (ou
+    no padrão). O lote novo copia a entrada de mercadoria, o dia de entrada,
+    a validade e o custo do de origem (`transferred_from_lot_id`): **a cor do
+    dia e a idade da fruta não mudam**. O que faltou fica no item
+    (`received_quantity` menor que `quantity`).
+  - **Cancelar** (só em trânsito): o saldo volta aos lotes de origem
+    (`transfer_return`).
+  - Box com transferência em trânsito não desativa. O lote Select que muda de
+    box continua Select (a classificação só se desfaz no box onde foi feita).
+  - **Telas:** Transferências (no menu com mais de um box, com o selo do que
+    está chegando no box atual), nova transferência pelo produto ou pela
+    etiqueta, botão "Mandar para outro box" no lote, conferência item a item
+    e impressão das etiquetas dos lotes novos.
+- **Ainda não:** nota fiscal da transferência (se as inscrições estaduais dos
+  boxes forem diferentes), pallets por box e o que faltou na conferência
+  entrar nos relatórios de perdas.
 
 
 `internal/stocklocation`: o box, as câmaras frias, um depósito (migration `00020`).

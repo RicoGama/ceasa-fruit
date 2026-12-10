@@ -282,9 +282,9 @@ func (q *Queries) CreateStockEntry(ctx context.Context, arg CreateStockEntryPara
 }
 
 const createStockMovement = `-- name: CreateStockMovement :exec
-INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by, related_lot_id)
+INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by, related_lot_id, transfer_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8)
+        $8, $9)
 `
 
 type CreateStockMovementParams struct {
@@ -296,6 +296,7 @@ type CreateStockMovementParams struct {
 	Notes        *string
 	CreatedBy    *int64
 	RelatedLotID *int64
+	TransferID   *int64
 }
 
 func (q *Queries) CreateStockMovement(ctx context.Context, arg CreateStockMovementParams) error {
@@ -308,6 +309,7 @@ func (q *Queries) CreateStockMovement(ctx context.Context, arg CreateStockMoveme
 		arg.Notes,
 		arg.CreatedBy,
 		arg.RelatedLotID,
+		arg.TransferID,
 	)
 	return err
 }
@@ -358,7 +360,7 @@ func (q *Queries) GetLocationUnit(ctx context.Context, id int64) (int64, error) 
 }
 
 const getLot = `-- name: GetLot :one
-SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, l.line, l.parent_lot_id, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
+SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, l.line, l.parent_lot_id, l.transferred_from_lot_id, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.consignment_commission, e.supplier_id,
        e.document_number, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
 FROM lots l
@@ -387,6 +389,7 @@ type GetLotRow struct {
 	UpdatedAt             time.Time
 	Line                  string
 	ParentLotID           *int64
+	TransferredFromLotID  *int64
 	ProductName           string
 	ProductVariety        *string
 	ProductGrade          *string
@@ -422,6 +425,7 @@ func (q *Queries) GetLot(ctx context.Context, id int64) (GetLotRow, error) {
 		&i.UpdatedAt,
 		&i.Line,
 		&i.ParentLotID,
+		&i.TransferredFromLotID,
 		&i.ProductName,
 		&i.ProductVariety,
 		&i.ProductGrade,
@@ -679,7 +683,7 @@ func (q *Queries) ListLotClassifications(ctx context.Context, lotID int64) ([]Li
 
 const listLotMovements = `-- name: ListLotMovements :many
 SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number,
-       m.related_lot_id
+       m.related_lot_id, m.transfer_id
 FROM stock_movements m
 LEFT JOIN users u ON u.id = m.created_by
 LEFT JOIN sales s ON s.id = m.sale_id
@@ -698,6 +702,7 @@ type ListLotMovementsRow struct {
 	CreatedByName *string
 	SaleNumber    *int64
 	RelatedLotID  *int64
+	TransferID    *int64
 }
 
 func (q *Queries) ListLotMovements(ctx context.Context, lotID int64) ([]ListLotMovementsRow, error) {
@@ -720,6 +725,7 @@ func (q *Queries) ListLotMovements(ctx context.Context, lotID int64) ([]ListLotM
 			&i.CreatedByName,
 			&i.SaleNumber,
 			&i.RelatedLotID,
+			&i.TransferID,
 		); err != nil {
 			return nil, err
 		}

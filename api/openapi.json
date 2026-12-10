@@ -459,7 +459,8 @@
               "site_item",
               "card_acquirer",
               "cash_register",
-              "unit"
+              "unit",
+              "stock_transfer"
             ],
             "type": "string"
           },
@@ -1140,6 +1141,35 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "CancelTransferInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CancelTransferInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "version"
         ],
         "type": "object"
       },
@@ -2809,6 +2839,48 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "CreateTransferInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/CreateTransferInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "fromUnitId": {
+            "description": "Empty = the user's box, or the main one",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TransferLineInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "toUnitId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "toUnitId",
+          "lines"
         ],
         "type": "object"
       },
@@ -7082,6 +7154,13 @@
           "supplier": {
             "$ref": "#/components/schemas/StockRef"
           },
+          "transferredFrom": {
+            "description": "Lot it came from in another box (L123), when it arrived by a transfer",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unit": {
             "$ref": "#/components/schemas/StockRef",
             "description": "The box the lot is in (its location's box)"
@@ -7129,6 +7208,7 @@
           "supplier",
           "location",
           "unit",
+          "transferredFrom",
           "purchaseMode",
           "receivedOn",
           "weekday",
@@ -7311,6 +7391,13 @@
           "supplier": {
             "$ref": "#/components/schemas/StockRef"
           },
+          "transferredFrom": {
+            "description": "Lot it came from in another box (L123), when it arrived by a transfer",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unit": {
             "$ref": "#/components/schemas/StockRef",
             "description": "The box the lot is in (its location's box)"
@@ -7366,6 +7453,7 @@
           "supplier",
           "location",
           "unit",
+          "transferredFrom",
           "purchaseMode",
           "receivedOn",
           "weekday",
@@ -10915,6 +11003,41 @@
         ],
         "type": "object"
       },
+      "ReceiveTransferInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReceiveTransferInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "description": "Items not listed arrived complete, to the default location",
+            "items": {
+              "$ref": "#/components/schemas/TransferReceiveItem"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "RegistersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -13202,7 +13325,10 @@
               "loss",
               "adjustment",
               "select_in",
-              "select_out"
+              "select_out",
+              "transfer_out",
+              "transfer_in",
+              "transfer_return"
             ],
             "type": "string"
           },
@@ -13253,6 +13379,20 @@
               "integer",
               "null"
             ]
+          },
+          "transfer": {
+            "description": "Transfer between boxes (T12)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transferId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -13264,6 +13404,8 @@
           "saleNumber",
           "notes",
           "relatedLot",
+          "transfer",
+          "transferId",
           "createdBy",
           "createdAt"
         ],
@@ -13283,6 +13425,317 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "StockTransfer": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StockTransfer.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "examples": [
+              "T12"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromUnit": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockTransferItem"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receiveNotes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receivedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "in_transit",
+              "received",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "toUnit": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "fromUnit",
+          "toUnit",
+          "status",
+          "notes",
+          "createdBy",
+          "createdAt",
+          "receivedBy",
+          "receivedAt",
+          "receiveNotes",
+          "cancelledBy",
+          "cancelledAt",
+          "cancelReason",
+          "items",
+          "version"
+        ],
+        "type": "object"
+      },
+      "StockTransferItem": {
+        "additionalProperties": false,
+        "properties": {
+          "destLocation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destLotCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destLotId": {
+            "description": "The new lot in the destination box",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "expiresOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromLocation": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "line": {
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
+          "lotCode": {
+            "type": "string"
+          },
+          "lotId": {
+            "description": "Lot it left from (origin box)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "Sent − arrived",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "quantity": {
+            "description": "Sent",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "receivedOn": {
+            "description": "Day of the original entry (the label color)",
+            "format": "date",
+            "type": "string"
+          },
+          "receivedQuantity": {
+            "description": "Arrived (after the check at the destination)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "lotId",
+          "lotCode",
+          "product",
+          "stockUnit",
+          "line",
+          "receivedOn",
+          "weekday",
+          "expiresOn",
+          "fromLocation",
+          "quantity",
+          "receivedQuantity",
+          "missing",
+          "destLotId",
+          "destLotCode",
+          "destLocation"
+        ],
+        "type": "object"
+      },
+      "StockTransferSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "cancelledAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromUnit": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "products": {
+            "description": "Product names, comma separated",
+            "type": "string"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "in_transit",
+              "received",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "toUnit": {
+            "$ref": "#/components/schemas/StockRef"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "fromUnit",
+          "toUnit",
+          "status",
+          "notes",
+          "items",
+          "products",
+          "createdBy",
+          "createdAt",
+          "receivedAt",
+          "cancelledAt"
         ],
         "type": "object"
       },
@@ -14386,6 +14839,103 @@
           "lng",
           "speedKmh",
           "ignition"
+        ],
+        "type": "object"
+      },
+      "TransferLineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "description": "With productId: conventional (default) or Faisão Select",
+            "enum": [
+              "conventional",
+              "select",
+              ""
+            ],
+            "type": "string"
+          },
+          "lotId": {
+            "description": "The lot read on the label",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "productId": {
+            "description": "Or a product: leaves from its lots that expire first",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "In stock units",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "TransferReceiveItem": {
+        "additionalProperties": false,
+        "properties": {
+          "itemId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "locationId": {
+            "description": "Where it goes in the destination box (empty = its default location)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "receivedQuantity": {
+            "description": "What arrived (0 to what was sent)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "itemId",
+          "receivedQuantity"
+        ],
+        "type": "object"
+      },
+      "TransfersOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/TransfersOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "arriving": {
+            "description": "In transit to unitId (or to any box)",
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockTransferSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "arriving"
         ],
         "type": "object"
       },
@@ -16136,6 +16686,7 @@
                 "card_acquirer",
                 "cash_register",
                 "unit",
+                "stock_transfer",
                 "all"
               ],
               "type": "string"
@@ -16223,7 +16774,8 @@
                 "site_item",
                 "card_acquirer",
                 "cash_register",
-                "unit"
+                "unit",
+                "stock_transfer"
               ],
               "type": "string"
             }
@@ -24971,6 +25523,304 @@
         "x-permissions": [
           "stock.view",
           "sales.view"
+        ]
+      }
+    },
+    "/stock/transfers": {
+      "get": {
+        "operationId": "list-stock-transfers",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "in_transit",
+                "received",
+                "cancelled",
+                ""
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Leaving or arriving at this box (empty = all)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Leaving or arriving at this box (empty = all)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransfersOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Transfers between boxes, newest first",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      },
+      "post": {
+        "description": "The stock leaves the origin lots now and stays in transit until the destination checks it.",
+        "operationId": "create-stock-transfer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransferInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransfer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send goods to another box",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/transfers/{id}": {
+      "get": {
+        "operationId": "get-stock-transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransfer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A transfer with its items",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
+    "/stock/transfers/{id}/cancel": {
+      "post": {
+        "operationId": "cancel-stock-transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelTransferInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransfer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cancel a transfer in transit (the stock goes back to the origin lots)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/transfers/{id}/receive": {
+      "post": {
+        "description": "Each item becomes a new lot in the destination box with what arrived (same entry day, expiry and cost as the origin lot).",
+        "operationId": "receive-stock-transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveTransferInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransfer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Check the goods at the destination box",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
         ]
       }
     },

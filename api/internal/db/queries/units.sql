@@ -39,7 +39,8 @@ SELECT (SELECT count(*) FROM lots l JOIN stock_locations sl ON sl.id = l.locatio
          WHERE sl.unit_id = @id AND l.balance > 0)::int AS lots,
        (SELECT count(*) FROM sales s WHERE s.unit_id = @id AND s.status IN ('confirmed', 'separated'))::int AS open_sales,
        (SELECT count(*) FROM cash_sessions cs JOIN cash_registers cr ON cr.id = cs.register_id
-         WHERE cr.unit_id = @id AND cs.closed_at IS NULL)::int AS open_cash;
+         WHERE cr.unit_id = @id AND cs.closed_at IS NULL)::int AS open_cash,
+       (SELECT count(*) FROM stock_transfers t WHERE t.status = 'in_transit' AND (t.from_unit_id = @id OR t.to_unit_id = @id))::int AS open_transfers;
 
 -- name: DeactivateUnitRegisters :exec
 UPDATE cash_registers SET active = false, version = version + 1, updated_at = now() WHERE unit_id = @unit_id AND active;

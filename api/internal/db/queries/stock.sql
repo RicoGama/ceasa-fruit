@@ -101,13 +101,13 @@ UPDATE lots SET location_id = @location_id, version = version + 1, updated_at = 
 WHERE id = @id AND version = @version;
 
 -- name: CreateStockMovement :exec
-INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by, related_lot_id)
+INSERT INTO stock_movements (lot_id, kind, quantity, reason, sale_id, notes, created_by, related_lot_id, transfer_id)
 VALUES (@lot_id, @kind, @quantity, sqlc.narg('reason'), sqlc.narg('sale_id'), sqlc.narg('notes'), sqlc.narg('created_by'),
-        sqlc.narg('related_lot_id'));
+        sqlc.narg('related_lot_id'), sqlc.narg('transfer_id'));
 
 -- name: ListLotMovements :many
 SELECT m.id, m.kind, m.quantity, m.reason, m.sale_id, m.notes, m.created_at, u.name AS created_by_name, s.number AS sale_number,
-       m.related_lot_id
+       m.related_lot_id, m.transfer_id
 FROM stock_movements m
 LEFT JOIN users u ON u.id = m.created_by
 LEFT JOIN sales s ON s.id = m.sale_id
