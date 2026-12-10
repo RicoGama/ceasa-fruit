@@ -141,6 +141,27 @@ type createInput struct {
 
 func (in *createInput) Resolve(huma.Context) []error { return in.Body.normalize() }
 
+// bulkInput: vários produtos de uma vez, com os mesmos dados (safra,
+// modalidade, observação). Os que já estão ligados ao fornecedor ficam como
+// estão.
+type bulkInput struct {
+	ID   int64 `path:"id" minimum:"1"`
+	Body struct {
+		ProductIDs []int64 `json:"productIds" minItems:"1" maxItems:"500"`
+		Fields
+	}
+}
+
+func (in *bulkInput) Resolve(huma.Context) []error { return in.Body.normalize() }
+
+type bulkOutput struct {
+	Body struct {
+		Added   int               `json:"added" doc:"Products linked now"`
+		Skipped int               `json:"skipped" doc:"Already linked (left as they were)"`
+		Items   []SupplierProduct `json:"items" doc:"All the supplier's products, after the change"`
+	}
+}
+
 type updateInput struct {
 	ID        int64 `path:"id" minimum:"1"`
 	ProductID int64 `path:"productId" minimum:"1"`
@@ -188,6 +209,13 @@ func Register(api huma.API, database postgres.DB) {
 		OperationID: "add-supplier-product", Method: http.MethodPost, Path: "/suppliers/{id}/products",
 		Summary: "Link a product to a supplier", Tags: tags, DefaultStatus: http.StatusCreated,
 	}), h.create)
+
+	huma.Register(api, edit(huma.Operation{
+		OperationID: "add-supplier-products-bulk", Method: http.MethodPost, Path: "/suppliers/{id}/products/bulk",
+		Summary:     "Link several products to a supplier at once",
+		Description: "Same season, mode and notes for all. Products already linked are left as they were.",
+		Tags:        tags,
+	}), h.bulk)
 
 	huma.Register(api, edit(huma.Operation{
 		OperationID: "update-supplier-product", Method: http.MethodPut, Path: "/suppliers/{id}/products/{productId}",
@@ -262,6 +290,64 @@ func (h *handler) create(ctx context.Context, in *createInput) (*linkOutput, err
 		return nil, mapError(err)
 	}
 	return &linkOutput{Body: out}, nil
+}
+
+func (h *handler) bulk(ctx context.Context, in *bulkInput) (*bulkOutput, error) {
+	f := in.Body.Fields
+	out := &bulkOutput{}
+	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
+		if _, err := tx.GetSupplier(ctx, in.ID); err != nil {
+			return err
+		}
+		current, err := tx.ListSupplierProducts(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		linked := map[int64]bool{}
+		for _, c := range current {
+			linked[c.ProductID] = true
+		}
+		ids := slices.Clone(in.Body.ProductIDs)
+		slices.Sort(ids)
+		for _, pid := range slices.Compact(ids) {
+			if linked[pid] {
+				out.Body.Skipped++
+				continue
+			}
+			p, err := tx.GetProduct(ctx, pid)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return huma.Error422UnprocessableEntity("validation failed",
+					&huma.ErrorDetail{Location: "body.productIds", Message: "product not found", Value: pid})
+			}
+			if err != nil {
+				return err
+			}
+			if !p.Active {
+				return huma.Error422UnprocessableEntity("validation failed",
+					&huma.ErrorDetail{Location: "body.productIds", Message: "product is inactive", Value: pid})
+			}
+			if err := tx.CreateSupplierProduct(ctx, db.CreateSupplierProductParams{
+				SupplierID: in.ID, ProductID: pid, SupplierProductName: f.SupplierProductName, Months: toInt16(f.Months),
+				PurchaseMode: f.PurchaseMode, ConsignmentCommission: f.ConsignmentCommission, Preferred: f.Preferred, Notes: f.Notes,
+			}); err != nil {
+				return err
+			}
+			out.Body.Added++
+		}
+		rows, err := tx.ListSupplierProducts(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		out.Body.Items = make([]SupplierProduct, 0, len(rows))
+		for _, r := range rows {
+			out.Body.Items = append(out.Body.Items, toAPI(db.GetSupplierProductRow(r)))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return out, nil
 }
 
 func (h *handler) update(ctx context.Context, in *updateInput) (*linkOutput, error) {

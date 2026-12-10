@@ -269,6 +269,7 @@ const translations: Record<string, string> = {
   'authentication required': 'Sua sessão expirou. Entre de novo.',
   'invalid CPF': 'CPF inválido',
   'product not found': 'Produto não encontrado',
+  'product is inactive': 'Produto desativado',
   'role not found': 'Papel não encontrado',
   'the administrator role cannot be changed': 'O papel Administrador é do sistema e não pode ser alterado',
   'role has users; move them to another role first': 'Este papel tem usuários. Mude-os para outro papel antes de excluir.',

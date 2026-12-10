@@ -2306,6 +2306,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/suppliers/{id}/products/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link several products to a supplier at once
+         * @description Same season, mode and notes for all. Products already linked are left as they were.
+         */
+        post: operations["add-supplier-products-bulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers/{id}/products/{productId}": {
         parameters: {
             query?: never;
@@ -2834,6 +2854,32 @@ export interface components {
              */
             readonly $schema?: string;
             /**
+             * @description Required when purchaseMode is consignment
+             * @example 12.5
+             */
+            consignmentCommission?: string;
+            /** @description Months the supplier has it (1-12); empty = all year */
+            months?: number[];
+            notes?: string;
+            /** @description Preferred supplier for this product */
+            preferred?: boolean;
+            productIds: number[];
+            /**
+             * @description Overrides the supplier default for this product
+             * @enum {string}
+             */
+            purchaseMode?: "direct" | "consignment";
+            /** @description How the supplier calls the product (on their invoice) */
+            supplierProductName?: string;
+        };
+        BulkInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BulkInputBody1.json
+             */
+            readonly $schema?: string;
+            /**
              * @description Site category for all (empty = eggs in egg, the rest in fruit)
              * @enum {string}
              */
@@ -2845,6 +2891,26 @@ export interface components {
              * Format: uri
              * @description A URL to the JSON Schema for this object.
              * @example https://example.com/schemas/BulkOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Products linked now
+             */
+            added: number;
+            /** @description All the supplier's products, after the change */
+            items: components["schemas"]["SupplierProduct"][];
+            /**
+             * Format: int64
+             * @description Already linked (left as they were)
+             */
+            skipped: number;
+        };
+        BulkOutputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/BulkOutputBody1.json
              */
             readonly $schema?: string;
             /**
@@ -13012,7 +13078,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BulkInputBody"];
+                "application/json": components["schemas"]["BulkInputBody1"];
             };
         };
         responses: {
@@ -13022,7 +13088,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkOutputBody"];
+                    "application/json": components["schemas"]["BulkOutputBody1"];
                 };
             };
             /** @description Error */
@@ -14190,6 +14256,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierProduct"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-supplier-products-bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOutputBody"];
                 };
             };
             /** @description Error */

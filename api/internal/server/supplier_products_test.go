@@ -138,4 +138,31 @@ func TestIntegrationSupplierProducts(t *testing.T) {
 	// --- Desligar -------------------------------------------------------------------
 	admin.expect(http.StatusNoContent, "DELETE", fmt.Sprintf("%s/%d", base, chuchu.ID), nil, nil)
 	admin.expect(http.StatusNotFound, "DELETE", fmt.Sprintf("%s/%d", base, chuchu.ID), nil, nil)
+
+	// --- Em lote: vários de uma vez, os já ligados ficam como estão ---------------------
+	var banana, laranja idResp
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Banana", "category": "fruit", "stockUnit": "box"}, &banana)
+	admin.expect(http.StatusCreated, "POST", "/products", map[string]any{"name": "Laranja", "category": "fruit", "stockUnit": "box"}, &laranja)
+	var bulk struct {
+		Added   int `json:"added"`
+		Skipped int `json:"skipped"`
+		Items   []struct {
+			ProductID int64 `json:"productId"`
+			Months    []int `json:"months"`
+		} `json:"items"`
+	}
+	admin.expect(http.StatusOK, "POST", base+"/bulk", map[string]any{
+		"productIds": []int64{banana.ID, laranja.ID, chuchu.ID, banana.ID, tomato.ID}, "months": []int{6, 7, 8},
+	}, &bulk)
+	if bulk.Added != 3 || bulk.Skipped != 1 { // tomate já estava ligado; banana repetida conta uma vez
+		t.Fatalf("bulk: %+v", bulk)
+	}
+	for _, it := range bulk.Items {
+		if it.ProductID == banana.ID && fmt.Sprint(it.Months) != "[6 7 8]" {
+			t.Fatalf("bulk months: %+v", it)
+		}
+	}
+	if st, _ := admin.raw("POST", base+"/bulk", map[string]any{"productIds": []int64{old.ID}}); st != http.StatusUnprocessableEntity {
+		t.Fatalf("bulk inactive: %d", st)
+	}
 }

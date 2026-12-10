@@ -75,6 +75,7 @@ const modeItems = computed(() => [
   { value: 'consignment', label: 'Consignação' },
 ])
 const linkedIds = computed(() => (data.value ?? []).map(sp => sp.productId))
+const bulkOpen = ref(false)
 
 function openAdd() {
   editing.value = null
@@ -167,7 +168,10 @@ async function remove() {
       <p class="text-sm text-muted">
         O que este fornecedor costuma trazer. Na compra, os produtos dele aparecem primeiro.
       </p>
-      <UButton v-if="canEdit" label="Adicionar produto" icon="i-lucide-plus" @click="openAdd" />
+      <div v-if="canEdit" class="flex gap-2">
+        <UButton label="Adicionar vários" icon="i-lucide-list-checks" color="neutral" variant="outline" data-testid="bulk-open" @click="bulkOpen = true" />
+        <UButton label="Adicionar produto" icon="i-lucide-plus" @click="openAdd" />
+      </div>
     </div>
 
     <UAlert
@@ -185,7 +189,7 @@ async function remove() {
       icon="i-lucide-apple"
       title="Nenhum produto ligado"
       :description="canEdit ? 'Adicione o que este fornecedor costuma trazer.' : 'Ninguém informou ainda o que este fornecedor traz.'"
-      :actions="canEdit ? [{ label: 'Adicionar produto', icon: 'i-lucide-plus', onClick: openAdd }] : []"
+      :actions="canEdit ? [{ label: 'Adicionar vários', icon: 'i-lucide-list-checks', color: 'neutral', variant: 'outline', onClick: () => { bulkOpen = true } }, { label: 'Adicionar produto', icon: 'i-lucide-plus', onClick: openAdd }] : []"
     />
 
     <!-- Uma linha por produto; no celular as informações quebram para baixo -->
@@ -267,7 +271,7 @@ async function remove() {
             </div>
           </UFormField>
 
-          <div class="grid gap-4 sm:grid-cols-[1fr_8rem]">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_8rem]">
             <UFormField label="Modalidade" name="mode">
               <USelect v-model="form.mode" :items="modeItems" class="w-full" />
             </UFormField>
@@ -296,6 +300,15 @@ async function remove() {
         </div>
       </template>
     </UModal>
+
+    <SuppliersSupplierProductsBulk
+      v-if="canEdit"
+      v-model:open="bulkOpen"
+      :supplier="supplier"
+      :linked-ids="linkedIds"
+      :supplier-mode="supplierMode"
+      @done="refresh()"
+    />
 
     <UModal
       v-model:open="confirmOpen"
