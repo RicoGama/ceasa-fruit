@@ -12,6 +12,10 @@ const props = withDefaults(defineProps<{ placeholder?: string, exclude?: number[
 const api = useApi()
 const searchTerm = ref('')
 const results = ref<PickedProduct[]>([])
+// A busca traz no máximo LIMIT (o máximo da API). Sem digitar nada, a lista
+// mostra os primeiros em ordem alfabética e avisa que há mais.
+const LIMIT = 100
+const truncated = ref(false)
 const loading = ref(false)
 
 const items = computed(() => {
@@ -23,8 +27,9 @@ const items = computed(() => {
 let timer: ReturnType<typeof setTimeout> | undefined
 async function search(term: string) {
   loading.value = true
-  const { data } = await api.GET('/products', { params: { query: { search: term || undefined, limit: 20 } } })
+  const { data } = await api.GET('/products', { params: { query: { search: term || undefined, limit: LIMIT } } })
   results.value = (data?.items ?? []).map(p => ({ id: p.id, displayName: p.displayName }))
+  truncated.value = results.value.length >= LIMIT
   loading.value = false
 }
 watch(searchTerm, (term) => {
@@ -54,6 +59,11 @@ const selectedId = computed({
   >
     <template #empty>
       Nenhum produto encontrado
+    </template>
+    <template #content-bottom>
+      <p v-if="truncated" class="border-t border-default px-3 py-2 text-xs text-muted" data-testid="product-picker-more">
+        Mostrando os {{ LIMIT }} primeiros. Digite para achar os outros.
+      </p>
     </template>
   </USelectMenu>
 </template>
