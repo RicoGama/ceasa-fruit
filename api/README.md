@@ -383,6 +383,7 @@ make help
 | `make sqlc` | regenera `internal/db` depois de mexer em `queries/*.sql` ou migrations |
 | `make migration name=create_customers` | cria um novo arquivo de migration |
 | `make seed [email=...] [password=...]` | cria a empresa e cria/atualiza um admin (senha aleatória se não informar) |
+| `make seed-demo [only=suppliers\|customers\|products]` | dados de exemplo: 5 fornecedores, 5 clientes e 50 produtos de hortifrúti (fictícios, CPF/CNPJ válidos); rodar de novo não duplica. Não usar em produção |
 | `make set-password email=... [password=...]` | redefine a senha de um usuário pelo servidor, sem e-mail |
 | `make mailpit` | SMTP de desenvolvimento (e-mails em http://localhost:8025) |
 | `make worker` | só os workers da fila (opcional; a API já executa os jobs) |

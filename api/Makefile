@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: help tools db-setup-local db-up db-down run build test test-integration sqlc migration seed set-password openapi worker mailpit fmt lint
+.PHONY: help tools db-setup-local db-up db-down run build test test-integration sqlc migration seed seed-demo set-password openapi worker mailpit fmt lint
 
 help: ## Mostra os comandos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -43,6 +43,9 @@ migration: ## Cria uma migration nova: make migration name=create_customers
 # $(if $(x),...) só passa a opção quando a variável foi informada.
 seed: ## Cria a empresa e cria/atualiza um admin (senha aleatória): make seed [email=...] [password=...]
 	go run ./cmd/seed $(if $(email),-email '$(email)') $(if $(password),-password '$(password)')
+
+seed-demo: ## Dados de exemplo (5 fornecedores, 5 clientes, 50 produtos LFV); não duplica: make seed-demo [only=suppliers|customers|products]
+	go run ./cmd/seed-demo $(if $(only),-only '$(only)')
 
 set-password: ## Redefine a senha de um usuário: make set-password email=... [password=...]
 	go run ./cmd/set-password -email '$(email)' $(if $(password),-password '$(password)')
