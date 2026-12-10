@@ -273,11 +273,43 @@ func (c *Client) lot(ctx context.Context, ufCode, model, env int, s Service, msg
 	return out, nil
 }
 
-// ConsultResult: a situação da nota (retConsSitNFe).
+// ConsultResult: a situação da nota (retConsSitNFe), com os eventos que a
+// SEFAZ tem registrados para ela (cancelamento, cartas de correção).
 type ConsultResult struct {
 	Result
 	Protocol *Protocol
+	Events   []RegisteredEvent
 }
+
+// RegisteredEvent: um evento da nota como a consulta devolve (procEventoNFe).
+type RegisteredEvent struct {
+	Type     string // tpEvento: 110111 cancelamento, 110110 carta de correção
+	Seq      int    // nSeqEvento
+	Result          // cStat do retorno do evento (135/136/155 = registrado)
+	Protocol string // nProt
+	Raw      string // o <procEventoNFe> inteiro, para guardar
+}
+
+// Registered: o evento valeu.
+func (e RegisteredEvent) Registered() bool { return e.Code == 135 || e.Code == 136 || e.Code == 155 }
+
+// Find: o evento registrado de um tipo e sequência (nil se não houver).
+func (r ConsultResult) Find(eventType string, seq int) *RegisteredEvent {
+	for i := range r.Events {
+		if e := &r.Events[i]; e.Type == eventType && e.Seq == seq && e.Registered() {
+			return e
+		}
+	}
+	return nil
+}
+
+// Duplicate: a SEFAZ recusou o evento porque ele já existe (573) ou porque a
+// nota já não está autorizada (580, cancelamento repetido). Quando a resposta
+// do primeiro envio se perdeu, a consulta da nota traz o evento.
+func Duplicate(code int) bool { return code == 573 || code == 580 }
+
+// InutilizationDuplicate: já existe inutilização com a mesma faixa (563).
+func InutilizationDuplicate(code int) bool { return code == 563 }
 
 // Consult: a situação de uma nota pela chave. 100/150 com o protocolo =
 // autorizada; 101 = cancelada; 217 = a SEFAZ não conhece a nota.
@@ -297,7 +329,31 @@ func (c *Client) Consult(ctx context.Context, ufCode, model, env int, msg []byte
 	if out.Protocol, err = parseProt(inner); err != nil {
 		return out, &TransportError{err}
 	}
+	out.Events = parseEvents(inner)
 	return out, nil
+}
+
+// parseEvents: os <procEventoNFe> da consulta.
+func parseEvents(s string) []RegisteredEvent {
+	var out []RegisteredEvent
+	for rest := s; ; {
+		raw, ok := element(rest, "procEventoNFe")
+		if !ok {
+			return out
+		}
+		rest = rest[strings.Index(rest, raw)+len(raw):]
+		var e struct {
+			Type    string `xml:"evento>infEvento>tpEvento"`
+			Seq     int    `xml:"evento>infEvento>nSeqEvento"`
+			CStat   int    `xml:"retEvento>infEvento>cStat"`
+			XMotivo string `xml:"retEvento>infEvento>xMotivo"`
+			NProt   string `xml:"retEvento>infEvento>nProt"`
+		}
+		if xml.Unmarshal([]byte(raw), &e) != nil {
+			continue
+		}
+		out = append(out, RegisteredEvent{Type: e.Type, Seq: e.Seq, Result: Result{e.CStat, e.XMotivo}, Protocol: e.NProt, Raw: raw})
+	}
 }
 
 // Status: o serviço está no ar? (107 = em operação).

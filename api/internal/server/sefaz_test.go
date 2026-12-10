@@ -31,7 +31,17 @@ type fakeSefaz struct {
 	byNumber  map[string]string // modelo+série+número → chave autorizada
 	paths     []string          // caminho de cada chamada (a SVC fica em /svc/)
 	seq       int
+	events    map[string][]string // chave → procEventoNFe registrados
+	inuts     map[string]bool     // faixas inutilizadas (o pedido assinado, sem a assinatura)
+	loseNext  bool                // o próximo evento/inutilização é registrado, mas a resposta se perde
 }
+
+var (
+	reEvKey  = regexp.MustCompile(`<chNFe>(\d{44})</chNFe>`)
+	reTpEv   = regexp.MustCompile(`<tpEvento>(\d+)</tpEvento>`)
+	reSeqEv  = regexp.MustCompile(`<nSeqEvento>(\d+)</nSeqEvento>`)
+	reInutID = regexp.MustCompile(`<infInut Id="(ID\d+)"`)
+)
 
 // numberID: emitente, modelo, série e número (a chave sem a data, o tpEmis e o código).
 func numberID(key string) string { return key[6:34] }
@@ -96,7 +106,8 @@ func (f *fakeSefaz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "NfeConsulta4.asmx", "NFeConsultaProtocolo4.asmx":
 		key := reChNFe.FindStringSubmatch(body)[1]
 		if n, ok := f.known[key]; ok {
-			soap(`<retConsSitNFe versao="4.00"><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo>` + prot(key, n, 100, "Autorizado o uso da NF-e") + `</retConsSitNFe>`)
+			soap(`<retConsSitNFe versao="4.00"><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo>` + prot(key, n, 100, "Autorizado o uso da NF-e") +
+				strings.Join(f.events[key], "") + `</retConsSitNFe>`)
 		} else {
 			soap(`<retConsSitNFe versao="4.00"><cStat>217</cStat><xMotivo>Rejeicao: NF-e nao consta na base de dados da SEFAZ</xMotivo></retConsSitNFe>`)
 		}
@@ -105,9 +116,36 @@ func (f *fakeSefaz) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			soap(`<retEnvEvento versao="1.00"><cStat>215</cStat><xMotivo>Falha no schema</xMotivo></retEnvEvento>`)
 			return
 		}
+		key, tp, sq := reEvKey.FindStringSubmatch(body)[1], reTpEv.FindStringSubmatch(body)[1], reSeqEv.FindStringSubmatch(body)[1]
+		for _, e := range f.events[key] {
+			if strings.Contains(e, "<tpEvento>"+tp+"</tpEvento>") && strings.Contains(e, "<nSeqEvento>"+sq+"</nSeqEvento>") {
+				soap(`<retEnvEvento versao="1.00"><cStat>128</cStat><xMotivo>Lote de Evento Processado</xMotivo><retEvento versao="1.00"><infEvento><tpAmb>2</tpAmb><cStat>573</cStat><xMotivo>Rejeicao: Duplicidade de evento</xMotivo></infEvento></retEvento></retEnvEvento>`)
+				return
+			}
+		}
 		f.seq++
-		soap(fmt.Sprintf(`<retEnvEvento versao="1.00"><cStat>128</cStat><xMotivo>Lote de Evento Processado</xMotivo><retEvento versao="1.00"><infEvento><tpAmb>2</tpAmb><cStat>135</cStat><xMotivo>Evento registrado e vinculado a NF-e</xMotivo><nProt>33326%010d</nProt></infEvento></retEvento></retEnvEvento>`, f.seq))
+		ret := fmt.Sprintf(`<retEvento versao="1.00"><infEvento><tpAmb>2</tpAmb><cStat>135</cStat><xMotivo>Evento registrado e vinculado a NF-e</xMotivo><nProt>33326%010d</nProt></infEvento></retEvento>`, f.seq)
+		ev := body[strings.Index(body, "<evento"):]
+		ev = ev[:strings.Index(ev, "</evento>")+len("</evento>")]
+		f.events[key] = append(f.events[key], `<procEventoNFe versao="1.00">`+ev+ret+`</procEventoNFe>`)
+		if f.loseNext {
+			f.loseNext = false
+			http.Error(w, "gateway timeout", http.StatusGatewayTimeout)
+			return
+		}
+		soap(`<retEnvEvento versao="1.00"><cStat>128</cStat><xMotivo>Lote de Evento Processado</xMotivo>` + ret + `</retEnvEvento>`)
 	case "nfeinutilizacao4.asmx":
+		id := reInutID.FindStringSubmatch(body)[1]
+		if f.inuts[id] {
+			soap(`<retInutNFe versao="4.00"><infInut><tpAmb>2</tpAmb><cStat>563</cStat><xMotivo>Rejeicao: Ja existe pedido de inutilizacao com a mesma faixa</xMotivo></infInut></retInutNFe>`)
+			return
+		}
+		f.inuts[id] = true
+		if f.loseNext {
+			f.loseNext = false
+			http.Error(w, "gateway timeout", http.StatusGatewayTimeout)
+			return
+		}
 		soap(`<retInutNFe versao="4.00"><infInut><tpAmb>2</tpAmb><cStat>102</cStat><xMotivo>Inutilizacao de numero homologado</xMotivo><nProt>333260000009999</nProt></infInut></retInutNFe>`)
 	case "NfeStatusServico4.asmx":
 		soap(`<retConsStatServ versao="4.00"><cStat>107</cStat><xMotivo>Servico em Operacao</xMotivo></retConsStatServ>`)
@@ -121,7 +159,7 @@ func TestIntegrationSefaz(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakeSefaz{known: map[string]string{}, byNumber: map[string]string{}}
+	fake := &fakeSefaz{known: map[string]string{}, byNumber: map[string]string{}, events: map[string][]string{}, inuts: map[string]bool{}}
 	srv := httptest.NewUnstartedServer(fake)
 	srv.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert}
 	srv.StartTLS()
@@ -389,6 +427,59 @@ func TestIntegrationSefaz(t *testing.T) {
 	admin.expect(http.StatusOK, "GET", "/fiscal/inutilizations", nil, &list)
 	if len(list.Items) != 1 || list.Items[0].First != 10 || list.Items[0].Last != 12 {
 		t.Fatalf("list: %+v", list)
+	}
+
+	// --- 4b. A SEFAZ registra o evento, mas a resposta se perde ----------------------------
+	// O reenvio recebe "duplicidade"; o sistema consulta a nota e grava o que a
+	// SEFAZ tem (cancelamento, carta de correção) em vez de mostrar erro.
+	lose := func() {
+		fake.mu.Lock()
+		fake.loseNext = true
+		fake.mu.Unlock()
+	}
+	_, invC := newInvoice()
+	transmit(invC.ID)
+	if invC = wait(invC.ID); invC.Status != "authorized" {
+		t.Fatalf("authorized: %+v", invC)
+	}
+	lose()
+	if st, _ := admin.raw("POST", fmt.Sprintf("/invoices/%d/corrections", invC.ID), map[string]any{"text": "Endereco de entrega: Rua das Flores, 10"}); st != http.StatusServiceUnavailable {
+		t.Fatalf("cce lost answer: %d", st)
+	}
+	admin.expect(http.StatusCreated, "POST", fmt.Sprintf("/invoices/%d/corrections", invC.ID), map[string]any{"text": "Endereco de entrega: Rua das Flores, 10"}, &invC)
+	if len(invC.Events) != 1 || invC.Events[0].Seq != 1 || invC.Events[0].Protocol == "" {
+		t.Fatalf("cce reconciled: %+v", invC.Events)
+	}
+	lose()
+	if st, _ := admin.raw("POST", fmt.Sprintf("/invoices/%d/cancel", invC.ID), map[string]any{"reason": "Venda desfeita a pedido do cliente"}); st != http.StatusServiceUnavailable {
+		t.Fatalf("cancel lost answer: %d", st)
+	}
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/invoices/%d", invC.ID), nil, &invC)
+	if invC.Status != "authorized" {
+		t.Fatalf("still authorized here: %+v", invC)
+	}
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/invoices/%d/cancel", invC.ID), map[string]any{"reason": "Venda desfeita a pedido do cliente"}, &invC)
+	if invC.Status != "cancelled" || len(invC.Events) != 2 || invC.Events[1].Kind != "cancellation" || invC.Events[1].Protocol == "" {
+		t.Fatalf("cancel reconciled: %+v", invC)
+	}
+	var cancelXML string
+	if err := env.pool.QueryRow(t.Context(), "SELECT xml FROM invoice_events WHERE invoice_id = $1 AND kind = 'cancellation'", invC.ID).Scan(&cancelXML); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(cancelXML, "<procEventoNFe") || !strings.Contains(cancelXML, "<tpEvento>110111</tpEvento>") {
+		t.Fatalf("cancel xml from the consult: %s", cancelXML)
+	}
+	// Inutilização: 563 (mesma faixa) no reenvio grava a inutilização.
+	lose()
+	if st, _ := admin.raw("POST", "/fiscal/inutilizations", map[string]any{"model": 55, "series": 1, "first": 30, "last": 31,
+		"reason": "Numeros pulados por falha no sistema"}); st != http.StatusServiceUnavailable {
+		t.Fatalf("inutilization lost answer: %d", st)
+	}
+	admin.expect(http.StatusCreated, "POST", "/fiscal/inutilizations", map[string]any{"model": 55, "series": 1, "first": 30, "last": 31,
+		"reason": "Numeros pulados por falha no sistema"}, nil)
+	admin.expect(http.StatusOK, "GET", "/fiscal/inutilizations", nil, &list)
+	if len(list.Items) != 2 || list.Items[0].First != 30 {
+		t.Fatalf("inutilization reconciled: %+v", list)
 	}
 
 	// --- 5. Contingência da NF-e (SVC-AN), DANFE e e-mail --------------------------------

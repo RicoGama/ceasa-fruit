@@ -568,17 +568,35 @@ func (h *handler) event(ctx context.Context, id int64, eventType, text string) (
 	if err != nil {
 		return nil, sefazCallError(err)
 	}
-	if !res.Registered() {
-		if res.Event.Code == 0 {
-			return nil, refused(res.Lot)
+	// O que vai para o banco: o protocolo e o procEventoNFe.
+	protocol, procXML := res.Protocol, ""
+	if res.Registered() {
+		procXML = nfe.EventProc(signed.Evento, res.Raw)
+	} else {
+		// Duplicidade: um envio anterior chegou na SEFAZ, mas a resposta se
+		// perdeu (ou o servidor caiu antes de gravar). A consulta da nota
+		// traz o evento registrado: grava o que a SEFAZ tem.
+		found := (*sefaz.RegisteredEvent)(nil)
+		if sefaz.Duplicate(res.Event.Code) {
+			cs, err := em.client.Consult(ctx, em.ufCode, int(inv.Model), em.env, nfe.ConsultRequest(em.env, *inv.AccessKey))
+			if err != nil {
+				return nil, sefazCallError(err)
+			}
+			found = cs.Find(eventType, int(seq))
 		}
-		return nil, refused(res.Event)
+		if found == nil {
+			if res.Event.Code == 0 {
+				return nil, refused(res.Lot)
+			}
+			return nil, refused(res.Event)
+		}
+		protocol, procXML = found.Protocol, found.Raw
 	}
 	var out Invoice
 	err = h.db.InTx(ctx, func(tx postgres.Tx) error {
 		if err := tx.CreateInvoiceEvent(ctx, db.CreateInvoiceEventParams{
-			InvoiceID: id, Kind: kind, Seq: int16(seq), Text: text, Protocol: res.Protocol,
-			Xml: nfe.EventProc(signed.Evento, res.Raw), CreatedBy: actor(ctx),
+			InvoiceID: id, Kind: kind, Seq: int16(seq), Text: text, Protocol: protocol,
+			Xml: procXML, CreatedBy: actor(ctx),
 		}); err != nil {
 			return err
 		}
@@ -658,7 +676,9 @@ func (h *handler) inutilize(ctx context.Context, in *inutilizeInput) (*inutiliza
 	if err != nil {
 		return nil, sefazCallError(err)
 	}
-	if res.Code != 102 {
+	// 563: já existe inutilização desta mesma faixa (o envio anterior chegou na
+	// SEFAZ e a resposta se perdeu): grava com o retorno que veio.
+	if res.Code != 102 && !sefaz.InutilizationDuplicate(res.Code) {
 		return nil, refused(res.Result)
 	}
 	var out Inutilization

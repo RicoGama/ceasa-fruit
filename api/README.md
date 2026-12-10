@@ -701,10 +701,16 @@ antes de ligar a produção.** `SEFAZ_BASE_URL` troca todos (testes);
   (`/invoices/{id}/corrections`, 110110, só NF-e, até 20): na hora, fora da
   transação (a rede não segura o banco). Só o registrado (135/136/155) fica em
   `invoice_events`, com o `procEventoNFe`.
+  **Resposta perdida:** se a SEFAZ registrou o evento mas a resposta não
+  chegou (ou o servidor caiu antes de gravar), o reenvio recebe
+  "duplicidade" (573, ou 580 no cancelamento); o sistema consulta a nota e
+  grava o evento que a SEFAZ tem (protocolo e `procEventoNFe` da consulta),
+  em vez de mostrar erro.
 - **Inutilizar** (`/fiscal/inutilizations`): números pulados ou de notas
   rejeitadas; recusa número que já foi para a SEFAZ. Fica em
   `invoice_inutilizations` com o `procInutNFe`, e a nota rejeitada do número
-  passa a `inutilized`.
+  passa a `inutilized`. A mesma faixa já inutilizada (563, resposta perdida
+  no primeiro envio) é gravada com o retorno que veio.
 - **Status do serviço** (`/fiscal/sefaz-status`) e **XML autorizado**
   (`/invoices/{id}/xml`).
 - **Venda com nota**: na fila ou autorizada, a venda não muda nem cancela

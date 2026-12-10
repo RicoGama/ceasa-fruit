@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -168,5 +169,32 @@ func TestURLs(t *testing.T) {
 	}
 	if _, err := svc.URL(33, 55, 1, Inutilize); err == nil {
 		t.Fatal("SVC has no inutilization")
+	}
+}
+
+// A consulta traz os eventos registrados: é o que reconcilia um evento cuja
+// resposta se perdeu (a SEFAZ responde "duplicidade" no reenvio).
+func TestConsultEvents(t *testing.T) {
+	proc := func(tp string, seq int, code int, prot string) string {
+		return `<procEventoNFe versao="1.00"><evento versao="1.00"><infEvento Id="ID` + tp + `x"><tpEvento>` + tp + `</tpEvento>` +
+			`<nSeqEvento>` + strconv.Itoa(seq) + `</nSeqEvento></infEvento></evento><retEvento versao="1.00"><infEvento><cStat>` +
+			strconv.Itoa(code) + `</cStat><xMotivo>ok</xMotivo><nProt>` + prot + `</nProt></infEvento></retEvento></procEventoNFe>`
+	}
+	c, _ := fake(t, func(action, body string) (int, string) {
+		return 200, envelope("NFeConsultaProtocolo4", `<retConsSitNFe versao="4.00"><cStat>101</cStat><xMotivo>Cancelamento de NF-e homologado</xMotivo>`+
+			proc("110110", 1, 135, "333000000000001")+proc("110111", 1, 135, "333000000000002")+`</retConsSitNFe>`)
+	})
+	cs, err := c.Consult(context.Background(), 33, 55, 2, []byte(`<consSitNFe/>`))
+	if err != nil || cs.Code != 101 || len(cs.Events) != 2 {
+		t.Fatalf("consult: %+v %v", cs, err)
+	}
+	if e := cs.Find("110111", 1); e == nil || e.Protocol != "333000000000002" || !strings.HasPrefix(e.Raw, "<procEventoNFe") {
+		t.Fatalf("cancellation: %+v", e)
+	}
+	if cs.Find("110110", 2) != nil || cs.Find("110110", 1) == nil {
+		t.Fatal("correction seq")
+	}
+	if !Duplicate(573) || !Duplicate(580) || Duplicate(135) || !InutilizationDuplicate(563) {
+		t.Fatal("codes")
 	}
 }
