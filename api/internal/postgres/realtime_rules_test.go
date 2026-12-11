@@ -37,15 +37,20 @@ var notRealtime = map[string]string{
 	"stock_movements": "gravadas junto com o saldo do lote, que já avisa",
 	"invoice_items":   "gravados junto com a nota, que já avisa",
 	"web_order_items": "gravados junto com o pedido do site, que já avisa",
+	// anexos e linha do tempo da caixa de entrada: gravados junto com o
+	// pedido recebido, que já avisa (inbox_orders_notify)
+	"inbox_attachments": "gravados junto com o pedido recebido, que já avisa",
+	"inbox_mail_state":  "situação da leitura do pedidos@; a tela lê junto com os contadores",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.
 var partialRealtime = map[string]struct{ ops, why string }{
-	"company":    {"IU", "registro único: nunca é apagado"},
-	"access_log": {"IU", "histórico: nunca é apagado"},
-	"fleet_sync": {"IU", "registro único da situação da sincronização"},
-	"site_sync":  {"IU", "registro único da situação do envio ao site"},
-	"audit_log":  {"I", "o histórico só recebe linhas novas"},
+	"company":      {"IU", "registro único: nunca é apagado"},
+	"access_log":   {"IU", "histórico: nunca é apagado"},
+	"fleet_sync":   {"IU", "registro único da situação da sincronização"},
+	"site_sync":    {"IU", "registro único da situação do envio ao site"},
+	"audit_log":    {"I", "o histórico só recebe linhas novas"},
+	"inbox_events": {"I", "a linha do tempo só recebe linhas novas"},
 	// A pessoa nasce junto com o papel (o INSERT de suppliers/customers avisa)
 	// e, se apagada, a cascata apaga o papel, que avisa o DELETE.
 	"parties": {"U", "avisa pelo papel (fornecedor/cliente)"},
@@ -156,6 +161,9 @@ var notAudited = map[string]string{
 	"sale_item_lots":              "de que lote saiu cada item: o histórico do lote já tem a movimentação de venda",
 	"card_settlements":            "repasses previstos, calculados do recebimento em cartão (que já entra no histórico da venda)",
 	"invoice_items":               "cópia dos itens da venda na nota; o histórico fica na nota e na venda",
+	"inbox_events":                "é a própria linha do tempo do pedido recebido",
+	"inbox_attachments":           "arquivos recebidos, nunca editados; a chegada fica na linha do tempo",
+	"inbox_mail_state":            "situação da leitura do pedidos@, muda a cada verificação",
 }
 
 func TestEveryTableIsAudited(t *testing.T) {

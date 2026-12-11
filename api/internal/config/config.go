@@ -32,6 +32,8 @@ type Config struct {
 	TrustedProxies []string
 	SMTP           SMTP
 	Fleet          Fleet
+	// OrdersMail: a caixa pedidos@, lida pela caixa de entrada de pedidos.
+	OrdersMail OrdersMail
 	// CNPJ: endereços dos serviços de consulta (trocados nos testes).
 	CNPJBrasilAPIURL string
 	CNPJCNPJaURL     string
@@ -74,6 +76,24 @@ type SMTP struct {
 	From string // remetente, ex.: "CEASA Fruit <nao-responda@empresa.com.br>"
 }
 
+// OrdersMail: a caixa de e-mail dos pedidos (pedidos@), lida por IMAP. Sem
+// Host, o sistema não lê e-mail (a caixa de entrada funciona com os outros
+// canais). Trocar o endereço é só mudar estas variáveis e reiniciar.
+type OrdersMail struct {
+	Address  string // o endereço divulgado aos clientes, ex.: pedidos@empresa.com.br
+	Host     string // servidor IMAP, ex.: imap.gmail.com
+	Port     int
+	Username string // vazio = o próprio Address
+	Password string // Gmail: senha de app
+	// TLS: "tls" (porta 993, o padrão), "starttls" (porta 143) ou "none" (só testes).
+	TLS     string
+	Mailbox string // pasta lida (padrão INBOX)
+	// PollInterval: de quanto em quanto tempo olha a caixa.
+	PollInterval time.Duration
+	// SinceDays: na primeira leitura, traz os e-mails dos últimos N dias.
+	SinceDays int
+}
+
 // Load monta uma Config a partir do ambiente, com padrões de desenvolvimento.
 func Load() Config {
 	return Config{
@@ -101,6 +121,17 @@ func Load() Config {
 		SefazCAFile:      getEnv("SEFAZ_CA_FILE", ""),
 		SecretsKey:       getEnv("SECRETS_KEY", ""),
 		BankListURL:      getEnv("BANK_LIST_URL", "https://www.bcb.gov.br/content/estabilidadefinanceira/str1/ParticipantesSTR.csv"),
+		OrdersMail: OrdersMail{
+			Address:      getEnv("ORDERS_EMAIL_ADDRESS", ""),
+			Host:         getEnv("ORDERS_IMAP_HOST", ""),
+			Port:         getEnvInt("ORDERS_IMAP_PORT", 993),
+			Username:     getEnv("ORDERS_IMAP_USERNAME", getEnv("ORDERS_EMAIL_ADDRESS", "")),
+			Password:     getEnv("ORDERS_IMAP_PASSWORD", ""),
+			TLS:          getEnv("ORDERS_IMAP_TLS", "tls"),
+			Mailbox:      getEnv("ORDERS_IMAP_MAILBOX", "INBOX"),
+			PollInterval: time.Duration(getEnvInt("ORDERS_IMAP_POLL_SECONDS", 60)) * time.Second,
+			SinceDays:    getEnvInt("ORDERS_IMAP_SINCE_DAYS", 1),
+		},
 		Fleet: Fleet{
 			TraccarURL:    strings.TrimSuffix(getEnv("TRACCAR_URL", ""), "/"),
 			TraccarToken:  getEnv("TRACCAR_TOKEN", ""),

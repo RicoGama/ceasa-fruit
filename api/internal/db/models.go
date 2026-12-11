@@ -322,6 +322,60 @@ type IdempotencyKey struct {
 	CompletedAt  *time.Time
 }
 
+type InboxAttachment struct {
+	ID          int64
+	OrderID     int64
+	Filename    string
+	ContentType string
+	SizeBytes   int32
+	Data        []byte
+	CreatedAt   time.Time
+}
+
+type InboxEvent struct {
+	ID        int64
+	OrderID   int64
+	Kind      string
+	Note      *string
+	UserID    *int64
+	CreatedAt time.Time
+}
+
+type InboxMailState struct {
+	ID            int16
+	Mailbox       *string
+	UidValidity   *int64
+	LastUid       int64
+	LastCheckedAt *time.Time
+	LastSuccessAt *time.Time
+	LastError     *string
+	Imported      int32
+}
+
+type InboxOrder struct {
+	ID            int64
+	Source        string
+	Status        string
+	CustomerID    *int64
+	SenderName    *string
+	SenderEmail   *string
+	SenderPhone   *string
+	ForwardedBy   *string
+	Subject       *string
+	Body          *string
+	MessageID     *string
+	WebOrderID    *int64
+	SaleID        *int64
+	AssignedTo    *int64
+	AssignedAt    *time.Time
+	DiscardReason *string
+	ReceivedAt    time.Time
+	CreatedBy     *int64
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Invoice struct {
 	ID                int64
 	SaleID            int64

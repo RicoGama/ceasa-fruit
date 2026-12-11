@@ -71,9 +71,9 @@ func run(ctx context.Context, only string) error {
 			continue
 		}
 		var created, skipped int
-		err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		err := postgres.NewDB(pool).InTx(ctx, func(tx postgres.Tx) error {
 			var err error
-			created, skipped, err = s.fn(ctx, tx)
+			created, skipped, err = s.fn(ctx, tx.Raw)
 			return err
 		})
 		if err != nil {

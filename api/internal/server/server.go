@@ -34,6 +34,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet"
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
+	"github.com/RicoGama/ceasa-fruit/api/internal/inbox"
 	"github.com/RicoGama/ceasa-fruit/api/internal/pallet"
 	"github.com/RicoGama/ceasa-fruit/api/internal/party"
 	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
@@ -101,6 +102,9 @@ type Deps struct {
 	BankSyncer *bank.Syncer
 	// SitePusher envia o catálogo para o site na VPS (nil = não configurado).
 	SitePusher *site.Pusher
+	// InboxMail lê a caixa pedidos@ (nil = não configurada; o "verificar
+	// agora" da tela explica).
+	InboxMail *inbox.MailPoller
 	// Fiscal conversa com a SEFAZ (o mesmo que o worker da fila usa). nil =
 	// os endereços oficiais, com o banco e o Secrets daqui.
 	Fiscal *fiscal.Service
@@ -270,7 +274,8 @@ func build(d Deps) (http.Handler, huma.API) {
 	check.Register(authed, database)
 	sale.Register(authed, database, func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error {
 		return weborder.Accept(ctx, tx, emails, d.AppURL, orderID, customerID, saleID)
-	})
+	}, inbox.Convert)
+	inbox.Register(authed, inbox.Options{DB: database, Mail: d.InboxMail})
 	weborder.Register(portalAPI, authed, weborder.Options{DB: database, Emails: emails, AppURL: d.AppURL})
 	price.Register(authed, database)
 	receivable.Register(authed, database)

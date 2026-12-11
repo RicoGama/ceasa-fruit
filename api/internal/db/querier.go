@@ -13,6 +13,8 @@ import (
 
 type Querier interface {
 	AcceptWebOrder(ctx context.Context, arg AcceptWebOrderParams) error
+	AddInboxAttachment(ctx context.Context, arg AddInboxAttachmentParams) (int64, error)
+	AddInboxEvent(ctx context.Context, arg AddInboxEventParams) error
 	AddInstallmentPaid(ctx context.Context, arg AddInstallmentPaidParams) error
 	AddLotBalance(ctx context.Context, arg AddLotBalanceParams) error
 	// Põe vários produtos no site de uma vez (no fim da lista, em ordem
@@ -84,6 +86,7 @@ type Querier interface {
 	ConsumePasswordResetToken(ctx context.Context, tokenHash []byte) (int64, error)
 	// Uso único: marca como usado e devolve a conta. Vencido ou já usado: nada.
 	ConsumePortalPasswordToken(ctx context.Context, tokenHash []byte) (ConsumePortalPasswordTokenRow, error)
+	ConvertInboxOrder(ctx context.Context, arg ConvertInboxOrderParams) error
 	CountAccessLog(ctx context.Context, arg CountAccessLogParams) (int64, error)
 	// Usada para impedir que o sistema fique sem nenhum administrador ativo.
 	CountActiveAdmins(ctx context.Context) (int64, error)
@@ -96,6 +99,7 @@ type Querier interface {
 	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
 	CountChecks(ctx context.Context, arg CountChecksParams) (int64, error)
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
+	CountInboxOrders(ctx context.Context, arg CountInboxOrdersParams) (int32, error)
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
 	CountPendingWebOrders(ctx context.Context) (int64, error)
@@ -121,6 +125,8 @@ type Querier interface {
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
 	// Tentativa de login que falhou: já nasce encerrada, com o motivo.
 	CreateFailedLoginLog(ctx context.Context, arg CreateFailedLoginLogParams) error
+	// Caixa de entrada de pedidos ----------------------------------------------------
+	CreateInboxOrder(ctx context.Context, arg CreateInboxOrderParams) (int64, error)
 	CreateInutilization(ctx context.Context, arg CreateInutilizationParams) (int64, error)
 	CreateInvoice(ctx context.Context, arg CreateInvoiceParams) (int64, error)
 	CreateInvoiceEvent(ctx context.Context, arg CreateInvoiceEventParams) error
@@ -217,6 +223,7 @@ type Querier interface {
 	DeleteSaleLots(ctx context.Context, saleID int64) error
 	DeleteSupplierProduct(ctx context.Context, arg DeleteSupplierProductParams) (int64, error)
 	DeleteTaxRules(ctx context.Context, taxGroupID int64) error
+	DiscardInboxOrder(ctx context.Context, arg DiscardInboxOrderParams) (int64, error)
 	EndPortalAccountSessions(ctx context.Context, arg EndPortalAccountSessionsParams) error
 	EndPortalSession(ctx context.Context, arg EndPortalSessionParams) error
 	// Encerra uma sessão: apaga da tabela sessions e fecha a linha no histórico
@@ -232,6 +239,8 @@ type Querier interface {
 	ExportInvoiceXMLs(ctx context.Context, arg ExportInvoiceXMLsParams) ([]ExportInvoiceXMLsRow, error)
 	// Município pelo nome e UF, sem acento nem maiúsculas ("SAO GONCALO", "RJ").
 	FindCityByName(ctx context.Context, arg FindCityByNameParams) (City, error)
+	// O remetente do e-mail no cadastro: e-mail da pessoa ou de um contato dela.
+	FindCustomersByEmail(ctx context.Context, email string) ([]int64, error)
 	// O resultado da SEFAZ: autorizada (xml = nfeProc), rejeitada ou denegada.
 	FinishInvoiceTransmission(ctx context.Context, arg FinishInvoiceTransmissionParams) (int64, error)
 	GetActiveCertificate(ctx context.Context) (GetActiveCertificateRow, error)
@@ -261,6 +270,10 @@ type Querier interface {
 	GetFleetSync(ctx context.Context) (FleetSync, error)
 	// Idempotência (migration 00014).
 	GetIdempotencyKey(ctx context.Context, key string) (IdempotencyKey, error)
+	GetInboxAttachment(ctx context.Context, arg GetInboxAttachmentParams) (InboxAttachment, error)
+	// Leitura do e-mail ----------------------------------------------------------------
+	GetInboxMailState(ctx context.Context) (InboxMailState, error)
+	GetInboxOrder(ctx context.Context, id int64) (GetInboxOrderRow, error)
 	// Trava a parcela: dois recebimentos ao mesmo tempo não passam do valor.
 	GetInstallmentForUpdate(ctx context.Context, id int64) (GetInstallmentForUpdateRow, error)
 	GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, error)
@@ -334,12 +347,17 @@ type Querier interface {
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
 	GetVehicle(ctx context.Context, id int64) (GetVehicleRow, error)
 	GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWebOrderRow, error)
+	// O selo no menu: os novos (ninguém pegou) e os que a pessoa está atendendo.
+	InboxCounters(ctx context.Context, userID *int64) (InboxCountersRow, error)
+	InboxCustomerName(ctx context.Context, id int64) (string, error)
+	InboxSourceForSale(ctx context.Context, saleID *int64) (string, error)
 	InsertCertificate(ctx context.Context, arg InsertCertificateParams) (int64, error)
 	InsertVehiclePosition(ctx context.Context, arg InsertVehiclePositionParams) (int64, error)
 	// Depois de redefinir, os outros links pendentes deixam de valer.
 	InvalidatePasswordResetTokens(ctx context.Context, userID int64) error
 	InvalidatePortalPasswordTokens(ctx context.Context, accountID int64) error
 	IsCompanyBankAccount(ctx context.Context, id int64) (bool, error)
+	IsStaffEmail(ctx context.Context, email string) (bool, error)
 	IsSupplierParty(ctx context.Context, id int64) (bool, error)
 	// O maior número já usado (0 = nenhum), para não deixar voltar a numeração.
 	LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error)
@@ -391,6 +409,10 @@ type Querier interface {
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	ListInboxAttachments(ctx context.Context, orderID int64) ([]ListInboxAttachmentsRow, error)
+	ListInboxEvents(ctx context.Context, orderID int64) ([]ListInboxEventsRow, error)
+	// status "open" = novos e em atendimento.
+	ListInboxOrders(ctx context.Context, arg ListInboxOrdersParams) ([]ListInboxOrdersRow, error)
 	ListInutilizations(ctx context.Context) ([]ListInutilizationsRow, error)
 	ListInvoiceEvents(ctx context.Context, invoiceID int64) ([]ListInvoiceEventsRow, error)
 	ListInvoiceInstallments(ctx context.Context, saleID int64) ([]ListInvoiceInstallmentsRow, error)
@@ -439,10 +461,14 @@ type Querier interface {
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
 	ListSaleCardSettlements(ctx context.Context, saleID int64) ([]ListSaleCardSettlementsRow, error)
 	ListSaleInstallments(ctx context.Context, saleID int64) ([]SaleInstallment, error)
+	ListSaleInvoicesForTimeline(ctx context.Context, saleID int64) ([]ListSaleInvoicesForTimelineRow, error)
 	ListSaleItems(ctx context.Context, saleID int64) ([]ListSaleItemsRow, error)
 	// De que lotes saiu a venda.
 	ListSaleLots(ctx context.Context, saleID int64) ([]ListSaleLotsRow, error)
 	ListSaleReceipts(ctx context.Context, saleID int64) ([]ListSaleReceiptsRow, error)
+	// A linha do tempo depois que o pedido virou venda: cada mudança de situação
+	// da venda (registro de alterações), mais as notas fiscais.
+	ListSaleStatusChanges(ctx context.Context, saleID int64) ([]ListSaleStatusChangesRow, error)
 	// Os itens da venda com a quantidade em estoque (para a baixa).
 	// Ordem: produto, linha (a mesma em que os lotes são travados).
 	ListSaleStockItems(ctx context.Context, saleID int64) ([]ListSaleStockItemsRow, error)
@@ -493,6 +519,7 @@ type Querier interface {
 	LockActiveAdmins(ctx context.Context) ([]int64, error)
 	// Uma troca de certificado por vez: quem chegar depois espera.
 	LockCompany(ctx context.Context) (LockCompanyRow, error)
+	LockInboxOrder(ctx context.Context, id int64) (LockInboxOrderRow, error)
 	// SEFAZ (etapa 5c) -------------------------------------------------------------------
 	LockInvoice(ctx context.Context, id int64) (Invoice, error)
 	// Enfileira as tentativas de login do MESMO e-mail até o fim da transação:
@@ -544,6 +571,7 @@ type Querier interface {
 	// Deixa o papel com exatamente estas permissões, mexendo só no que mudou
 	// (o histórico mostra "ganhou X, perdeu Y", e não "apagou tudo e criou tudo").
 	RemoveRolePermissionsNotIn(ctx context.Context, arg RemoveRolePermissionsNotInParams) error
+	ReopenInboxOrder(ctx context.Context, arg ReopenInboxOrderParams) (int64, error)
 	RetireActiveCertificate(ctx context.Context) (int64, error)
 	// Cheque devolvido: desfaz os recebimentos feitos com ele (a parcela reabre).
 	ReverseCheckReceipts(ctx context.Context, arg ReverseCheckReceiptsParams) ([]ReverseCheckReceiptsRow, error)
@@ -560,6 +588,10 @@ type Querier interface {
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
+	SetInboxAssignment(ctx context.Context, arg SetInboxAssignmentParams) (int64, error)
+	SetInboxCustomer(ctx context.Context, arg SetInboxCustomerParams) (int64, error)
+	SetInboxMailChecked(ctx context.Context, arg SetInboxMailCheckedParams) error
+	SetInboxMailPosition(ctx context.Context, arg SetInboxMailPositionParams) error
 	SetInvoiceEmailed(ctx context.Context, arg SetInvoiceEmailedParams) error
 	SetInvoiceLastError(ctx context.Context, arg SetInvoiceLastErrorParams) error
 	SetInvoiceNumber(ctx context.Context, arg SetInvoiceNumberParams) error
@@ -595,6 +627,8 @@ type Querier interface {
 	// Toma o próximo número da série (trava a linha da sequência até o fim da
 	// transação: duas notas nunca pegam o mesmo).
 	TakeInvoiceNumber(ctx context.Context, arg TakeInvoiceNumberParams) (int32, error)
+	// Uma anotação também conta como alteração (a versão sobe).
+	TouchInboxOrder(ctx context.Context, arg TouchInboxOrderParams) (int64, error)
 	TouchPortalLogin(ctx context.Context, id int64) error
 	// Última atividade (chamada no máximo uma vez por minuto por sessão).
 	TouchSessionLog(ctx context.Context, id int64) error

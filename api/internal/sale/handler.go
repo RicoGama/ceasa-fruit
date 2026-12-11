@@ -225,8 +225,9 @@ func (f *SaleFields) Resolve(huma.Context) []error {
 type createInput struct {
 	Body struct {
 		SaleFields
-		DeliverNow bool   `json:"deliverNow,omitempty" doc:"Counter sale: the customer takes the goods now (created as delivered)"`
-		WebOrderID *int64 `json:"webOrderId,omitempty" minimum:"1" doc:"The customer's web order this sale confirms"`
+		DeliverNow   bool   `json:"deliverNow,omitempty" doc:"Counter sale: the customer takes the goods now (created as delivered)"`
+		WebOrderID   *int64 `json:"webOrderId,omitempty" minimum:"1" doc:"The customer's web order this sale confirms"`
+		InboxOrderID *int64 `json:"inboxOrderId,omitempty" minimum:"1" doc:"The order received (orders inbox) this sale answers"`
 	}
 }
 
@@ -286,15 +287,20 @@ type detailOutput struct{ Body SaleDetail }
 type handler struct {
 	db       postgres.DB
 	webOrder WebOrderAccepter
+	inbox    InboxConverter
 }
+
+// InboxConverter liga a venda ao pedido da caixa de entrada que ela atende
+// (pacote inbox), na mesma transação.
+type InboxConverter func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error
 
 // WebOrderAccepter liga a venda ao pedido do site que ela confirma (pacote
 // weborder), na mesma transação.
 type WebOrderAccepter func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error
 
 // Register adiciona as rotas: ver exige sales.view; vender e mudar a situação, sales.edit.
-func Register(api huma.API, database postgres.DB, webOrder WebOrderAccepter) {
-	h := &handler{db: database, webOrder: webOrder}
+func Register(api huma.API, database postgres.DB, webOrder WebOrderAccepter, inbox InboxConverter) {
+	h := &handler{db: database, webOrder: webOrder, inbox: inbox}
 	tags := []string{"Sales"}
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
@@ -405,6 +411,9 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 		}
 		status = StatusDelivered
 	}
+	if in.Body.WebOrderID != nil && in.Body.InboxOrderID != nil {
+		return nil, fieldError("body.inboxOrderId", "a site order is confirmed with webOrderId only", *in.Body.InboxOrderID)
+	}
 	var out SaleDetail
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
 		unitID, err := unit.Resolve(ctx, tx, &f.UnitID)
@@ -443,6 +452,14 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 				return huma.Error503ServiceUnavailable("web orders are not enabled")
 			}
 			if err := h.webOrder(ctx, tx, *in.Body.WebOrderID, f.CustomerID, id); err != nil {
+				return err
+			}
+		}
+		if in.Body.InboxOrderID != nil {
+			if h.inbox == nil {
+				return huma.Error503ServiceUnavailable("orders inbox is not enabled")
+			}
+			if err := h.inbox(ctx, tx, *in.Body.InboxOrderID, f.CustomerID, id); err != nil {
 				return err
 			}
 		}

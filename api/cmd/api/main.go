@@ -24,6 +24,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet/traccar"
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
+	"github.com/RicoGama/ceasa-fruit/api/internal/inbox"
 	"github.com/RicoGama/ceasa-fruit/api/internal/mail"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
@@ -175,6 +176,16 @@ func run(logger *slog.Logger) error {
 		logger.Info("site: SITE_URL/SITE_TOKEN not set, catalog not sent")
 	}
 
+	// Caixa de entrada de pedidos: lê o pedidos@ (se configurado no .env).
+	var inboxMail *inbox.MailPoller
+	if cfg.OrdersMail.Host != "" {
+		inboxMail = &inbox.MailPoller{DB: database, Config: cfg.OrdersMail, Logger: logger}
+		go inboxMail.Run(ctx)
+		logger.Info("orders mailbox enabled", "address", cfg.OrdersMail.Address, "host", cfg.OrdersMail.Host)
+	} else {
+		logger.Info("orders mailbox: ORDERS_IMAP_HOST not set, e-mail orders not read")
+	}
+
 	srv := &http.Server{
 		Addr: ":" + cfg.Port,
 		Handler: server.New(server.Deps{
@@ -192,6 +203,7 @@ func run(logger *slog.Logger) error {
 			Fiscal:            fiscalSvc,
 			BankSyncer:        bankSyncer,
 			SitePusher:        sitePusher,
+			InboxMail:         inboxMail,
 			CNPJProviders: []cnpj.Provider{
 				cnpj.BrasilAPI{BaseURL: cfg.CNPJBrasilAPIURL}, cnpj.CNPJa{BaseURL: cfg.CNPJCNPJaURL},
 			},
