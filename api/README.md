@@ -382,6 +382,7 @@ make help
 | `make test-integration` | todos os testes, incluindo integração e concorrência no banco `ceasa_test` |
 | `make sqlc` | regenera `internal/db` depois de mexer em `queries/*.sql` ou migrations |
 | `make migration name=create_customers` | cria um novo arquivo de migration |
+| `make db-fresh [force=1] [seed=1]` | **apaga tudo** e recria o banco do zero com as migrations (como o `migrate:fresh` do Laravel); pede para digitar o nome do banco, a não ser com `force=1`. `seed=1` cria em seguida o admin (`email=`/`password=` opcionais) e os dados de exemplo. Recusa banco fora desta máquina e banco com nota fiscal autorizada (sinal de produção) |
 | `make seed [email=...] [password=...]` | cria a empresa e cria/atualiza um admin (senha aleatória se não informar) |
 | `make seed-demo [only=suppliers\|customers\|products]` | dados de exemplo: 5 fornecedores, 5 clientes e 50 produtos de hortifrúti (fictícios, CPF/CNPJ válidos); rodar de novo não duplica. Não usar em produção |
 | `make set-password email=... [password=...]` | redefine a senha de um usuário pelo servidor, sem e-mail |

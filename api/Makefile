@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: help tools db-setup-local db-up db-down run build test test-integration sqlc migration seed seed-demo set-password openapi worker mailpit fmt lint
+.PHONY: help tools db-setup-local db-up db-down run build test test-integration sqlc migration db-fresh seed seed-demo set-password openapi worker mailpit fmt lint
 
 help: ## Mostra os comandos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -41,6 +41,10 @@ migration: ## Cria uma migration nova: make migration name=create_customers
 	goose -dir internal/postgres/migrations create $(name) sql
 
 # $(if $(x),...) só passa a opção quando a variável foi informada.
+db-fresh: ## APAGA TUDO e recria o banco do zero (dev): make db-fresh [force=1] [seed=1 [email=...] [password=...]]
+	go run ./cmd/db-fresh $(if $(force),-yes)
+	$(if $(seed),$(MAKE) seed && $(MAKE) seed-demo)
+
 seed: ## Cria a empresa e cria/atualiza um admin (senha aleatória): make seed [email=...] [password=...]
 	go run ./cmd/seed $(if $(email),-email '$(email)') $(if $(password),-password '$(password)')
 
