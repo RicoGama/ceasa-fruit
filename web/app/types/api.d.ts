@@ -843,6 +843,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders received, newest first */
+        get: operations["list-inbox"];
+        put?: never;
+        /**
+         * Register an order received by phone, counter, WhatsApp...
+         * @description Multipart: the text and the photos of the paper. E-mail and site orders arrive by themselves.
+         */
+        post: operations["create-inbox-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** New orders (menu badge), mine, and the orders mailbox status */
+        get: operations["get-inbox-counters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/mail/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the orders mailbox now */
+        post: operations["check-inbox-mail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An order received, with attachments and timeline */
+        get: operations["get-inbox-order"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an attachment */
+        get: operations["get-inbox-attachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the order (I am handling it) */
+        post: operations["claim-inbox-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set who the customer is */
+        post: operations["set-inbox-customer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard (not an order, duplicated...)
+         * @description Site orders are rejected in the web order instead.
+         */
+        post: operations["discard-inbox-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a note to the timeline */
+        post: operations["add-inbox-note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the order back to the queue */
+        post: operations["release-inbox-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a discarded order, or one whose sale was cancelled */
+        post: operations["reopen-inbox-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices": {
         parameters: {
             query?: never;
@@ -2669,6 +2863,14 @@ export interface components {
             postalCode?: string;
             street?: string;
         };
+        Attachment: {
+            contentType: string;
+            filename: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            size: number;
+        };
         AuditChange: {
             /** @enum {string} */
             action: "created" | "updated" | "deleted";
@@ -2688,7 +2890,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -3270,6 +3472,20 @@ export interface components {
             /** Format: int64 */
             partyId?: number;
         };
+        CheckOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CheckOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description New orders created by this check
+             */
+            imported: number;
+            mail: components["schemas"]["MailStatus"];
+        };
         City: {
             /**
              * Format: int32
@@ -3432,6 +3648,25 @@ export interface components {
              */
             updated: number;
         };
+        CountersOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CountersOutputBody.json
+             */
+            readonly $schema?: string;
+            mail: components["schemas"]["MailStatus"];
+            /**
+             * Format: int32
+             * @description The ones I am handling
+             */
+            mine: number;
+            /**
+             * Format: int32
+             * @description Nobody took them yet (the menu badge)
+             */
+            new: number;
+        };
         CreateInputBody: {
             /**
              * Format: uri
@@ -3535,7 +3770,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            channel: "counter" | "phone" | "whatsapp" | "email" | "salesperson" | "website";
             /**
              * Format: int64
              * @description Empty = walk-in customer (counter only)
@@ -3550,6 +3785,11 @@ export interface components {
             deliveryDate?: string;
             /** @enum {string} */
             deliveryMode: "pickup" | "delivery";
+            /**
+             * Format: int64
+             * @description The order received (orders inbox) this sale answers
+             */
+            inboxOrderId?: number;
             /** @description Empty = generated from the payment term */
             installments?: components["schemas"]["SaleInstallmentInput"][];
             items: components["schemas"]["SaleItemInput"][];
@@ -3834,8 +4074,29 @@ export interface components {
              */
             overdue: string;
         };
+        CustomerInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CustomerInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Null = remove
+             */
+            customerId: number | null;
+            /** Format: int32 */
+            version: number;
+        };
         CustomerPriceTable: {
             active: boolean;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        CustomerRef: {
+            document?: string;
             /** Format: int64 */
             id: number;
             name: string;
@@ -4040,6 +4301,17 @@ export interface components {
              * @example 12.5
              */
             quantity: string;
+        };
+        DiscardInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DiscardInputBody.json
+             */
+            readonly $schema?: string;
+            reason: string;
+            /** Format: int32 */
+            version: number;
         };
         Driver: {
             /**
@@ -4962,6 +5234,17 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody12.json
              */
             readonly $schema?: string;
+            items: components["schemas"]["Order"][];
+            /** Format: int64 */
+            total: number;
+        };
+        ListOutputBody13: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody13.json
+             */
+            readonly $schema?: string;
             items: components["schemas"]["Receivable"][];
             /** Format: int64 */
             total: number;
@@ -5348,6 +5631,16 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["Lot"][];
         };
+        MailStatus: {
+            address: string;
+            /** @description false = ORDERS_IMAP_HOST not set: e-mail is not read */
+            configured: boolean;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            lastError: string | null;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+        };
         Me: {
             /**
              * Format: uri
@@ -5439,6 +5732,17 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["PalletMovement"][];
         };
+        NoteInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/NoteInputBody.json
+             */
+            readonly $schema?: string;
+            note: string;
+            /** Format: int32 */
+            version: number;
+        };
         OffSiteProduct: {
             /** @description Product category (fruit, vegetable, leafy, egg, other) */
             category: string;
@@ -5464,6 +5768,56 @@ export interface components {
              * @description Counter (balcão); required when there are active counters
              */
             registerId?: number;
+        };
+        Order: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Order.json
+             */
+            readonly $schema?: string;
+            assignedName: string | null;
+            /** Format: int64 */
+            assignedTo: number | null;
+            /** Format: int32 */
+            attachmentCount: number;
+            attachments?: components["schemas"]["Attachment"][];
+            /** @description Detail: the full text */
+            body?: string;
+            createdByName?: string;
+            /** @description Null = customer not identified yet */
+            customer: components["schemas"]["CustomerRef"];
+            discardReason: string | null;
+            /** @description E-mail forwarded to the orders mailbox by someone of the company */
+            forwardedBy?: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: int64 */
+            saleId: number | null;
+            /** Format: int64 */
+            saleNumber: number | null;
+            /** @enum {string|null} */
+            saleStatus: "confirmed" | "separated" | "delivered" | "cancelled" | null;
+            senderEmail: string | null;
+            senderName: string | null;
+            senderPhone: string | null;
+            /** @description List: start of the text */
+            snippet?: string;
+            /** @enum {string} */
+            source: "email" | "site" | "phone" | "counter" | "whatsapp" | "salesperson" | "other";
+            /** @enum {string} */
+            status: "new" | "in_progress" | "converted" | "discarded";
+            subject: string | null;
+            timeline?: components["schemas"]["TimelineItem"][];
+            /** Format: int32 */
+            version: number;
+            /**
+             * Format: int64
+             * @description Site orders: confirmed or rejected in the web order
+             */
+            webOrderId: number | null;
         };
         OrderInputBody: {
             /**
@@ -6742,7 +7096,7 @@ export interface components {
         };
         Sale: {
             /** @enum {string} */
-            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            channel: "counter" | "phone" | "whatsapp" | "email" | "salesperson" | "website";
             /** @description Empty = walk-in customer at the counter */
             customer: components["schemas"]["SaleCustomer"];
             /** Format: date */
@@ -6794,7 +7148,7 @@ export interface components {
             /** Format: date-time */
             cancelledAt: string | null;
             /** @enum {string} */
-            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            channel: "counter" | "phone" | "whatsapp" | "email" | "salesperson" | "website";
             createdBy: string | null;
             customer: components["schemas"]["SaleCustomer"];
             /** Format: date-time */
@@ -6812,6 +7166,11 @@ export interface components {
             editable: boolean;
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description The order received (orders inbox) this sale answers
+             */
+            inboxOrderId: number | null;
             installments: components["schemas"]["SaleInstallment"][];
             items: components["schemas"]["SaleItem"][];
             notes: string | null;
@@ -7904,6 +8263,14 @@ export interface components {
             /** @description Empty = automatic (À vista, 30 dias, 7/14/21...) */
             name?: string;
         };
+        TimelineItem: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            kind: "received" | "claimed" | "released" | "customer" | "note" | "converted" | "discarded" | "reopened" | "sale_separated" | "sale_delivered" | "sale_cancelled" | "sale_confirmed" | "invoice_authorized" | "invoice_cancelled";
+            note: string | null;
+            user: string | null;
+        };
         TrackOutputBody: {
             /**
              * Format: uri
@@ -8241,7 +8608,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            channel: "counter" | "phone" | "whatsapp" | "salesperson" | "website";
+            channel: "counter" | "phone" | "whatsapp" | "email" | "salesperson" | "website";
             /**
              * Format: int64
              * @description Empty = walk-in customer (counter only)
@@ -8483,6 +8850,16 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        VersionInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/VersionInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            version: number;
+        };
         WebOrder: {
             /**
              * Format: uri
@@ -8647,7 +9024,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "all";
                 before?: number;
             };
             header?: never;
@@ -8684,7 +9061,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order";
                 entityId: number;
             };
             cookie?: never;
@@ -10686,6 +11063,426 @@ export interface operations {
             };
         };
     };
+    "list-inbox": {
+        parameters: {
+            query?: {
+                /** @description open = new and in progress. Empty = all */
+                status?: "open" | "new" | "in_progress" | "converted" | "discarded";
+                source?: "email" | "site" | "phone" | "counter" | "whatsapp" | "salesperson" | "other";
+                /** @description Only the ones I am handling */
+                mine?: boolean;
+                /** @description Customer, sender, subject or text */
+                search?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody12"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-inbox-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** @description What the customer asked, as said */
+                    body?: string;
+                    /** @description Customer id (empty = not identified) */
+                    customerId?: string;
+                    files?: string[];
+                    /** @description Who called / sent (when not a customer yet) */
+                    senderName?: string;
+                    senderPhone?: string;
+                    /**
+                     * @description How the order arrived
+                     * @enum {string}
+                     */
+                    source: "phone" | "counter" | "whatsapp" | "salesperson" | "other";
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-inbox-counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "check-inbox-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-inbox-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-inbox-attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "claim-inbox-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-inbox-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "discard-inbox-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-inbox-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "release-inbox-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reopen-inbox-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-invoices": {
         parameters: {
             query?: {
@@ -12498,7 +13295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody12"];
+                    "application/json": components["schemas"]["ListOutputBody13"];
                 };
             };
             /** @description Error */

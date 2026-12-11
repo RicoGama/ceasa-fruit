@@ -56,6 +56,7 @@ const rules: [RegExp, Crumb[]][] = [
   [/^\/app\/sales\/price-tables$/, [home, { label: 'Comercial' }, { label: 'Tabelas de preço' }]],
   [/^\/app\/sales\/new$/, [home, sales, { label: 'Nova venda' }]],
   [/^\/app\/sales\/web-orders$/, [home, { label: 'Comercial' }, { label: 'Pedidos do site' }]],
+  [/^\/app\/sales\/inbox$/, [home, { label: 'Comercial' }, { label: 'Caixa de pedidos' }]],
   [/^\/app\/sales\/[^/]+$/, [home, sales, { label: 'Alterar venda' }]],
   [/^\/app\/finance\/receivables$/, [home, { label: 'Financeiro' }, { label: 'Contas a receber' }]],
   [/^\/app\/finance\/card-settlements$/, [home, { label: 'Financeiro' }, { label: 'Cartões a receber' }]],

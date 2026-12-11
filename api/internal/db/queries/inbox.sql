@@ -170,8 +170,13 @@ LIMIT 2;
 -- name: IsStaffEmail :one
 SELECT EXISTS (SELECT 1 FROM users WHERE email = lower(@email))::bool;
 
--- name: InboxSourceForSale :one
-SELECT source FROM inbox_orders WHERE sale_id = @sale_id;
+-- name: InboxOrderForSale :one
+SELECT id FROM inbox_orders WHERE sale_id = @sale_id;
 
 -- name: InboxCustomerName :one
 SELECT coalesce(p.trade_name, p.legal_name)::text FROM customers c JOIN parties p ON p.id = c.party_id WHERE c.party_id = @id;
+
+-- name: AuditInboxOrderNames :many
+SELECT o.id, ('Pedido recebido nº ' || o.id || coalesce(' · ' || coalesce(p.trade_name, p.legal_name), coalesce(' · ' || o.sender_email, '')))::text AS name
+FROM inbox_orders o LEFT JOIN parties p ON p.id = o.customer_id
+WHERE o.id = ANY (@ids::bigint[]);

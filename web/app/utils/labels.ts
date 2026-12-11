@@ -271,6 +271,7 @@ export const saleChannelLabels = {
   counter: 'Balcão',
   phone: 'Telefone',
   whatsapp: 'WhatsApp',
+  email: 'E-mail',
   salesperson: 'Vendedor externo',
   website: 'Site',
 } as const
@@ -476,4 +477,78 @@ export const transferStatusColors = {
   in_transit: 'warning',
   received: 'success',
   cancelled: 'neutral',
+} as const
+
+// Caixa de entrada de pedidos.
+export const inboxSourceLabels = {
+  email: 'E-mail',
+  site: 'Site',
+  phone: 'Telefone',
+  counter: 'Balcão',
+  whatsapp: 'WhatsApp',
+  salesperson: 'Vendedor',
+  other: 'Outro',
+} as const
+export const inboxSourceIcons = {
+  email: 'i-lucide-mail',
+  site: 'i-lucide-globe',
+  phone: 'i-lucide-phone',
+  counter: 'i-lucide-store',
+  whatsapp: 'i-lucide-message-circle',
+  salesperson: 'i-lucide-user-round',
+  other: 'i-lucide-file-text',
+} as const
+// O canal da venda que nasce do pedido.
+export const inboxSaleChannel = {
+  email: 'email',
+  site: 'website',
+  phone: 'phone',
+  counter: 'counter',
+  whatsapp: 'whatsapp',
+  salesperson: 'salesperson',
+  other: 'phone',
+} as const
+export const inboxStatusLabels = {
+  new: 'Novo',
+  in_progress: 'Em atendimento',
+  converted: 'Virou venda',
+  discarded: 'Descartado',
+} as const
+export const inboxStatusColors = {
+  new: 'warning',
+  in_progress: 'info',
+  converted: 'success',
+  discarded: 'neutral',
+} as const
+export const inboxTimelineLabels = {
+  received: 'Pedido recebido',
+  claimed: 'Pegou o pedido',
+  released: 'Devolveu para a fila',
+  customer: 'Cliente definido',
+  note: 'Anotação',
+  converted: 'Virou venda',
+  discarded: 'Descartado',
+  reopened: 'Reaberto',
+  sale_confirmed: 'Venda confirmada',
+  sale_separated: 'Mercadoria separada',
+  sale_delivered: 'Entregue',
+  sale_cancelled: 'Venda cancelada',
+  invoice_authorized: 'Nota fiscal autorizada',
+  invoice_cancelled: 'Nota fiscal cancelada',
+} as const
+export const inboxTimelineIcons = {
+  received: 'i-lucide-inbox',
+  claimed: 'i-lucide-hand',
+  released: 'i-lucide-undo-2',
+  customer: 'i-lucide-user-check',
+  note: 'i-lucide-message-square',
+  converted: 'i-lucide-shopping-cart',
+  discarded: 'i-lucide-archive-x',
+  reopened: 'i-lucide-rotate-ccw',
+  sale_confirmed: 'i-lucide-check',
+  sale_separated: 'i-lucide-package-check',
+  sale_delivered: 'i-lucide-truck',
+  sale_cancelled: 'i-lucide-circle-x',
+  invoice_authorized: 'i-lucide-file-check',
+  invoice_cancelled: 'i-lucide-file-x',
 } as const

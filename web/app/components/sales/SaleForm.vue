@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PickedProduct } from '~/components/ProductPicker.vue'
-import type { CustomerCredit, PriceQuote, SaleDetail } from '~/types'
+import type { CustomerCredit, InboxOrder, PriceQuote, SaleDetail } from '~/types'
 import type { components } from '~/types/api'
 import type { ProductUnits } from '~/composables/useProductUnits'
 
@@ -9,7 +9,8 @@ import type { ProductUnits } from '~/composables/useProductUnits'
 //   <SalesSaleForm :sale="venda" />  (alterar)
 // Os totais aqui são só para conferência: quem calcula de verdade é a API.
 // webOrder: confirmar um pedido do site (a venda nasce preenchida com ele).
-const props = defineProps<{ sale: SaleDetail | null, webOrder?: components['schemas']['WebOrder'] | null }>()
+// inboxOrder: lançar a venda de um pedido da caixa de entrada (fica ligada a ele).
+const props = defineProps<{ sale: SaleDetail | null, webOrder?: components['schemas']['WebOrder'] | null, inboxOrder?: InboxOrder | null }>()
 
 const api = useApi()
 const toast = useToast()
@@ -74,6 +75,17 @@ if (wo) {
     }
   })
 }
+// --- Pedido da caixa de entrada: canal e cliente vêm dele; os itens, quem lê lança ------------
+const io = props.inboxOrder
+if (io) {
+  Object.assign(form, {
+    channel: inboxSaleChannel[io.source] as Channel, customerId: io.customer?.id ?? null,
+    deliveryMode: io.source === 'counter' ? 'pickup' : form.deliveryMode, deliverNow: io.source === 'counter',
+  })
+}
+const inboxWho = io ? (io.customer?.name || io.senderName || io.senderEmail || 'cliente não identificado') : ''
+const showOriginal = ref(true)
+
 const unpricedFromOrder = (row: Row) => !!wo && !row.priceTouched && (wo.items ?? []).some(it => it.productId === row.product?.id && it.line === row.line && it.quotedPrice == null)
 const saving = ref(false)
 const error = ref('')
@@ -345,7 +357,7 @@ async function save() {
   }
   const res = props.sale
     ? await api.PUT('/sales/{id}', { params: { path: { id: props.sale.id } }, body: { ...body, version: props.sale.version } })
-    : await api.POST('/sales', { body: { ...body, deliverNow: canDeliverNow.value && form.deliverNow, webOrderId: wo?.id } })
+    : await api.POST('/sales', { body: { ...body, deliverNow: canDeliverNow.value && form.deliverNow, webOrderId: wo?.id, inboxOrderId: io?.id } })
   saving.value = false
   if (res.error) {
     error.value = apiErrorMessage(res.error)
@@ -354,7 +366,7 @@ async function save() {
   dirtyGuard = false
   toast.add({
     title: props.sale ? 'Venda alterada' : `Venda nº ${res.data.number} registrada`,
-    description: wo ? `Pedido do site nº ${wo.id} confirmado: o cliente recebe um e-mail.` : undefined,
+    description: wo ? `Pedido do site nº ${wo.id} confirmado: o cliente recebe um e-mail.` : io ? `O pedido recebido nº ${io.id} agora segue esta venda.` : undefined,
     color: 'success',
   })
   await navigateTo(`/app/sales?venda=${res.data.id}`)
@@ -367,7 +379,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
 <template>
   <UDashboardPanel id="sale-form">
     <template #header>
-      <AppNavbar :title="sale ? `Alterar venda nº ${sale.number}` : wo ? `Confirmar pedido do site nº ${wo.id}` : 'Nova venda'">
+      <AppNavbar :title="sale ? `Alterar venda nº ${sale.number}` : wo ? `Confirmar pedido do site nº ${wo.id}` : io ? `Venda do pedido nº ${io.id}` : 'Nova venda'">
         <template #right>
           <UButton type="submit" form="sale-form" :label="sale ? 'Salvar' : 'Registrar venda'" icon="i-lucide-check" :loading="saving" />
         </template>
@@ -385,6 +397,43 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
           :description="`Confira os itens e os preços${wo.unpricedCount ? ' (os que estavam a confirmar já vêm com o preço de hoje)' : ''} e escolha a forma de pagamento. Ao registrar, o pedido fica confirmado e o cliente recebe um e-mail.`"
           data-testid="sale-from-web-order"
         />
+        <!-- O pedido como chegou, à vista enquanto se lança -->
+        <UPageCard v-if="io" variant="subtle" data-testid="sale-from-inbox">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="flex items-center gap-2 font-medium text-highlighted">
+                <UIcon :name="inboxSourceIcons[io.source]" class="size-4 shrink-0 text-muted" />
+                <span class="truncate">Pedido nº {{ io.id }} · {{ inboxSourceLabels[io.source] }} · {{ inboxWho }}</span>
+              </p>
+              <p class="text-xs text-muted">
+                Recebido {{ formatWhen(io.receivedAt) }}. Lance os itens conferindo com o pedido. Ao registrar, o pedido fica ligado a esta venda.
+              </p>
+            </div>
+            <UButton :icon="showOriginal ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" color="neutral" variant="ghost" size="sm" :aria-label="showOriginal ? 'Esconder o pedido' : 'Mostrar o pedido'" @click="showOriginal = !showOriginal" />
+          </div>
+          <div v-if="showOriginal" class="mt-3 space-y-2">
+            <p v-if="io.subject" class="text-sm font-medium text-highlighted">
+              {{ io.subject }}
+            </p>
+            <div v-if="io.body" class="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg bg-default p-3 text-sm">
+              {{ io.body }}
+            </div>
+            <div v-if="io.attachments?.length" class="flex flex-wrap gap-2">
+              <a
+                v-for="a in io.attachments"
+                :key="a.id"
+                :href="`/api/inbox/${io.id}/attachments/${a.id}`"
+                target="_blank"
+                rel="noopener"
+                class="flex max-w-full items-center gap-2 rounded-lg border border-default bg-default px-2 py-1 text-sm hover:border-primary"
+              >
+                <img v-if="a.contentType.startsWith('image/')" :src="`/api/inbox/${io.id}/attachments/${a.id}`" :alt="a.filename" class="size-8 rounded object-cover">
+                <UIcon v-else name="i-lucide-paperclip" class="size-4 text-muted" />
+                <span class="truncate">{{ a.filename }}</span>
+              </a>
+            </div>
+          </div>
+        </UPageCard>
         <!-- Cliente e entrega -->
         <UPageCard variant="subtle">
           <div class="grid grid-cols-6 gap-3">
@@ -395,7 +444,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
               <USelect v-model="form.channel" :items="Object.entries(saleChannelLabels).map(([value, label]) => ({ value, label }))" class="w-full" data-testid="sale-channel" />
             </UFormField>
             <UFormField label="Cliente" :help="isCounter ? 'Vazio = consumidor no balcão' : undefined" class="col-span-6 sm:col-span-4">
-              <PartySelect v-model="form.customerId" source="customers" :current="sale?.customer ?? (wo ? { id: wo.customerId, name: wo.customerName } : null)" placeholder="Buscar cliente" data-testid="sale-customer" />
+              <PartySelect v-model="form.customerId" source="customers" :current="sale?.customer ?? (wo ? { id: wo.customerId, name: wo.customerName } : io?.customer ? { id: io.customer.id, name: io.customer.name } : null)" placeholder="Buscar cliente" data-testid="sale-customer" />
             </UFormField>
             <div v-if="credit && (credit.creditLimit != null || Number(credit.openBalance))" class="col-span-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="sale-customer-credit">
               <span class="text-muted">Deve:</span>

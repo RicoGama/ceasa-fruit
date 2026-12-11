@@ -151,7 +151,16 @@ FROM web_orders ORDER BY id;
 INSERT INTO inbox_events (order_id, kind, note, created_at)
 SELECT id, 'received', 'Pedido pela área do cliente no site', received_at FROM inbox_orders;
 
+-- A venda ganha o canal e-mail (pedido que chegou no pedidos@).
+ALTER TABLE sales DROP CONSTRAINT sales_channel_check;
+ALTER TABLE sales ADD CONSTRAINT sales_channel_check
+    CHECK (channel IN ('counter', 'phone', 'whatsapp', 'email', 'salesperson', 'website'));
+
 -- +goose Down
+UPDATE sales SET channel = 'phone' WHERE channel = 'email';
+ALTER TABLE sales DROP CONSTRAINT sales_channel_check;
+ALTER TABLE sales ADD CONSTRAINT sales_channel_check
+    CHECK (channel IN ('counter', 'phone', 'whatsapp', 'salesperson', 'website'));
 DROP TRIGGER web_orders_inbox ON web_orders;
 DROP FUNCTION inbox_from_web_order();
 DROP TABLE inbox_mail_state;

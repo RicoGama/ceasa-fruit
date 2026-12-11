@@ -97,6 +97,38 @@ SMTP_FROM=CEASA Fruit <nao-responda@empresa.com.br>
 Depois rode a instalação de novo (ela aplica o e-mail nos avisos e reinicia o
 sistema).
 
+### Pedidos por e-mail (pedidos@)
+
+A **Caixa de pedidos** lê uma caixa de e-mail (ex.: `pedidos@empresa.com.br`)
+a cada minuto, e cada e-mail vira um pedido, com os anexos. O sistema **só
+lê**: os e-mails continuam na caixa, como estavam. Preencha em
+`/etc/ceasa-fruit/ceasa.env` e reinicie a API (`sudo systemctl restart
+ceasa-api`). Para trocar o endereço depois, é só mudar estas linhas.
+
+```text
+ORDERS_EMAIL_ADDRESS=pedidos@empresa.com.br
+ORDERS_IMAP_HOST=imap.provedor.com.br
+ORDERS_IMAP_PORT=993
+ORDERS_IMAP_TLS=tls
+ORDERS_IMAP_PASSWORD=...
+# ORDERS_IMAP_USERNAME=   (vazio = o próprio endereço)
+# ORDERS_IMAP_MAILBOX=INBOX
+```
+
+- **Gmail / Google Workspace**: `imap.gmail.com`, porta 993. A senha é uma
+  **senha de app** (Conta Google → Segurança → Senhas de app), não a senha
+  normal.
+- **Hospedagem (Locaweb, HostGator, KingHost...)**: o servidor IMAP que o
+  painel da hospedagem informa, porta 993.
+- **Microsoft 365 / Outlook**: ainda não funciona. A Microsoft só aceita o
+  login moderno (OAuth), que precisa de um cadastro no portal dela.
+
+Na primeira leitura entram os e-mails do último dia (`ORDERS_IMAP_SINCE_DAYS`).
+A tela da Caixa de pedidos mostra quando a caixa foi lida pela última vez e,
+se a senha estiver errada ou o servidor fora do ar, o motivo. Quem trabalha
+com e-mail pessoal pode simplesmente **encaminhar** o pedido para o pedidos@:
+o sistema reconhece o encaminhamento e acha o cliente pelo remetente original.
+
 ## 5. Backup
 
 | Onde | Quando | Guarda |

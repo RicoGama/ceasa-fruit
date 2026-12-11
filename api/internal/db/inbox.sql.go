@@ -59,6 +59,37 @@ func (q *Queries) AddInboxEvent(ctx context.Context, arg AddInboxEventParams) er
 	return err
 }
 
+const auditInboxOrderNames = `-- name: AuditInboxOrderNames :many
+SELECT o.id, ('Pedido recebido nº ' || o.id || coalesce(' · ' || coalesce(p.trade_name, p.legal_name), coalesce(' · ' || o.sender_email, '')))::text AS name
+FROM inbox_orders o LEFT JOIN parties p ON p.id = o.customer_id
+WHERE o.id = ANY ($1::bigint[])
+`
+
+type AuditInboxOrderNamesRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) AuditInboxOrderNames(ctx context.Context, ids []int64) ([]AuditInboxOrderNamesRow, error) {
+	rows, err := q.db.Query(ctx, auditInboxOrderNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditInboxOrderNamesRow
+	for rows.Next() {
+		var i AuditInboxOrderNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const convertInboxOrder = `-- name: ConvertInboxOrder :exec
 UPDATE inbox_orders
 SET status = 'converted', sale_id = $1, customer_id = coalesce($2, customer_id),
@@ -369,15 +400,15 @@ func (q *Queries) InboxCustomerName(ctx context.Context, id int64) (string, erro
 	return column_1, err
 }
 
-const inboxSourceForSale = `-- name: InboxSourceForSale :one
-SELECT source FROM inbox_orders WHERE sale_id = $1
+const inboxOrderForSale = `-- name: InboxOrderForSale :one
+SELECT id FROM inbox_orders WHERE sale_id = $1
 `
 
-func (q *Queries) InboxSourceForSale(ctx context.Context, saleID *int64) (string, error) {
-	row := q.db.QueryRow(ctx, inboxSourceForSale, saleID)
-	var source string
-	err := row.Scan(&source)
-	return source, err
+func (q *Queries) InboxOrderForSale(ctx context.Context, saleID *int64) (int64, error) {
+	row := q.db.QueryRow(ctx, inboxOrderForSale, saleID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const isStaffEmail = `-- name: IsStaffEmail :one

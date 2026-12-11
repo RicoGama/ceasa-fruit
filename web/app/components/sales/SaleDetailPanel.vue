@@ -157,6 +157,9 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                 · {{ sale.salesperson }}
               </template>
             </p>
+            <NuxtLink v-if="sale.inboxOrderId" :to="`/app/sales/inbox?pedido=${sale.inboxOrderId}`" class="inline-flex items-center gap-1 text-sm text-primary hover:underline" data-testid="sale-inbox-link">
+              <UIcon name="i-lucide-inbox" class="size-4" /> Veio do pedido recebido nº {{ sale.inboxOrderId }}
+            </NuxtLink>
           </div>
           <UBadge :label="saleStatusLabels[sale.status]" :color="saleStatusColors[sale.status]" variant="subtle" size="lg" data-testid="sale-status" />
         </div>

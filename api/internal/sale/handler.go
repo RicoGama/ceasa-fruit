@@ -39,7 +39,7 @@ type Sale struct {
 	ID           int64         `json:"id"`
 	Number       int64         `json:"number"`
 	Customer     *SaleCustomer `json:"customer" doc:"Empty = walk-in customer at the counter"`
-	Channel      string        `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
+	Channel      string        `json:"channel" enum:"counter,phone,whatsapp,email,salesperson,website"`
 	Status       string        `json:"status" enum:"confirmed,separated,delivered,cancelled"`
 	DeliveryMode string        `json:"deliveryMode" enum:"pickup,delivery"`
 	DeliveryDate *string       `json:"deliveryDate" format:"date"`
@@ -105,7 +105,7 @@ type SaleDetail struct {
 	UnitID        int64             `json:"unitId" doc:"The box that sold (stock leaves only from its lots)"`
 	UnitName      string            `json:"unitName"`
 	Customer      *SaleCustomer     `json:"customer"`
-	Channel       string            `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
+	Channel       string            `json:"channel" enum:"counter,phone,whatsapp,email,salesperson,website"`
 	SalespersonID *int64            `json:"salespersonId"`
 	Salesperson   *string           `json:"salesperson"`
 	Status        string            `json:"status" enum:"confirmed,separated,delivered,cancelled"`
@@ -125,6 +125,7 @@ type SaleDetail struct {
 	Installments  []SaleInstallment `json:"installments"`
 	Actions       []string          `json:"actions" doc:"Status changes allowed now"`
 	Editable      bool              `json:"editable" doc:"Items and data can still change (only while confirmed)"`
+	InboxOrderID  *int64            `json:"inboxOrderId" doc:"The order received (orders inbox) this sale answers"`
 	Version       int32             `json:"version"`
 	UpdatedAt     time.Time         `json:"updatedAt"`
 }
@@ -155,7 +156,7 @@ type SaleInstallmentInput struct {
 type SaleFields struct {
 	UnitID        int64                  `json:"unitId,omitempty" minimum:"0" doc:"The box selling (stock leaves from its lots). Empty = the user's box, or the main one; on update, keep"`
 	CustomerID    *int64                 `json:"customerId,omitempty" minimum:"1" doc:"Empty = walk-in customer (counter only)"`
-	Channel       string                 `json:"channel" enum:"counter,phone,whatsapp,salesperson,website"`
+	Channel       string                 `json:"channel" enum:"counter,phone,whatsapp,email,salesperson,website"`
 	SalespersonID *int64                 `json:"salespersonId,omitempty" minimum:"1" doc:"Empty = the logged user"`
 	DeliveryMode  string                 `json:"deliveryMode" enum:"pickup,delivery"`
 	DeliveryDate  string                 `json:"deliveryDate,omitempty" format:"date" doc:"Empty = today"`
@@ -1003,6 +1004,12 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 	}
 	inst, err := tx.ListSaleInstallments(ctx, id)
 	if err != nil {
+		return SaleDetail{}, err
+	}
+	// O pedido recebido que deu origem à venda (caixa de entrada).
+	if inboxID, err := tx.InboxOrderForSale(ctx, &id); err == nil {
+		out.InboxOrderID = &inboxID
+	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return SaleDetail{}, err
 	}
 	for _, in := range inst {

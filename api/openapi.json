@@ -486,7 +486,8 @@
               "card_acquirer",
               "cash_register",
               "unit",
-              "stock_transfer"
+              "stock_transfer",
+              "inbox_order"
             ],
             "type": "string"
           },
@@ -2813,6 +2814,7 @@
               "counter",
               "phone",
               "whatsapp",
+              "email",
               "salesperson",
               "website"
             ],
@@ -12021,6 +12023,7 @@
               "counter",
               "phone",
               "whatsapp",
+              "email",
               "salesperson",
               "website"
             ],
@@ -12171,6 +12174,7 @@
               "counter",
               "phone",
               "whatsapp",
+              "email",
               "salesperson",
               "website"
             ],
@@ -12221,6 +12225,14 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "inboxOrderId": {
+            "description": "The order received (orders inbox) this sale answers",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "installments": {
             "items": {
@@ -12332,6 +12344,7 @@
           "installments",
           "actions",
           "editable",
+          "inboxOrderId",
           "version",
           "updatedAt"
         ],
@@ -16192,6 +16205,7 @@
               "counter",
               "phone",
               "whatsapp",
+              "email",
               "salesperson",
               "website"
             ],
@@ -17311,6 +17325,7 @@
                 "cash_register",
                 "unit",
                 "stock_transfer",
+                "inbox_order",
                 "all"
               ],
               "type": "string"
@@ -17399,7 +17414,8 @@
                 "card_acquirer",
                 "cash_register",
                 "unit",
-                "stock_transfer"
+                "stock_transfer",
+                "inbox_order"
               ],
               "type": "string"
             }

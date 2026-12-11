@@ -603,6 +603,42 @@ nem no contas a receber.
 - E-mail ao cliente quando confirma (com o link da compra) ou recusa (com o
   motivo).
 
+## Caixa de entrada de pedidos (`internal/inbox`)
+
+Todo pedido nasce em `inbox_orders`, venha de onde vier, e tem uma linha do
+tempo (`inbox_events`) até a entrega.
+
+- **Canais**: `email` (lido do pedidos@), `site` (o pedido da área do cliente
+  entra sozinho, pelo gatilho `web_orders_inbox`, e acompanha a confirmação
+  ou a recusa feitas na tela do pedido do site), `phone`, `counter`,
+  `whatsapp`, `salesperson`, `other` (registrados na tela, com texto e fotos:
+  `POST /inbox` em multipart).
+- **Situação**: `new` → `in_progress` (alguém pegou: `assigned_to`) →
+  `converted` (virou venda) ou `discarded` (com o motivo). Reabre o
+  descartado, ou o que virou venda e a venda foi cancelada.
+- **Virar venda**: `POST /sales` com `inboxOrderId`. Na mesma transação,
+  `inbox.Convert` trava o pedido, confere que está aberto e liga a venda. O
+  mesmo pedido não vira duas vendas; se falhar, nem a venda é gravada. A venda
+  mostra de volta `inboxOrderId`.
+- **Linha do tempo**: os eventos do pedido mais, depois da venda, as mudanças
+  de situação dela (do `audit_log`) e as notas fiscais.
+- **Anexos** ficam no banco (`inbox_attachments`, bytea): entram no backup.
+  `GET /inbox/{id}/attachments/{aid}` abre imagem e PDF no navegador; o resto
+  baixa (HTML nunca é servido como página).
+- **Leitura do e-mail** (`MailPoller`, sobe com a API quando há
+  `ORDERS_IMAP_HOST`): IMAP só leitura (`EXAMINE`), a cada
+  `ORDERS_IMAP_POLL_SECONDS`. Guarda a posição (UIDVALIDITY + último UID) em
+  `inbox_mail_state` e o `Message-ID` é único: ler de novo nunca duplica
+  (idempotente). Remetente → cliente pelo e-mail da pessoa ou de um contato;
+  e-mail vindo de um usuário do sistema é tratado como encaminhado (acha o
+  remetente original nas linhas "De:"/"From:"). Texto puro preferido; HTML vira
+  texto; imagem pequena no corpo (logo de assinatura) é ignorada; anexo acima
+  de 15 MB e e-mail acima de 40 MB ficam só na caixa, com aviso.
+  `POST /inbox/mail/check` lê na hora ("Verificar agora").
+- **Permissões**: ver = `sales.view`; atender = `sales.edit`.
+- **Teste** (`internal/server/inbox_test.go`): um servidor IMAP de verdade em
+  memória (go-imap), com e-mail com PDF, encaminhado e só HTML.
+
 ## Nota fiscal (etapa 5a: base fiscal)
 
 A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo

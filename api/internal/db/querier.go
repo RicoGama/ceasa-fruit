@@ -35,6 +35,7 @@ type Querier interface {
 	AuditCompanyNames(ctx context.Context, ids []int64) ([]AuditCompanyNamesRow, error)
 	AuditDayColorNames(ctx context.Context, ids []int64) ([]AuditDayColorNamesRow, error)
 	AuditDriverNames(ctx context.Context, ids []int64) ([]AuditDriverNamesRow, error)
+	AuditInboxOrderNames(ctx context.Context, ids []int64) ([]AuditInboxOrderNamesRow, error)
 	AuditInvoiceNames(ctx context.Context, ids []int64) ([]AuditInvoiceNamesRow, error)
 	AuditLotNames(ctx context.Context, ids []int64) ([]AuditLotNamesRow, error)
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
@@ -350,7 +351,7 @@ type Querier interface {
 	// O selo no menu: os novos (ninguém pegou) e os que a pessoa está atendendo.
 	InboxCounters(ctx context.Context, userID *int64) (InboxCountersRow, error)
 	InboxCustomerName(ctx context.Context, id int64) (string, error)
-	InboxSourceForSale(ctx context.Context, saleID *int64) (string, error)
+	InboxOrderForSale(ctx context.Context, saleID *int64) (int64, error)
 	InsertCertificate(ctx context.Context, arg InsertCertificateParams) (int64, error)
 	InsertVehiclePosition(ctx context.Context, arg InsertVehiclePositionParams) (int64, error)
 	// Depois de redefinir, os outros links pendentes deixam de valer.

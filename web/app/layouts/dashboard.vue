@@ -12,6 +12,7 @@ const open = ref(false)
 const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as const, variant: 'outline' as const, size: 'sm' as const } }
 
 const webOrdersPending = useWebOrdersPending()
+const { counters: inboxCounters } = useInboxCounters()
 
 // Boxes: o cartão da empresa mostra o box atual; com mais de um, troca por ali.
 const unitsState = useUnits()
@@ -36,6 +37,10 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
   { label: 'Visão geral', icon: 'i-lucide-layout-grid', to: '/app', exact: true },
   ...(auth.can('sales.view')
     ? [
+        {
+          label: 'Caixa de pedidos', icon: 'i-lucide-inbox', to: '/app/sales/inbox',
+          badge: inboxCounters.value.new ? { label: String(inboxCounters.value.new), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
+        },
         { label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales', exact: true },
         {
           label: 'Pedidos do site', icon: 'i-lucide-globe', to: '/app/sales/web-orders',

@@ -280,6 +280,7 @@ Content-Type: text/html; charset=iso-8859-1
 	_ = w.WriteField("source", "phone")
 	_ = w.WriteField("customerId", fmt.Sprint(cust.ID))
 	_ = w.WriteField("body", "Ligou pedindo 2 cx de abacate")
+	_ = w.WriteField("senderName", "Seu Zé")
 	fw, _ := w.CreateFormFile("files", "papel.jpg")
 	_, _ = fw.Write([]byte("\xff\xd8\xff\xe0 foto"))
 	_ = w.Close()
@@ -299,6 +300,7 @@ Content-Type: text/html; charset=iso-8859-1
 		t.Fatal(err)
 	}
 	if manual.Source != "phone" || manual.Status != "in_progress" || len(manual.Attachments) != 1 ||
+		deref(manual.Body) != "Ligou pedindo 2 cx de abacate" || deref(manual.SenderName) != "Seu Zé" ||
 		manual.Attachments[0].ContentType != "image/jpeg" || manual.Customer == nil {
 		t.Fatalf("manual: %+v", manual)
 	}
@@ -317,6 +319,13 @@ Content-Type: text/html; charset=iso-8859-1
 	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/inbox/%d", manual.ID), nil, &o)
 	if o.Status != "converted" || o.SaleID == nil || *o.SaleID != sale.ID || o.SaleNumber == nil || *o.SaleNumber != sale.Number {
 		t.Fatalf("converted: %+v", o)
+	}
+	var saleDetail struct {
+		InboxOrderID *int64 `json:"inboxOrderId"`
+	}
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/sales/%d", sale.ID), nil, &saleDetail)
+	if saleDetail.InboxOrderID == nil || *saleDetail.InboxOrderID != manual.ID {
+		t.Fatalf("sale does not point back to the inbox order: %+v", saleDetail)
 	}
 	// O mesmo pedido não vira duas vendas (e nada é gravado).
 	before := countRows(t, env, "SELECT count(*) FROM sales")

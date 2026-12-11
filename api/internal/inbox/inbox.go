@@ -284,8 +284,8 @@ func Register(api huma.API, opts Options) {
 	}), h.discard)
 	huma.Register(api, edit(huma.Operation{
 		OperationID: "reopen-inbox-order", Method: http.MethodPost, Path: "/inbox/{id}/reopen",
-		Summary:     "Reopen a discarded order, or one whose sale was cancelled",
-		Tags:        tags,
+		Summary: "Reopen a discarded order, or one whose sale was cancelled",
+		Tags:    tags,
 	}), h.reopen)
 	huma.Register(api, edit(huma.Operation{
 		OperationID: "check-inbox-mail", Method: http.MethodPost, Path: "/inbox/mail/check",
@@ -408,6 +408,20 @@ func (h *handler) attachment(ctx context.Context, in *attachmentInput) (*fileOut
 
 func (h *handler) create(ctx context.Context, in *createInput) (*orderOutput, error) {
 	form := in.RawBody.Data()
+	// O Huma (2.40) só preenche os campos de texto obrigatórios do formulário
+	// com arquivos: os opcionais vêm direto do multipart.
+	if f := in.RawBody.Form; f != nil {
+		get := func(k, cur string) string {
+			if cur == "" && len(f.Value[k]) > 0 {
+				return f.Value[k][0]
+			}
+			return cur
+		}
+		form.CustomerID = get("customerId", form.CustomerID)
+		form.SenderName = get("senderName", form.SenderName)
+		form.SenderPhone = get("senderPhone", form.SenderPhone)
+		form.Body = get("body", form.Body)
+	}
 	body := strings.TrimSpace(form.Body)
 	if len(form.Files) > maxUploadFiles {
 		return nil, fieldError("body.files", "too many files (up to 10)", len(form.Files))
