@@ -203,9 +203,12 @@ type Querier interface {
 	DeactivateUnitLocations(ctx context.Context, unitID int64) error
 	DeactivateUnitRegisters(ctx context.Context, unitID int64) error
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
+	// O box mudou de lugar: as distâncias calculadas dele valem mais nada (as corrigidas à mão ficam).
+	DeleteAutoDistancesForUnit(ctx context.Context, unitID int64) error
 	DeleteBankAccount(ctx context.Context, id int64) error
 	// Tira as taxas que saíram da tela (as que ficam são atualizadas no lugar).
 	DeleteCardFeeRatesExcept(ctx context.Context, arg DeleteCardFeeRatesExceptParams) error
+	DeleteCustomerDistance(ctx context.Context, arg DeleteCustomerDistanceParams) error
 	DeleteDailyPrice(ctx context.Context, arg DeleteDailyPriceParams) error
 	// Rascunho ou rejeitada: refazer apaga e monta de novo (o número da
 	// rejeitada passa para o novo rascunho).
@@ -259,8 +262,13 @@ type Querier interface {
 	GetCompany(ctx context.Context) (GetCompanyRow, error)
 	GetCompanyBankAccount(ctx context.Context, id int64) (int64, error)
 	GetCustomer(ctx context.Context, id int64) (GetCustomerRow, error)
+	GetCustomerDistance(ctx context.Context, arg GetCustomerDistanceParams) (GetCustomerDistanceRow, error)
+	// O endereço do cliente montado para localizar ("Rua X, 10, Bairro, Cidade - UF, CEP").
+	GetCustomerGeo(ctx context.Context, id int64) (GetCustomerGeoRow, error)
 	// O local padrão do box (para onde vai a mercadoria quando ninguém escolhe).
 	GetDefaultStockLocation(ctx context.Context, unitID int64) (StockLocation, error)
+	// Frete por km ------------------------------------------------------------------------
+	GetDeliverySettings(ctx context.Context) (DeliverySetting, error)
 	GetDriver(ctx context.Context, id int64) (Driver, error)
 	// Fornecedor e a modalidade padrão dele (para a entrada sugerir).
 	GetEntrySupplier(ctx context.Context, id int64) (GetEntrySupplierRow, error)
@@ -343,6 +351,7 @@ type Querier interface {
 	GetTaxGroup(ctx context.Context, id int64) (TaxGroup, error)
 	GetTaxRule(ctx context.Context, arg GetTaxRuleParams) (GetTaxRuleRow, error)
 	GetUnit(ctx context.Context, id int64) (Unit, error)
+	GetUnitLocation(ctx context.Context, id int64) (GetUnitLocationRow, error)
 	GetUser(ctx context.Context, id int64) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
@@ -392,6 +401,7 @@ type Querier interface {
 	// Contas da empresa, para escolher onde depositar ou de onde sai o cheque.
 	ListCompanyAccountOptions(ctx context.Context) ([]ListCompanyAccountOptionsRow, error)
 	ListCompanyBankAccounts(ctx context.Context) ([]ListCompanyBankAccountsRow, error)
+	ListCustomerDistances(ctx context.Context, customerID int64) ([]ListCustomerDistancesRow, error)
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
 	// Os preços publicados num dia (das duas linhas: convencional e Select).
 	ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([]ListDailyPricesOnRow, error)
@@ -589,6 +599,7 @@ type Querier interface {
 	// O código exato vem primeiro; depois as que estão na lista, por código.
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
+	SetCustomerGeo(ctx context.Context, arg SetCustomerGeoParams) error
 	SetInboxAssignment(ctx context.Context, arg SetInboxAssignmentParams) (int64, error)
 	SetInboxCustomer(ctx context.Context, arg SetInboxCustomerParams) (int64, error)
 	SetInboxMailChecked(ctx context.Context, arg SetInboxMailCheckedParams) error
@@ -608,6 +619,7 @@ type Querier interface {
 	SetStockTransferCancelled(ctx context.Context, arg SetStockTransferCancelledParams) (int64, error)
 	SetStockTransferItemReceived(ctx context.Context, arg SetStockTransferItemReceivedParams) error
 	SetStockTransferReceived(ctx context.Context, arg SetStockTransferReceivedParams) (int64, error)
+	SetUnitLocation(ctx context.Context, arg SetUnitLocationParams) error
 	// O box de trabalho (vazio = sem box fixo: as telas abrem no principal).
 	SetUserUnit(ctx context.Context, arg SetUserUnitParams) error
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
@@ -646,6 +658,7 @@ type Querier interface {
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
 	UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error)
 	UpdateDayColor(ctx context.Context, arg UpdateDayColorParams) (int64, error)
+	UpdateDeliverySettings(ctx context.Context, arg UpdateDeliverySettingsParams) (int64, error)
 	// Só grava se a versão for a que a tela leu (0 linhas = alterado por outra pessoa).
 	UpdateDriver(ctx context.Context, arg UpdateDriverParams) (Driver, error)
 	UpdateFiscalExtras(ctx context.Context, arg UpdateFiscalExtrasParams) error
@@ -684,6 +697,7 @@ type Querier interface {
 	UpdateVehicleLastPosition(ctx context.Context, arg UpdateVehicleLastPositionParams) error
 	// chaves "credit:3"
 	UpsertCardFeeRate(ctx context.Context, arg UpsertCardFeeRateParams) error
+	UpsertCustomerDistance(ctx context.Context, arg UpsertCustomerDistanceParams) error
 	UpsertDailyPrice(ctx context.Context, arg UpsertDailyPriceParams) error
 	// Só grava (e muda updated_at) se algo mudou de fato.
 	UpsertFinancialInstitution(ctx context.Context, arg UpsertFinancialInstitutionParams) error

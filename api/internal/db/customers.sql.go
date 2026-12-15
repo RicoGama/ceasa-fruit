@@ -86,7 +86,7 @@ func (q *Queries) DeactivateCustomer(ctx context.Context, partyID int64) (int64,
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, cu.party_id, cu.customer_type, cu.ceasa_pavilion, cu.ceasa_box, cu.status, cu.blocked_reason, cu.created_at, cu.updated_at, cu.default_payment_term_id, cu.price_table_id, cu.credit_limit,
+SELECT p.id, p.person_type, p.document, p.legal_name, p.trade_name, p.state_registration, p.taxpayer_type, p.email, p.phone, p.whatsapp, p.postal_code, p.street, p.number, p.complement, p.district, p.city_id, p.pix_key_type, p.pix_key, p.notes, p.created_at, p.updated_at, p.version, cu.party_id, cu.customer_type, cu.ceasa_pavilion, cu.ceasa_box, cu.status, cu.blocked_reason, cu.created_at, cu.updated_at, cu.default_payment_term_id, cu.price_table_id, cu.credit_limit, cu.geo_address, cu.geo_latitude, cu.geo_longitude,
        c.name       AS city_name,
        c.state_code AS city_state,
        EXISTS (SELECT 1 FROM suppliers su WHERE su.party_id = cu.party_id) AS is_supplier
@@ -141,6 +141,9 @@ func (q *Queries) GetCustomer(ctx context.Context, id int64) (GetCustomerRow, er
 		&i.Customer.DefaultPaymentTermID,
 		&i.Customer.PriceTableID,
 		&i.Customer.CreditLimit,
+		&i.Customer.GeoAddress,
+		&i.Customer.GeoLatitude,
+		&i.Customer.GeoLongitude,
 		&i.CityName,
 		&i.CityState,
 		&i.IsSupplier,

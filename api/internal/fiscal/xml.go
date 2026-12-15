@@ -106,6 +106,9 @@ func assemble(ctx context.Context, tx postgres.Tx, box *secrets.Box, inv db.GetI
 	d.Freight = 9
 	if sale.DeliveryMode == "delivery" {
 		d.Freight = 3 // transporte próprio, por conta de quem vende
+		if inv.TotalFreight.IsPositive() {
+			d.Freight = 0 // frete cobrado na nota: por conta do remetente (CIF)
+		}
 		if d.Model == nfe.ModelNFCe {
 			d.Presence = 4 // entrega em domicílio
 		}
@@ -153,10 +156,10 @@ func assemble(ctx context.Context, tx postgres.Tx, box *secrets.Box, inv db.GetI
 		d.Items = append(d.Items, nfe.Item{
 			Code: strconv.FormatInt(it.ProductID, 10), Description: it.Description, NCM: deref(it.Ncm), CEST: deref(it.Cest),
 			CFOP: deref(it.Cfop), Unit: it.Unit, Quantity: it.Quantity, UnitPrice: it.UnitPrice, Gross: it.Gross,
-			Discount: it.Discount, Origin: int(it.Origin),
+			Discount: it.Discount, Freight: it.Freight, Origin: int(it.Origin),
 			ICMS:   nfe.Tax{CST: icms, Base: it.IcmsBase, Rate: it.IcmsRate, Value: it.IcmsValue},
-			PIS:    nfe.Tax{CST: pis, Base: it.Total, Rate: it.PisRate, Value: it.PisValue},
-			COFINS: nfe.Tax{CST: cofins, Base: it.Total, Rate: it.CofinsRate, Value: it.CofinsValue},
+			PIS:    nfe.Tax{CST: pis, Base: it.Total.Add(it.Freight), Rate: it.PisRate, Value: it.PisValue},
+			COFINS: nfe.Tax{CST: cofins, Base: it.Total.Add(it.Freight), Rate: it.CofinsRate, Value: it.CofinsValue},
 		})
 	}
 

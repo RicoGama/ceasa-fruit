@@ -31,6 +31,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/company"
 	"github.com/RicoGama/ceasa-fruit/api/internal/customer"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/delivery"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fiscal"
 	"github.com/RicoGama/ceasa-fruit/api/internal/fleet"
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
@@ -45,6 +46,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
 	"github.com/RicoGama/ceasa-fruit/api/internal/receivable"
 	"github.com/RicoGama/ceasa-fruit/api/internal/role"
+	"github.com/RicoGama/ceasa-fruit/api/internal/routing"
 	"github.com/RicoGama/ceasa-fruit/api/internal/sale"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 	"github.com/RicoGama/ceasa-fruit/api/internal/site"
@@ -102,6 +104,8 @@ type Deps struct {
 	BankSyncer *bank.Syncer
 	// SitePusher envia o catálogo para o site na VPS (nil = não configurado).
 	SitePusher *site.Pusher
+	// Routing: serviço de rotas do frete por km (nil = quem vende digita a distância).
+	Routing routing.Service
 	// InboxMail lê a caixa pedidos@ (nil = não configurada; o "verificar
 	// agora" da tela explica).
 	InboxMail *inbox.MailPoller
@@ -276,6 +280,7 @@ func build(d Deps) (http.Handler, huma.API) {
 		return weborder.Accept(ctx, tx, emails, d.AppURL, orderID, customerID, saleID)
 	}, inbox.Convert)
 	inbox.Register(authed, inbox.Options{DB: database, Mail: d.InboxMail})
+	delivery.Register(authed, delivery.Options{DB: database, Routing: d.Routing})
 	weborder.Register(portalAPI, authed, weborder.Options{DB: database, Emails: emails, AppURL: d.AppURL})
 	price.Register(authed, database)
 	receivable.Register(authed, database)

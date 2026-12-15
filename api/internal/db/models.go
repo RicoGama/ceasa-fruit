@@ -206,6 +206,19 @@ type Customer struct {
 	DefaultPaymentTermID *int64
 	PriceTableID         *int64
 	CreditLimit          *money.Money
+	GeoAddress           *string
+	GeoLatitude          *float64
+	GeoLongitude         *float64
+}
+
+type CustomerDistance struct {
+	CustomerID int64
+	UnitID     int64
+	Km         quantity.Quantity
+	Manual     bool
+	GeoAddress *string
+	UpdatedBy  *int64
+	UpdatedAt  time.Time
 }
 
 type DailyPrice struct {
@@ -225,6 +238,16 @@ type DayColor struct {
 	Name      string
 	Color     string
 	UpdatedAt time.Time
+}
+
+type DeliverySetting struct {
+	ID         int16
+	PricePerKm *money.Money
+	RoundTrip  bool
+	MinimumFee money.Money
+	FreeAbove  *money.Money
+	Version    int32
+	UpdatedAt  time.Time
 }
 
 type DigitalCertificate struct {
@@ -413,6 +436,7 @@ type Invoice struct {
 	ReplacedXml       *string
 	EmailedTo         *string
 	EmailedAt         *time.Time
+	TotalFreight      money.Money
 }
 
 type InvoiceEvent struct {
@@ -470,6 +494,7 @@ type InvoiceItem struct {
 	CofinsValue money.Money
 	IbsCbsCst   *string
 	IbsCbsClass *string
+	Freight     money.Money
 }
 
 type InvoiceSequence struct {
@@ -698,29 +723,34 @@ type RolePermission struct {
 }
 
 type Sale struct {
-	ID               int64
-	Number           int64
-	CustomerID       *int64
-	Channel          string
-	SalespersonID    *int64
-	Status           string
-	DeliveryMode     string
-	DeliveryDate     *time.Time
-	PaymentTermID    *int64
-	Subtotal         money.Money
-	Discount         money.Money
-	Total            money.Money
-	Notes            *string
-	CancelReason     *string
-	CreatedBy        *int64
-	SoldAt           time.Time
-	DeliveredAt      *time.Time
-	CancelledAt      *time.Time
-	Version          int32
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	CreditOverrideBy *int64
-	UnitID           int64
+	ID                int64
+	Number            int64
+	CustomerID        *int64
+	Channel           string
+	SalespersonID     *int64
+	Status            string
+	DeliveryMode      string
+	DeliveryDate      *time.Time
+	PaymentTermID     *int64
+	Subtotal          money.Money
+	Discount          money.Money
+	Total             money.Money
+	Notes             *string
+	CancelReason      *string
+	CreatedBy         *int64
+	SoldAt            time.Time
+	DeliveredAt       *time.Time
+	CancelledAt       *time.Time
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	CreditOverrideBy  *int64
+	UnitID            int64
+	Freight           money.Money
+	FreightKm         *quantity.Quantity
+	FreightPricePerKm *money.Money
+	FreightRoundTrip  *bool
+	FreightSuggested  *money.Money
 }
 
 type SaleInstallment struct {
@@ -948,6 +978,9 @@ type Unit struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Address   *string
+	Latitude  *float64
+	Longitude *float64
 }
 
 type User struct {

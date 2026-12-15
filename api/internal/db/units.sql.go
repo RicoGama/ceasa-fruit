@@ -49,7 +49,7 @@ func (q *Queries) ClearMainUnit(ctx context.Context, keepID int64) error {
 }
 
 const createUnit = `-- name: CreateUnit :one
-INSERT INTO units (name, notes) VALUES ($1, $2) RETURNING id, name, is_main, notes, active, version, created_at, updated_at
+INSERT INTO units (name, notes) VALUES ($1, $2) RETURNING id, name, is_main, notes, active, version, created_at, updated_at, address, latitude, longitude
 `
 
 type CreateUnitParams struct {
@@ -69,6 +69,9 @@ func (q *Queries) CreateUnit(ctx context.Context, arg CreateUnitParams) (Unit, e
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Address,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
@@ -93,7 +96,7 @@ func (q *Queries) DeactivateUnitRegisters(ctx context.Context, unitID int64) err
 }
 
 const getMainUnit = `-- name: GetMainUnit :one
-SELECT id, name, is_main, notes, active, version, created_at, updated_at FROM units WHERE is_main
+SELECT id, name, is_main, notes, active, version, created_at, updated_at, address, latitude, longitude FROM units WHERE is_main
 `
 
 func (q *Queries) GetMainUnit(ctx context.Context) (Unit, error) {
@@ -108,12 +111,15 @@ func (q *Queries) GetMainUnit(ctx context.Context) (Unit, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Address,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
 
 const getUnit = `-- name: GetUnit :one
-SELECT id, name, is_main, notes, active, version, created_at, updated_at FROM units WHERE id = $1
+SELECT id, name, is_main, notes, active, version, created_at, updated_at, address, latitude, longitude FROM units WHERE id = $1
 `
 
 func (q *Queries) GetUnit(ctx context.Context, id int64) (Unit, error) {
@@ -128,13 +134,16 @@ func (q *Queries) GetUnit(ctx context.Context, id int64) (Unit, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Address,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }
 
 const listUnits = `-- name: ListUnits :many
 
-SELECT u.id, u.name, u.is_main, u.notes, u.active, u.version, u.created_at, u.updated_at,
+SELECT u.id, u.name, u.is_main, u.notes, u.active, u.version, u.created_at, u.updated_at, u.address, u.latitude, u.longitude,
        (SELECT count(*) FROM stock_locations sl WHERE sl.unit_id = u.id AND sl.active)::int AS locations,
        (SELECT count(*) FROM lots l JOIN stock_locations sl ON sl.id = l.location_id
          WHERE sl.unit_id = u.id AND l.balance > 0)::int AS lots
@@ -152,6 +161,9 @@ type ListUnitsRow struct {
 	Version   int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	Address   *string
+	Latitude  *float64
+	Longitude *float64
 	Locations int32
 	Lots      int32
 }
@@ -177,6 +189,9 @@ func (q *Queries) ListUnits(ctx context.Context, includeInactive bool) ([]ListUn
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Address,
+			&i.Latitude,
+			&i.Longitude,
 			&i.Locations,
 			&i.Lots,
 		); err != nil {
@@ -233,7 +248,7 @@ const updateUnit = `-- name: UpdateUnit :one
 UPDATE units
 SET name = $1, notes = $2, is_main = $3, active = $4, version = version + 1, updated_at = now()
 WHERE id = $5 AND version = $6
-RETURNING id, name, is_main, notes, active, version, created_at, updated_at
+RETURNING id, name, is_main, notes, active, version, created_at, updated_at, address, latitude, longitude
 `
 
 type UpdateUnitParams struct {
@@ -264,6 +279,9 @@ func (q *Queries) UpdateUnit(ctx context.Context, arg UpdateUnitParams) (Unit, e
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Address,
+		&i.Latitude,
+		&i.Longitude,
 	)
 	return i, err
 }

@@ -32,6 +32,10 @@ type Config struct {
 	TrustedProxies []string
 	SMTP           SMTP
 	Fleet          Fleet
+	// Routing: serviço de rotas do frete por km (OpenRouteService). Sem chave,
+	// quem vende digita a distância.
+	RoutingURL string
+	RoutingKey string
 	// OrdersMail: a caixa pedidos@, lida pela caixa de entrada de pedidos.
 	OrdersMail OrdersMail
 	// CNPJ: endereços dos serviços de consulta (trocados nos testes).
@@ -121,6 +125,8 @@ func Load() Config {
 		SefazCAFile:      getEnv("SEFAZ_CA_FILE", ""),
 		SecretsKey:       getEnv("SECRETS_KEY", ""),
 		BankListURL:      getEnv("BANK_LIST_URL", "https://www.bcb.gov.br/content/estabilidadefinanceira/str1/ParticipantesSTR.csv"),
+		RoutingURL:       getEnv("ROUTING_ORS_URL", ""),
+		RoutingKey:       getEnv("ROUTING_ORS_KEY", ""),
 		OrdersMail: OrdersMail{
 			Address:      getEnv("ORDERS_EMAIL_ADDRESS", ""),
 			Host:         getEnv("ORDERS_IMAP_HOST", ""),

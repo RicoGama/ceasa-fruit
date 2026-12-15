@@ -177,6 +177,9 @@ func buildInfNFe(d *Document) (string, string, error) {
 		w.leaf("uTrib", unit)
 		w.leaf("qTrib", qty(it.Quantity))
 		w.leaf("vUnTrib", unitPrice(it.UnitPrice))
+		if it.Freight.IsPositive() {
+			w.leaf("vFrete", dec2(it.Freight))
+		}
 		if it.Discount.IsPositive() {
 			w.leaf("vDesc", dec2(it.Discount))
 		}
@@ -211,7 +214,7 @@ func buildInfNFe(d *Document) (string, string, error) {
 	w.leaf("vFCPST", zero)
 	w.leaf("vFCPSTRet", zero)
 	w.leaf("vProd", dec2(t.Products))
-	w.leaf("vFrete", zero)
+	w.leaf("vFrete", dec2(t.Freight))
 	w.leaf("vSeg", zero)
 	w.leaf("vDesc", dec2(t.Discount))
 	w.leaf("vII", zero)

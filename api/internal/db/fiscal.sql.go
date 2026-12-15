@@ -139,9 +139,9 @@ func (q *Queries) CreateInutilization(ctx context.Context, arg CreateInutilizati
 
 const createInvoice = `-- name: CreateInvoice :one
 INSERT INTO invoices (sale_id, model, environment, series, destination, operation_nature, recipient,
-                      total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, created_by)
+                      total_products, total_discount, total_freight, total, icms_base, icms_value, pis_value, cofins_value, issues, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 RETURNING id
 `
 
@@ -155,6 +155,7 @@ type CreateInvoiceParams struct {
 	Recipient       []byte
 	TotalProducts   money.Money
 	TotalDiscount   money.Money
+	TotalFreight    money.Money
 	Total           money.Money
 	IcmsBase        money.Money
 	IcmsValue       money.Money
@@ -175,6 +176,7 @@ func (q *Queries) CreateInvoice(ctx context.Context, arg CreateInvoiceParams) (i
 		arg.Recipient,
 		arg.TotalProducts,
 		arg.TotalDiscount,
+		arg.TotalFreight,
 		arg.Total,
 		arg.IcmsBase,
 		arg.IcmsValue,
@@ -219,11 +221,11 @@ func (q *Queries) CreateInvoiceEvent(ctx context.Context, arg CreateInvoiceEvent
 const createInvoiceItem = `-- name: CreateInvoiceItem :exec
 INSERT INTO invoice_items (invoice_id, position, product_id, description, ncm, cest, cfop, origin, unit, quantity,
                            unit_price, gross, discount, total, icms_cst, icms_base, icms_rate, icms_value,
-                           pis_cst, pis_rate, pis_value, cofins_cst, cofins_rate, cofins_value, ibs_cbs_cst, ibs_cbs_class)
+                           pis_cst, pis_rate, pis_value, cofins_cst, cofins_rate, cofins_value, ibs_cbs_cst, ibs_cbs_class, freight)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
         $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
         $19, $20, $21, $22, $23, $24,
-        $25, $26)
+        $25, $26, $27)
 `
 
 type CreateInvoiceItemParams struct {
@@ -253,6 +255,7 @@ type CreateInvoiceItemParams struct {
 	CofinsValue money.Money
 	IbsCbsCst   *string
 	IbsCbsClass *string
+	Freight     money.Money
 }
 
 func (q *Queries) CreateInvoiceItem(ctx context.Context, arg CreateInvoiceItemParams) error {
@@ -283,6 +286,7 @@ func (q *Queries) CreateInvoiceItem(ctx context.Context, arg CreateInvoiceItemPa
 		arg.CofinsValue,
 		arg.IbsCbsCst,
 		arg.IbsCbsClass,
+		arg.Freight,
 	)
 	return err
 }
@@ -534,7 +538,7 @@ func (q *Queries) FinishInvoiceTransmission(ctx context.Context, arg FinishInvoi
 }
 
 const getActiveInvoiceBySale = `-- name: GetActiveInvoiceBySale :one
-SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error, emission_type, contingency_at, contingency_reason, replaced_key, replaced_xml, emailed_to, emailed_at FROM invoices WHERE sale_id = $1 AND status IN ('draft', 'processing', 'authorized', 'rejected')
+SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error, emission_type, contingency_at, contingency_reason, replaced_key, replaced_xml, emailed_to, emailed_at, total_freight FROM invoices WHERE sale_id = $1 AND status IN ('draft', 'processing', 'authorized', 'rejected')
 `
 
 func (q *Queries) GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Invoice, error) {
@@ -577,6 +581,7 @@ func (q *Queries) GetActiveInvoiceBySale(ctx context.Context, saleID int64) (Inv
 		&i.ReplacedXml,
 		&i.EmailedTo,
 		&i.EmailedAt,
+		&i.TotalFreight,
 	)
 	return i, err
 }
@@ -616,7 +621,7 @@ func (q *Queries) GetFiscalSettings(ctx context.Context) (FiscalSetting, error) 
 }
 
 const getInvoice = `-- name: GetInvoice :one
-SELECT i.id, i.sale_id, i.model, i.environment, i.series, i.number, i.status, i.destination, i.operation_nature, i.recipient, i.total_products, i.total_discount, i.total, i.icms_base, i.icms_value, i.pis_value, i.cofins_value, i.issues, i.access_key, i.protocol, i.status_reason, i.xml, i.created_by, i.version, i.created_at, i.updated_at, i.issued_at, i.authorized_at, i.last_error, i.emission_type, i.contingency_at, i.contingency_reason, i.replaced_key, i.replaced_xml, i.emailed_to, i.emailed_at, s.number AS sale_number FROM invoices i JOIN sales s ON s.id = i.sale_id WHERE i.id = $1
+SELECT i.id, i.sale_id, i.model, i.environment, i.series, i.number, i.status, i.destination, i.operation_nature, i.recipient, i.total_products, i.total_discount, i.total, i.icms_base, i.icms_value, i.pis_value, i.cofins_value, i.issues, i.access_key, i.protocol, i.status_reason, i.xml, i.created_by, i.version, i.created_at, i.updated_at, i.issued_at, i.authorized_at, i.last_error, i.emission_type, i.contingency_at, i.contingency_reason, i.replaced_key, i.replaced_xml, i.emailed_to, i.emailed_at, i.total_freight, s.number AS sale_number FROM invoices i JOIN sales s ON s.id = i.sale_id WHERE i.id = $1
 `
 
 type GetInvoiceRow struct {
@@ -656,6 +661,7 @@ type GetInvoiceRow struct {
 	ReplacedXml       *string
 	EmailedTo         *string
 	EmailedAt         *time.Time
+	TotalFreight      money.Money
 	SaleNumber        int64
 }
 
@@ -699,6 +705,7 @@ func (q *Queries) GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, erro
 		&i.ReplacedXml,
 		&i.EmailedTo,
 		&i.EmailedAt,
+		&i.TotalFreight,
 		&i.SaleNumber,
 	)
 	return i, err
@@ -1095,7 +1102,7 @@ func (q *Queries) ListInvoiceInstallments(ctx context.Context, saleID int64) ([]
 }
 
 const listInvoiceItems = `-- name: ListInvoiceItems :many
-SELECT id, invoice_id, position, product_id, description, ncm, cest, cfop, origin, unit, quantity, unit_price, gross, discount, total, icms_cst, icms_base, icms_rate, icms_value, pis_cst, pis_rate, pis_value, cofins_cst, cofins_rate, cofins_value, ibs_cbs_cst, ibs_cbs_class FROM invoice_items WHERE invoice_id = $1 ORDER BY position
+SELECT id, invoice_id, position, product_id, description, ncm, cest, cfop, origin, unit, quantity, unit_price, gross, discount, total, icms_cst, icms_base, icms_rate, icms_value, pis_cst, pis_rate, pis_value, cofins_cst, cofins_rate, cofins_value, ibs_cbs_cst, ibs_cbs_class, freight FROM invoice_items WHERE invoice_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListInvoiceItems(ctx context.Context, invoiceID int64) ([]InvoiceItem, error) {
@@ -1135,6 +1142,7 @@ func (q *Queries) ListInvoiceItems(ctx context.Context, invoiceID int64) ([]Invo
 			&i.CofinsValue,
 			&i.IbsCbsCst,
 			&i.IbsCbsClass,
+			&i.Freight,
 		); err != nil {
 			return nil, err
 		}
@@ -1370,7 +1378,7 @@ func (q *Queries) ListTaxRules(ctx context.Context, groupIds []int64) ([]TaxRule
 
 const lockInvoice = `-- name: LockInvoice :one
 
-SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error, emission_type, contingency_at, contingency_reason, replaced_key, replaced_xml, emailed_to, emailed_at FROM invoices WHERE id = $1 FOR UPDATE
+SELECT id, sale_id, model, environment, series, number, status, destination, operation_nature, recipient, total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, access_key, protocol, status_reason, xml, created_by, version, created_at, updated_at, issued_at, authorized_at, last_error, emission_type, contingency_at, contingency_reason, replaced_key, replaced_xml, emailed_to, emailed_at, total_freight FROM invoices WHERE id = $1 FOR UPDATE
 `
 
 // SEFAZ (etapa 5c) -------------------------------------------------------------------
@@ -1414,12 +1422,13 @@ func (q *Queries) LockInvoice(ctx context.Context, id int64) (Invoice, error) {
 		&i.ReplacedXml,
 		&i.EmailedTo,
 		&i.EmailedAt,
+		&i.TotalFreight,
 	)
 	return i, err
 }
 
 const lockSaleForInvoice = `-- name: LockSaleForInvoice :one
-SELECT id, status, customer_id, channel, delivery_mode FROM sales WHERE id = $1 FOR UPDATE
+SELECT id, status, customer_id, channel, delivery_mode, freight FROM sales WHERE id = $1 FOR UPDATE
 `
 
 type LockSaleForInvoiceRow struct {
@@ -1428,6 +1437,7 @@ type LockSaleForInvoiceRow struct {
 	CustomerID   *int64
 	Channel      string
 	DeliveryMode string
+	Freight      money.Money
 }
 
 func (q *Queries) LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error) {
@@ -1439,6 +1449,7 @@ func (q *Queries) LockSaleForInvoice(ctx context.Context, id int64) (LockSaleFor
 		&i.CustomerID,
 		&i.Channel,
 		&i.DeliveryMode,
+		&i.Freight,
 	)
 	return i, err
 }

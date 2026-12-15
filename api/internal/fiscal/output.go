@@ -137,6 +137,7 @@ type InvoiceReceipt struct {
 	Items            []InvoiceReceiptItem    `json:"items"`
 	TotalProducts    string                  `json:"totalProducts"`
 	Discount         string                  `json:"discount"`
+	Freight          string                  `json:"freight" doc:"Delivery freight (0,00 = none)"`
 	Total            string                  `json:"total"`
 	Payments         []InvoiceReceiptPayment `json:"payments"`
 	Change           string                  `json:"change"`
@@ -199,7 +200,8 @@ func (h *handler) receipt(ctx context.Context, in *invoiceIDInput) (*receiptOutp
 		AuthorizedAt: n.AuthorizedAt, EmitterName: e.Name, EmitterTradeName: e.TradeName,
 		EmitterDocument: danfe.Document(e.Document), EmitterIE: e.IE, EmitterAddress: addr,
 		TotalProducts: danfe.Number(n.Totals.Products, 2), Discount: danfe.Number(n.Totals.Discount, 2),
-		Total: danfe.Number(n.Totals.Total, 2), Change: danfe.Number(n.Change, 2), QRCode: n.QRCode, ConsultURL: n.ConsultURL,
+		Freight: danfe.Number(n.Totals.Freight, 2),
+		Total:   danfe.Number(n.Totals.Total, 2), Change: danfe.Number(n.Change, 2), QRCode: n.QRCode, ConsultURL: n.ConsultURL,
 		AdditionalInfo: n.AdditionalInfo, Copies: settings.ReceiptCopies, AutoPrint: settings.ReceiptAutoPrint,
 		Items: []InvoiceReceiptItem{}, Payments: []InvoiceReceiptPayment{},
 	}

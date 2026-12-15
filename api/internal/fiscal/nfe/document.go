@@ -108,6 +108,7 @@ type Item struct {
 	UnitPrice   money.Money
 	Gross       money.Money // vProd
 	Discount    money.Money
+	Freight     money.Money // vFrete: a parte do frete da entrega neste item
 	Origin      int
 	ICMS        Tax // CST (2 dígitos) ou CSOSN (3)
 	PIS         Tax
@@ -162,8 +163,8 @@ type CSC struct {
 
 // Totals: os totais da nota, somados dos itens.
 type Totals struct {
-	Products, Discount, Total   money.Money
-	ICMSBase, ICMS, PIS, COFINS money.Money
+	Products, Discount, Freight, Total money.Money
+	ICMSBase, ICMS, PIS, COFINS        money.Money
 }
 
 // Totals soma os itens.
@@ -172,12 +173,13 @@ func (d *Document) Totals() Totals {
 	for _, it := range d.Items {
 		t.Products = t.Products.Add(it.Gross)
 		t.Discount = t.Discount.Add(it.Discount)
+		t.Freight = t.Freight.Add(it.Freight)
 		t.ICMSBase = t.ICMSBase.Add(it.ICMS.Base)
 		t.ICMS = t.ICMS.Add(it.ICMS.Value)
 		t.PIS = t.PIS.Add(it.PIS.Value)
 		t.COFINS = t.COFINS.Add(it.COFINS.Value)
 	}
-	t.Total = t.Products.Sub(t.Discount)
+	t.Total = t.Products.Sub(t.Discount).Add(t.Freight)
 	return t
 }
 

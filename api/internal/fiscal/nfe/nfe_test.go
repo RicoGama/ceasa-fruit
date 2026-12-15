@@ -95,6 +95,19 @@ func cases() map[string]*Document {
 	interstate.Payments = []Payment{{Kind: "99", Desc: "Depósito", Amount: money.MustParse("59.00")}}
 	interstate.Tech = nil
 
+	// Entrega com frete cobrado (frete por km): vFrete nos itens e no total,
+	// modalidade 0 (por conta do remetente).
+	freight := *nfe
+	freight.Number = 1235
+	freight.Items = []Item{item("Tomate Italiano Extra AA", "40", "", "90.00"), item("Banana Prata", "40", "", "45.50")}
+	freight.Items[0].Freight = money.MustParse("40.00")
+	freight.Items[1].Freight = money.MustParse("23.70")
+	freight.Freight = 0
+	freight.Bill = &Bill{Number: "78", Original: money.MustParse("332.70"), Net: money.MustParse("332.70"), Duplicates: []Duplicate{
+		{Number: "001", Due: issued.AddDate(0, 0, 7), Amount: money.MustParse("332.70")},
+	}}
+	freight.Payments = []Payment{{Deferred: true, Kind: "15", Amount: money.MustParse("332.70")}}
+
 	nfce := &Document{
 		Model: ModelNFCe, Series: 1, Number: 9, Code: "87654321", IssuedAt: issued, Environment: Homologation,
 		OperationNature: "Venda de mercadoria", FinalConsumer: true, Presence: 1, Software: "CEASA Fruit 1.0",
@@ -118,7 +131,8 @@ func cases() map[string]*Document {
 	nfceOffline := *nfce
 	nfceOffline.EmissionType, nfceOffline.ContingencyAt, nfceOffline.ContingencyReason = EmissionOffline, issued, "Sem resposta da SEFAZ no balcão"
 
-	return map[string]*Document{"nfe": nfe, "nfe-interstate": &interstate, "nfce": nfce, "nfce-cpf": &nfceCPF,
+	return map[string]*Document{
+		"nfe-frete": &freight, "nfe": nfe, "nfe-interstate": &interstate, "nfce": nfce, "nfce-cpf": &nfceCPF,
 		"nfe-svc": &nfeSVC, "nfce-offline": &nfceOffline}
 }
 
@@ -266,3 +280,21 @@ func TestUnsupported(t *testing.T) {
 }
 
 var _ = x509.Certificate{}
+
+// Frete da entrega: nos itens, no total e na modalidade; entra no vNF.
+func TestFreightXML(t *testing.T) {
+	d := cases()["nfe-frete"]
+	x, _, err := buildInfNFe(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<vFrete>40.00</vFrete>", "<vFrete>23.70</vFrete>", "<vFrete>63.70</vFrete>",
+		"<vNF>332.70</vNF>", "<modFrete>0</modFrete>"} {
+		if !strings.Contains(x, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if x, _, _ := buildInfNFe(cases()["nfe"]); !strings.Contains(x, "<vFrete>0.00</vFrete>") || strings.Count(x, "<vFrete>") != 1 {
+		t.Error("no freight: only the zero total")
+	}
+}

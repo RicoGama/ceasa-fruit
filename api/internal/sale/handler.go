@@ -13,6 +13,7 @@ import (
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/auth"
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/delivery"
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
 	"github.com/RicoGama/ceasa-fruit/api/internal/paymentterm"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
@@ -126,6 +127,7 @@ type SaleDetail struct {
 	Actions       []string          `json:"actions" doc:"Status changes allowed now"`
 	Editable      bool              `json:"editable" doc:"Items and data can still change (only while confirmed)"`
 	InboxOrderID  *int64            `json:"inboxOrderId" doc:"The order received (orders inbox) this sale answers"`
+	Freight       *SaleFreight      `json:"freight" doc:"Freight charged for the delivery (null = none)"`
 	Version       int32             `json:"version"`
 	UpdatedAt     time.Time         `json:"updatedAt"`
 }
@@ -165,8 +167,24 @@ type SaleFields struct {
 	Installments  []SaleInstallmentInput `json:"installments,omitempty" maxItems:"24" doc:"Empty = generated from the payment term"`
 	Items         []SaleItemInput        `json:"items" minItems:"1" maxItems:"200"`
 	Notes         *string                `json:"notes,omitempty" maxLength:"500"`
+	Freight       *FreightInput          `json:"freight,omitempty" doc:"Delivery by the company: freight per km. Empty = no freight"`
 
 	deliveryDate time.Time
+}
+
+// FreightInput: o frete da entrega (frete por km, pacote delivery).
+type FreightInput struct {
+	Km     quantity.Quantity `json:"km" doc:"Distance from the box to the customer (one way)"`
+	Amount *money.Money      `json:"amount,omitempty" doc:"Charged freight; empty = the rule (km × price, minimum, free above). Below the rule counts as discount"`
+}
+
+// SaleFreight: o frete cobrado na venda.
+type SaleFreight struct {
+	Amount     money.Money        `json:"amount"`
+	Km         *quantity.Quantity `json:"km"`
+	PricePerKm *money.Money       `json:"pricePerKm"`
+	RoundTrip  bool               `json:"roundTrip"`
+	Suggested  *money.Money       `json:"suggested" doc:"What the rule calculated"`
 }
 
 // Resolve confere o que as tags não expressam.
@@ -438,6 +456,8 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 			UnitID: unitID, Number: number, CustomerID: f.CustomerID, Channel: f.Channel, SalespersonID: p.salesperson,
 			Status: status, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate, PaymentTermID: p.term,
 			Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes, CreatedBy: actor(ctx),
+			Freight: p.freight, FreightKm: p.freightKm, FreightPricePerKm: p.freightPrice, FreightRoundTrip: p.freightRoundTrip,
+			FreightSuggested: p.freightSuggested,
 		})
 		if err != nil {
 			return err
@@ -515,6 +535,8 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, e
 			ID: in.ID, UnitID: unitID, Version: in.Body.Version, CustomerID: f.CustomerID, Channel: f.Channel,
 			SalespersonID: p.salesperson, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate,
 			PaymentTermID: p.term, Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes,
+			Freight: p.freight, FreightKm: p.freightKm, FreightPricePerKm: p.freightPrice, FreightRoundTrip: p.freightRoundTrip,
+			FreightSuggested: p.freightSuggested,
 		})
 		if err != nil {
 			return err
@@ -625,8 +647,13 @@ type prepared struct {
 	installments              []db.CreateSaleInstallmentParams
 	subtotal, discount, total money.Money
 	listBase                  money.Money // soma pelo preço de tabela (ou pelo preço vendido, sem tabela)
-	creditOverrideBy          *int64      // vendeu acima do limite de crédito
-	salesperson, term         *int64
+	// frete (entrega pelo Faisão): somado no total
+	freight                        money.Money
+	freightKm                      *quantity.Quantity
+	freightPrice, freightSuggested *money.Money
+	freightRoundTrip               *bool
+	creditOverrideBy               *int64 // vendeu acima do limite de crédito
+	salesperson, term              *int64
 }
 
 func (p *prepared) save(ctx context.Context, tx postgres.Tx, id int64) error {
@@ -788,6 +815,51 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 		if !ok {
 			return nil, fieldError("body.items", fmt.Sprintf("discount above your limit of %s", limit.Format()), reduction)
 		}
+	}
+
+	// Frete por km: só na entrega. Abaixo da regra conta como desconto (limite
+	// do papel); acima vale (pedágio, entrega difícil).
+	if fr := f.Freight; fr != nil {
+		if f.DeliveryMode != "delivery" {
+			return nil, fieldError("body.freight", "freight only on delivery", nil)
+		}
+		if fr.Km.IsNegative() {
+			return nil, fieldError("body.freight.km", "must not be negative", fr.Km)
+		}
+		s, err := tx.GetDeliverySettings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if s.PricePerKm == nil {
+			return nil, fieldError("body.freight", "freight per km is not configured", nil)
+		}
+		suggested, _, _, _, err := delivery.Fee(s, fr.Km, p.total)
+		if err != nil {
+			return nil, err
+		}
+		amount := suggested
+		if fr.Amount != nil {
+			if fr.Amount.IsNegative() {
+				return nil, fieldError("body.freight.amount", "must not be negative", *fr.Amount)
+			}
+			amount = *fr.Amount
+		}
+		if reduction := suggested.Sub(amount); reduction.IsPositive() {
+			limit, err := maxDiscount(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			ok, err := DiscountAllowed(suggested, reduction, limit)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, fieldError("body.freight.amount", fmt.Sprintf("freight discount above your limit of %s", limit.Format()), amount)
+			}
+		}
+		km, rt := fr.Km, s.RoundTrip
+		p.freight, p.freightKm, p.freightPrice, p.freightSuggested, p.freightRoundTrip = amount, &km, s.PricePerKm, &suggested, &rt
+		p.total = p.total.Add(amount)
 	}
 
 	// Condição de pagamento: a escolhida, senão a do cliente, senão à vista.
@@ -1005,6 +1077,12 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 	inst, err := tx.ListSaleInstallments(ctx, id)
 	if err != nil {
 		return SaleDetail{}, err
+	}
+	if r.FreightKm != nil || r.Freight.IsPositive() {
+		out.Freight = &SaleFreight{Amount: r.Freight, Km: r.FreightKm, PricePerKm: r.FreightPricePerKm, Suggested: r.FreightSuggested}
+		if r.FreightRoundTrip != nil {
+			out.Freight.RoundTrip = *r.FreightRoundTrip
+		}
 	}
 	// O pedido recebido que deu origem à venda (caixa de entrada).
 	if inboxID, err := tx.InboxOrderForSale(ctx, &id); err == nil {

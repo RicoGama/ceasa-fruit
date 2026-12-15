@@ -29,6 +29,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
 	"github.com/RicoGama/ceasa-fruit/api/internal/realtime"
+	"github.com/RicoGama/ceasa-fruit/api/internal/routing"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 	"github.com/RicoGama/ceasa-fruit/api/internal/server"
 	"github.com/RicoGama/ceasa-fruit/api/internal/site"
@@ -204,6 +205,7 @@ func run(logger *slog.Logger) error {
 			BankSyncer:        bankSyncer,
 			SitePusher:        sitePusher,
 			InboxMail:         inboxMail,
+			Routing:           routing.New(cfg.RoutingURL, cfg.RoutingKey),
 			CNPJProviders: []cnpj.Provider{
 				cnpj.BrasilAPI{BaseURL: cfg.CNPJBrasilAPIURL}, cnpj.CNPJa{BaseURL: cfg.CNPJCNPJaURL},
 			},

@@ -487,7 +487,8 @@
               "cash_register",
               "unit",
               "stock_transfer",
-              "inbox_order"
+              "inbox_order",
+              "delivery_settings"
             ],
             "type": "string"
           },
@@ -2842,6 +2843,10 @@
             ],
             "type": "string"
           },
+          "freight": {
+            "$ref": "#/components/schemas/FreightInput",
+            "description": "Delivery by the company: freight per km. Empty = no freight"
+          },
           "inboxOrderId": {
             "description": "The order received (orders inbox) this sale answers",
             "format": "int64",
@@ -4298,6 +4303,99 @@
         ],
         "type": "object"
       },
+      "Distance": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Distance.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "km": {
+            "description": "Null = unknown (see problem)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "manual": {
+            "description": "Someone corrected it; not recalculated",
+            "type": "boolean"
+          },
+          "problem": {
+            "enum": [
+              "no_routing",
+              "unit_not_located",
+              "customer_address",
+              "address_not_found",
+              "no_route",
+              "routing_unavailable"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unitId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "unitId",
+          "km",
+          "manual",
+          "updatedAt",
+          "updatedBy",
+          "problem"
+        ],
+        "type": "object"
+      },
+      "DistancesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DistancesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Distance"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Driver": {
         "additionalProperties": false,
         "properties": {
@@ -5201,6 +5299,31 @@
         ],
         "type": "object"
       },
+      "FreightInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Charged freight; empty = the rule (km × price, minimum, free above). Below the rule counts as discount",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "km": {
+            "description": "Distance from the box to the customer (one way)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "km"
+        ],
+        "type": "object"
+      },
       "GenerateInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -5716,6 +5839,14 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "totalFreight": {
+            "description": "Delivery freight (apportioned in the items)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
           "totalProducts": {
             "description": "Amount in BRL, dot as decimal separator, up to 2 places",
             "examples": [
@@ -5754,6 +5885,7 @@
           "recipient",
           "totalProducts",
           "totalDiscount",
+          "totalFreight",
           "total",
           "icmsBase",
           "icmsValue",
@@ -6141,6 +6273,10 @@
             ],
             "type": "string"
           },
+          "freight": {
+            "description": "Delivery freight (0,00 = none)",
+            "type": "string"
+          },
           "issuedAt": {
             "format": "date-time",
             "type": "string"
@@ -6204,6 +6340,7 @@
           "items",
           "totalProducts",
           "discount",
+          "freight",
           "total",
           "payments",
           "change",
@@ -10963,6 +11100,89 @@
         ],
         "type": "object"
       },
+      "Quote": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Quote.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "distance": {
+            "$ref": "#/components/schemas/Distance"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "free": {
+            "description": "Order above the free-freight value",
+            "type": "boolean"
+          },
+          "freeAbove": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "km": {
+            "description": "Charged km (× 2 with round trip)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "minimumApplied": {
+            "type": "boolean"
+          },
+          "minimumFee": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "pricePerKm": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "roundTrip": {
+            "type": "boolean"
+          },
+          "suggested": {
+            "description": "Null = distance unknown",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "distance",
+          "km",
+          "pricePerKm",
+          "roundTrip",
+          "minimumFee",
+          "freeAbove",
+          "suggested",
+          "free",
+          "minimumApplied"
+        ],
+        "type": "object"
+      },
       "QuoteOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -12222,6 +12442,10 @@
             "description": "Items and data can still change (only while confirmed)",
             "type": "boolean"
           },
+          "freight": {
+            "$ref": "#/components/schemas/SaleFreight",
+            "description": "Freight charged for the delivery (null = none)"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -12345,8 +12569,57 @@
           "actions",
           "editable",
           "inboxOrderId",
+          "freight",
           "version",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "SaleFreight": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "km": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "pricePerKm": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "roundTrip": {
+            "type": "boolean"
+          },
+          "suggested": {
+            "description": "What the rule calculated",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "km",
+          "pricePerKm",
+          "roundTrip",
+          "suggested"
         ],
         "type": "object"
       },
@@ -12984,6 +13257,100 @@
         ],
         "type": "object"
       },
+      "SetDistanceInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SetDistanceInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "km": {
+            "description": "Empty = forget the correction and calculate again",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Settings": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Settings.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Has a price per km: deliveries charge freight",
+            "type": "boolean"
+          },
+          "freeAbove": {
+            "description": "Orders from this value on: free freight",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "minimumFee": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "pricePerKm": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "roundTrip": {
+            "description": "Charge the way back too (km × 2)",
+            "type": "boolean"
+          },
+          "routingConfigured": {
+            "description": "false = no routing service key: the distance is typed",
+            "type": "boolean"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitLoc"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "pricePerKm",
+          "roundTrip",
+          "minimumFee",
+          "freeAbove",
+          "routingConfigured",
+          "units",
+          "version"
+        ],
+        "type": "object"
+      },
       "SettingsInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -12991,6 +13358,58 @@
             "description": "A URL to the JSON Schema for this object.",
             "examples": [
               "https://example.com/schemas/SettingsInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "freeAbove": {
+            "description": "Empty = no free freight",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "minimumFee": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "pricePerKm": {
+            "description": "Empty = do not charge freight",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "roundTrip": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "roundTrip",
+          "minimumFee",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SettingsInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SettingsInputBody1.json"
             ],
             "format": "uri",
             "readOnly": true,
@@ -15620,6 +16039,87 @@
         ],
         "type": "object"
       },
+      "UnitLoc": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UnitLoc.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "latitude",
+          "longitude"
+        ],
+        "type": "object"
+      },
+      "UnitLocationInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/UnitLocationInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "latitude": {
+            "description": "Empty with an address = find it on the map",
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "UnsettleInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -16228,6 +16728,10 @@
               "delivery"
             ],
             "type": "string"
+          },
+          "freight": {
+            "$ref": "#/components/schemas/FreightInput",
+            "description": "Delivery by the company: freight per km. Empty = no freight"
           },
           "installments": {
             "description": "Empty = generated from the payment term",
@@ -17326,6 +17830,7 @@
                 "unit",
                 "stock_transfer",
                 "inbox_order",
+                "delivery_settings",
                 "all"
               ],
               "type": "string"
@@ -17415,7 +17920,8 @@
                 "cash_register",
                 "unit",
                 "stock_transfer",
-                "inbox_order"
+                "inbox_order",
+                "delivery_settings"
               ],
               "type": "string"
             }
@@ -17485,6 +17991,7 @@
           "fleet.view",
           "invoices.view",
           "payment_terms.edit",
+          "prices.edit",
           "products.view",
           "receivables.view",
           "sales.view",
@@ -19711,6 +20218,125 @@
         ]
       }
     },
+    "/customers/{id}/distances": {
+      "get": {
+        "operationId": "list-customer-distances",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistancesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Known distance from each box to the customer",
+        "tags": [
+          "Delivery"
+        ],
+        "x-permissions": [
+          "customers.view"
+        ]
+      }
+    },
+    "/customers/{id}/distances/{unitId}": {
+      "put": {
+        "operationId": "set-customer-distance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDistanceInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Distance"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Correct the distance from a box to the customer (or forget the correction)",
+        "tags": [
+          "Delivery"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
     "/customers/{id}/portal-accounts": {
       "get": {
         "operationId": "list-portal-accounts",
@@ -19817,6 +20443,228 @@
         ],
         "x-permissions": [
           "customers.edit"
+        ]
+      }
+    },
+    "/delivery/quote": {
+      "get": {
+        "description": "Calculates and stores the distance when it is not known yet (routing service).",
+        "operationId": "get-delivery-quote",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "customerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Value of the goods (items − discount), e.g. 150.00; for the free-freight rule",
+            "explode": false,
+            "in": "query",
+            "name": "goods",
+            "schema": {
+              "description": "Value of the goods (items − discount), e.g. 150.00; for the free-freight rule",
+              "pattern": "^[0-9]+(\\.[0-9]{1,2})?$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Suggested freight for a delivery",
+        "tags": [
+          "Delivery"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      }
+    },
+    "/delivery/settings": {
+      "get": {
+        "operationId": "get-delivery-settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Freight per km settings and where each box is",
+        "tags": [
+          "Delivery"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "put": {
+        "operationId": "update-delivery-settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change the freight per km settings",
+        "tags": [
+          "Delivery"
+        ],
+        "x-permissions": [
+          "prices.edit"
+        ]
+      }
+    },
+    "/delivery/units/{id}": {
+      "put": {
+        "description": "With an address and no coordinates, finds it on the map. The distances from this box are calculated again.",
+        "operationId": "set-unit-location",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitLocationInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitLoc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Where a box is (start of the deliveries)",
+        "tags": [
+          "Delivery"
+        ],
+        "x-permissions": [
+          "prices.edit"
         ]
       }
     },
@@ -20444,7 +21292,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettingsInputBody"
+                "$ref": "#/components/schemas/SettingsInputBody1"
               }
             }
           },

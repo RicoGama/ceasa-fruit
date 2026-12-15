@@ -160,6 +160,7 @@ type Invoice struct {
 	Recipient         *InvoiceRecipient `json:"recipient" doc:"Empty = consumer without registration (NFC-e)"`
 	TotalProducts     money.Money       `json:"totalProducts"`
 	TotalDiscount     money.Money       `json:"totalDiscount"`
+	TotalFreight      money.Money       `json:"totalFreight" doc:"Delivery freight (apportioned in the items)"`
 	Total             money.Money       `json:"total"`
 	IcmsBase          money.Money       `json:"icmsBase"`
 	IcmsValue         money.Money       `json:"icmsValue"`
@@ -759,9 +760,16 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 	}
 	var lines []db.CreateInvoiceItemParams
 	var totProducts, totDiscount, icmsBase, icmsValue, pisValue, cofinsValue money.Money
+	// Frete da entrega: rateado entre os itens pelo valor de cada um (a SEFAZ
+	// exige o vFrete nos itens somando o total); entra na base dos impostos.
+	weights := make([]money.Money, len(items))
+	for i, it := range items {
+		weights[i] = it.Total
+	}
+	freightShares := Apportion(sale.Freight, weights)
 	notValidated := map[string]bool{}
 	unsupported := map[string]bool{}
-	for _, it := range items {
+	for idx, it := range items {
 		desc := productName(it.Name, it.Variety, it.Grade)
 		if it.Line == "select" {
 			desc += " - Faisão Select" // a linha Select aparece na nota
@@ -770,7 +778,9 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 			Position: it.Position, ProductID: it.ProductID, Description: desc,
 			Ncm: it.Ncm, Cest: it.Cest, Origin: it.Origin, Unit: Unit(it.UnitKind, it.StockUnit, it.UnitLabel),
 			Quantity: it.Quantity, UnitPrice: it.UnitPrice, Gross: it.Gross, Discount: it.Discount, Total: it.Total,
+			Freight: freightShares[idx],
 		}
+		taxBase := it.Total.Add(ln.Freight)
 		where := fmt.Sprintf("product:%d", it.ProductID)
 		if it.Ncm == nil {
 			add(Error, where, fmt.Sprintf("%s está sem NCM.", ln.Description))
@@ -807,15 +817,15 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 						add(Error, where, fmt.Sprintf("Grupo %s: o sistema ainda não emite PIS/COFINS por quantidade (CST 03).", deref(it.TaxGroupName)))
 					}
 				}
-				icms, err := Compute(it.Total, r.IcmsRate)
+				icms, err := Compute(taxBase, r.IcmsRate)
 				if err != nil {
 					return 0, err
 				}
-				p, err := Compute(it.Total, r.PisRate)
+				p, err := Compute(taxBase, r.PisRate)
 				if err != nil {
 					return 0, err
 				}
-				c, err := Compute(it.Total, r.CofinsRate)
+				c, err := Compute(taxBase, r.CofinsRate)
 				if err != nil {
 					return 0, err
 				}
@@ -854,7 +864,7 @@ func build(ctx context.Context, tx postgres.Tx, sale db.LockSaleForInvoiceRow, f
 	id, err := tx.CreateInvoice(ctx, db.CreateInvoiceParams{
 		SaleID: sale.ID, Model: model, Environment: settings.Environment, Series: series, Destination: dest,
 		OperationNature: settings.OperationNature, Recipient: recJSON, TotalProducts: totProducts, TotalDiscount: totDiscount,
-		Total: totProducts.Sub(totDiscount), IcmsBase: icmsBase, IcmsValue: icmsValue, PisValue: pisValue, CofinsValue: cofinsValue,
+		TotalFreight: sale.Freight, Total: totProducts.Sub(totDiscount).Add(sale.Freight), IcmsBase: icmsBase, IcmsValue: icmsValue, PisValue: pisValue, CofinsValue: cofinsValue,
 		Issues: issJSON, CreatedBy: by,
 	})
 	if err != nil {
@@ -881,7 +891,7 @@ func loadInvoice(ctx context.Context, tx postgres.Tx, id int64) (Invoice, error)
 	out := Invoice{
 		ID: r.ID, SaleID: r.SaleID, SaleNumber: r.SaleNumber, Model: r.Model, Environment: r.Environment, Series: r.Series,
 		Number: r.Number, Status: r.Status, Destination: r.Destination, OperationNature: r.OperationNature,
-		TotalProducts: r.TotalProducts, TotalDiscount: r.TotalDiscount, Total: r.Total, IcmsBase: r.IcmsBase, IcmsValue: r.IcmsValue,
+		TotalProducts: r.TotalProducts, TotalDiscount: r.TotalDiscount, TotalFreight: r.TotalFreight, Total: r.Total, IcmsBase: r.IcmsBase, IcmsValue: r.IcmsValue,
 		PisValue: r.PisValue, CofinsValue: r.CofinsValue, AccessKey: r.AccessKey, Version: r.Version, CreatedAt: r.CreatedAt,
 		StatusReason: r.StatusReason, Protocol: r.Protocol, IssuedAt: r.IssuedAt, AuthorizedAt: r.AuthorizedAt, LastError: r.LastError,
 		EmissionType: r.EmissionType, ContingencyAt: r.ContingencyAt, ContingencyReason: r.ContingencyReason,

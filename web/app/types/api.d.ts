@@ -608,6 +608,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customers/{id}/distances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Known distance from each box to the customer */
+        get: operations["list-customer-distances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}/distances/{unitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct the distance from a box to the customer (or forget the correction) */
+        put: operations["set-customer-distance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customers/{id}/portal-accounts": {
         parameters: {
             query?: never;
@@ -623,6 +657,64 @@ export interface paths {
          * @description Sends the invitation email with a link to create the password (valid for 3 days).
          */
         post: operations["create-portal-account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested freight for a delivery
+         * @description Calculates and stores the distance when it is not known yet (routing service).
+         */
+        get: operations["get-delivery-quote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Freight per km settings and where each box is */
+        get: operations["get-delivery-settings"];
+        /** Change the freight per km settings */
+        put: operations["update-delivery-settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/units/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Where a box is (start of the deliveries)
+         * @description With an address and no coordinates, finds it on the map. The distances from this box are calculated again.
+         */
+        put: operations["set-unit-location"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2890,7 +2982,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -3785,6 +3877,8 @@ export interface components {
             deliveryDate?: string;
             /** @enum {string} */
             deliveryMode: "pickup" | "delivery";
+            /** @description Delivery by the company: freight per km. Empty = no freight */
+            freight?: components["schemas"]["FreightInput"];
             /**
              * Format: int64
              * @description The order received (orders inbox) this sale answers
@@ -4313,6 +4407,38 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Distance: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Distance.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Null = unknown (see problem)
+             * @example 12.5
+             */
+            km: string;
+            /** @description Someone corrected it; not recalculated */
+            manual: boolean;
+            /** @enum {string|null} */
+            problem: "no_routing" | "unit_not_located" | "customer_address" | "address_not_found" | "no_route" | "routing_unavailable" | null;
+            /** Format: int64 */
+            unitId: number;
+            unitName?: string;
+            /** Format: date-time */
+            updatedAt: string | null;
+            updatedBy: string | null;
+        };
+        DistancesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DistancesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Distance"][];
+        };
         Driver: {
             /**
              * Format: uri
@@ -4679,6 +4805,18 @@ export interface components {
             readonly $schema?: string;
             email: string;
         };
+        FreightInput: {
+            /**
+             * @description Charged freight; empty = the rule (km × price, minimum, free above). Below the rule counts as discount
+             * @example 1234.56
+             */
+            amount?: string;
+            /**
+             * @description Distance from the box to the customer (one way)
+             * @example 12.5
+             */
+            km: string;
+        };
         GenerateInputBody: {
             /**
              * Format: uri
@@ -4891,6 +5029,11 @@ export interface components {
              */
             totalDiscount: string;
             /**
+             * @description Delivery freight (apportioned in the items)
+             * @example 1234.56
+             */
+            totalFreight: string;
+            /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
              * @example 1234.56
              */
@@ -5023,6 +5166,8 @@ export interface components {
             emitterTradeName: string;
             /** @enum {string} */
             environment: "homologation" | "production";
+            /** @description Delivery freight (0,00 = none) */
+            freight: string;
             /** Format: date-time */
             issuedAt: string;
             items: components["schemas"]["InvoiceReceiptItem"][];
@@ -6722,6 +6867,45 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        Quote: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Quote.json
+             */
+            readonly $schema?: string;
+            distance: components["schemas"]["Distance"];
+            enabled: boolean;
+            /** @description Order above the free-freight value */
+            free: boolean;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            freeAbove: string;
+            /**
+             * @description Charged km (× 2 with round trip)
+             * @example 12.5
+             */
+            km: string;
+            minimumApplied: boolean;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            minimumFee: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            pricePerKm: string;
+            roundTrip: boolean;
+            /**
+             * @description Null = distance unknown
+             * @example 1234.56
+             */
+            suggested: string;
+        };
         QuoteOutputBody: {
             /**
              * Format: uri
@@ -7164,6 +7348,8 @@ export interface components {
             discount: string;
             /** @description Items and data can still change (only while confirmed) */
             editable: boolean;
+            /** @description Freight charged for the delivery (null = none) */
+            freight: components["schemas"]["SaleFreight"];
             /** Format: int64 */
             id: number;
             /**
@@ -7204,6 +7390,29 @@ export interface components {
             updatedAt: string;
             /** Format: int32 */
             version: number;
+        };
+        SaleFreight: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            amount: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            km: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            pricePerKm: string;
+            roundTrip: boolean;
+            /**
+             * @description What the rule calculated
+             * @example 1234.56
+             */
+            suggested: string;
         };
         SaleInstallment: {
             /**
@@ -7449,11 +7658,82 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["CashSession"][];
         };
+        SetDistanceInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SetDistanceInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Empty = forget the correction and calculate again
+             * @example 12.5
+             */
+            km?: string;
+        };
+        Settings: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Settings.json
+             */
+            readonly $schema?: string;
+            /** @description Has a price per km: deliveries charge freight */
+            enabled: boolean;
+            /**
+             * @description Orders from this value on: free freight
+             * @example 1234.56
+             */
+            freeAbove: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            minimumFee: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            pricePerKm: string;
+            /** @description Charge the way back too (km × 2) */
+            roundTrip: boolean;
+            /** @description false = no routing service key: the distance is typed */
+            routingConfigured: boolean;
+            units: components["schemas"]["UnitLoc"][];
+            /** Format: int32 */
+            version: number;
+        };
         SettingsInputBody: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
              * @example https://example.com/schemas/SettingsInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Empty = no free freight
+             * @example 1234.56
+             */
+            freeAbove?: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            minimumFee: string;
+            /**
+             * @description Empty = do not charge freight
+             * @example 1234.56
+             */
+            pricePerKm?: string;
+            roundTrip: boolean;
+            /** Format: int32 */
+            version: number;
+        };
+        SettingsInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SettingsInputBody1.json
              */
             readonly $schema?: string;
             additionalInfo?: string;
@@ -8380,6 +8660,38 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        UnitLoc: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UnitLoc.json
+             */
+            readonly $schema?: string;
+            address: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: double */
+            latitude: number | null;
+            /** Format: double */
+            longitude: number | null;
+            name: string;
+        };
+        UnitLocationInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UnitLocationInputBody.json
+             */
+            readonly $schema?: string;
+            address?: string;
+            /**
+             * Format: double
+             * @description Empty with an address = find it on the map
+             */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+        };
         UnsettleInputBody: {
             /**
              * Format: uri
@@ -8621,6 +8933,8 @@ export interface components {
             deliveryDate?: string;
             /** @enum {string} */
             deliveryMode: "pickup" | "delivery";
+            /** @description Delivery by the company: freight per km. Empty = no freight */
+            freight?: components["schemas"]["FreightInput"];
             /** @description Empty = generated from the payment term */
             installments?: components["schemas"]["SaleInstallmentInput"][];
             items: components["schemas"]["SaleItemInput"][];
@@ -9024,7 +9338,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "all";
                 before?: number;
             };
             header?: never;
@@ -9061,7 +9375,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings";
                 entityId: number;
             };
             cookie?: never;
@@ -10398,6 +10712,73 @@ export interface operations {
             };
         };
     };
+    "list-customer-distances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistancesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-customer-distance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                unitId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDistanceInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Distance"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-portal-accounts": {
         parameters: {
             query?: never;
@@ -10451,6 +10832,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalAccount"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-delivery-quote": {
+        parameters: {
+            query: {
+                customerId: number;
+                unitId: number;
+                /** @description Value of the goods (items − discount), e.g. 150.00; for the free-freight rule */
+                goods?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-delivery-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-delivery-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-unit-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnitLocationInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnitLoc"];
                 };
             };
             /** @description Error */
@@ -10877,7 +11389,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SettingsInputBody"];
+                "application/json": components["schemas"]["SettingsInputBody1"];
             };
         };
         responses: {

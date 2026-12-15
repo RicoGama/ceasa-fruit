@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -222,6 +223,34 @@ func TestIntegrationFiscal(t *testing.T) {
 	}
 	if st, _ := seller.raw("GET", fmt.Sprintf("/invoices/%d/xml-preview", inv.ID), nil); st != http.StatusForbidden {
 		t.Fatalf("seller preview: %d", st)
+	}
+
+	// --- Entrega com frete por km: frete rateado nos itens, na base dos impostos e no total ----
+	var ds struct {
+		Version int32 `json:"version"`
+	}
+	admin.expect(http.StatusOK, "GET", "/delivery/settings", nil, &ds)
+	admin.expect(http.StatusOK, "PUT", "/delivery/settings", map[string]any{"pricePerKm": "2.00", "minimumFee": "0.00", "roundTrip": false, "version": ds.Version}, nil)
+	var fs idResp
+	admin.expect(http.StatusCreated, "POST", "/sales", map[string]any{"customerId": cust.ID, "channel": "phone", "deliveryMode": "delivery",
+		"items": []map[string]any{tomatoItem, eggItem}, "freight": map[string]any{"km": "10"}}, &fs)
+	var finv invoiceResp
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/sales/%d/invoice", fs.ID), map[string]any{}, &finv)
+	// Frete 20,00 rateado 200:100 → 13,33 + 6,67; ovos: ICMS 18% de 106,67 = 19,20.
+	if finv.Total != "320.00" || finv.IcmsValue != "19.20" {
+		t.Fatalf("invoice with freight: %+v", finv)
+	}
+	fx := previewXML(finv.ID)
+	for _, want := range []string{"<vFrete>13.33</vFrete>", "<vFrete>6.67</vFrete>", "<vFrete>20.00</vFrete>", "<vNF>320.00</vNF>", "<modFrete>0</modFrete>"} {
+		if !strings.Contains(fx, want) {
+			t.Fatalf("freight XML: missing %s", want)
+		}
+	}
+	// O resto do teste conta os rascunhos: este sai.
+	for _, q := range []string{"DELETE FROM invoice_items WHERE invoice_id = $1", "DELETE FROM invoices WHERE id = $1"} {
+		if _, err := env.pool.Exec(context.Background(), q, finv.ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// Começar do número em que o sistema antigo parou; nunca para trás do já usado.
 	var st0 struct {

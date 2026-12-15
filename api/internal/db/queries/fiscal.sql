@@ -106,7 +106,7 @@ WHERE i.sale_id = @sale_id ORDER BY i.position;
 SELECT * FROM invoices WHERE sale_id = @sale_id AND status IN ('draft', 'processing', 'authorized', 'rejected');
 
 -- name: LockSaleForInvoice :one
-SELECT id, status, customer_id, channel, delivery_mode FROM sales WHERE id = @id FOR UPDATE;
+SELECT id, status, customer_id, channel, delivery_mode, freight FROM sales WHERE id = @id FOR UPDATE;
 
 -- name: DeleteDraftInvoice :exec
 -- Rascunho ou rejeitada: refazer apaga e monta de novo (o número da
@@ -115,19 +115,19 @@ DELETE FROM invoices WHERE id = @id AND status IN ('draft', 'rejected');
 
 -- name: CreateInvoice :one
 INSERT INTO invoices (sale_id, model, environment, series, destination, operation_nature, recipient,
-                      total_products, total_discount, total, icms_base, icms_value, pis_value, cofins_value, issues, created_by)
+                      total_products, total_discount, total_freight, total, icms_base, icms_value, pis_value, cofins_value, issues, created_by)
 VALUES (@sale_id, @model, @environment, @series, @destination, @operation_nature, @recipient,
-        @total_products, @total_discount, @total, @icms_base, @icms_value, @pis_value, @cofins_value, @issues, sqlc.narg('created_by'))
+        @total_products, @total_discount, @total_freight, @total, @icms_base, @icms_value, @pis_value, @cofins_value, @issues, sqlc.narg('created_by'))
 RETURNING id;
 
 -- name: CreateInvoiceItem :exec
 INSERT INTO invoice_items (invoice_id, position, product_id, description, ncm, cest, cfop, origin, unit, quantity,
                            unit_price, gross, discount, total, icms_cst, icms_base, icms_rate, icms_value,
-                           pis_cst, pis_rate, pis_value, cofins_cst, cofins_rate, cofins_value, ibs_cbs_cst, ibs_cbs_class)
+                           pis_cst, pis_rate, pis_value, cofins_cst, cofins_rate, cofins_value, ibs_cbs_cst, ibs_cbs_class, freight)
 VALUES (@invoice_id, @position, @product_id, @description, sqlc.narg('ncm'), sqlc.narg('cest'), sqlc.narg('cfop'), @origin,
         @unit, @quantity, @unit_price, @gross, @discount, @total, sqlc.narg('icms_cst'), @icms_base, @icms_rate, @icms_value,
         sqlc.narg('pis_cst'), @pis_rate, @pis_value, sqlc.narg('cofins_cst'), @cofins_rate, @cofins_value,
-        sqlc.narg('ibs_cbs_cst'), sqlc.narg('ibs_cbs_class'));
+        sqlc.narg('ibs_cbs_cst'), sqlc.narg('ibs_cbs_class'), @freight);
 
 -- name: GetInvoice :one
 SELECT i.*, s.number AS sale_number FROM invoices i JOIN sales s ON s.id = i.sale_id WHERE i.id = @id;

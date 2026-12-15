@@ -219,6 +219,8 @@ func resetDatabase(t *testing.T, pool *pgxpool.Pool) {
 			"UPDATE sale_numbers SET last = 0; "+
 			"TRUNCATE stock_transfers CASCADE; "+
 			"DELETE FROM stock_locations WHERE NOT is_default OR unit_id IN (SELECT id FROM units WHERE NOT is_main); DELETE FROM units WHERE NOT is_main; "+
+			"UPDATE delivery_settings SET price_per_km = NULL, round_trip = false, minimum_fee = 0, free_above = NULL, version = 1; "+
+			"UPDATE units SET address = NULL, latitude = NULL, longitude = NULL; "+
 			"INSERT INTO cash_registers (unit_id, name) SELECT id, n FROM units, unnest(ARRAY['Balcão 1', 'Balcão 2']) n WHERE is_main")
 	if err != nil {
 		t.Fatal(err)

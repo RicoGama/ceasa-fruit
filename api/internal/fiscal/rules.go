@@ -6,6 +6,7 @@ package fiscal
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/money"
@@ -120,4 +121,45 @@ func Unit(unitKind, stockUnit, label string) string {
 		return u
 	}
 	return "UN"
+}
+
+// Apportion reparte total entre os itens na proporção dos pesos (o valor de
+// cada item), centavo por centavo: a soma das partes é exatamente o total.
+// Sobras de arredondamento vão para os itens de maior resto.
+func Apportion(total money.Money, weights []money.Money) []money.Money {
+	out := make([]money.Money, len(weights))
+	if total.IsZero() || len(weights) == 0 {
+		return out
+	}
+	var sum int64
+	for _, w := range weights {
+		if w.IsPositive() {
+			sum += w.Cents()
+		}
+	}
+	if sum == 0 { // tudo de graça: reparte por igual
+		parts, _ := total.Allocate(len(weights))
+		return parts
+	}
+	type rest struct {
+		i int
+		r int64
+	}
+	rests := make([]rest, 0, len(weights))
+	var given int64
+	for i, w := range weights {
+		if !w.IsPositive() {
+			continue
+		}
+		num := total.Cents() * w.Cents()
+		out[i] = money.FromCents(num / sum)
+		given += num / sum
+		rests = append(rests, rest{i, num % sum})
+	}
+	sort.SliceStable(rests, func(a, b int) bool { return rests[a].r > rests[b].r })
+	for k := int64(0); k < total.Cents()-given; k++ {
+		j := rests[k%int64(len(rests))].i
+		out[j] = out[j].Add(money.FromCents(1))
+	}
+	return out
 }
