@@ -41,6 +41,9 @@ var notRealtime = map[string]string{
 	// pedido recebido, que já avisa (inbox_orders_notify)
 	"inbox_attachments": "gravados junto com o pedido recebido, que já avisa",
 	"inbox_mail_state":  "situação da leitura do pedidos@; a tela lê junto com os contadores",
+	// linhas e células do mapa: gravadas junto com o mapa, que já avisa
+	"store_order_lines": "gravadas junto com o mapa, que já avisa",
+	"store_order_cells": "gravadas junto com o mapa, que já avisa",
 }
 
 // Tabelas que avisam só em parte das operações, de propósito.
@@ -164,6 +167,7 @@ var notAudited = map[string]string{
 	"inbox_events":                "é a própria linha do tempo do pedido recebido",
 	"inbox_attachments":           "arquivos recebidos, nunca editados; a chegada fica na linha do tempo",
 	"inbox_mail_state":            "situação da leitura do pedidos@, muda a cada verificação",
+	"store_order_cells":           "as quantidades do mapa: o mapa todo é regravado junto com as linhas (que entram no histórico)",
 }
 
 func TestEveryTableIsAudited(t *testing.T) {

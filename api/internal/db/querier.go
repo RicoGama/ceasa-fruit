@@ -49,6 +49,7 @@ type Querier interface {
 	AuditStockEntryNames(ctx context.Context, ids []int64) ([]AuditStockEntryNamesRow, error)
 	AuditStockLocationNames(ctx context.Context, ids []int64) ([]AuditStockLocationNamesRow, error)
 	AuditStockTransferNames(ctx context.Context, ids []int64) ([]AuditStockTransferNamesRow, error)
+	AuditStoreOrderNames(ctx context.Context, ids []int64) ([]AuditStoreOrderNamesRow, error)
 	AuditTaxGroupNames(ctx context.Context, ids []int64) ([]AuditTaxGroupNamesRow, error)
 	AuditUnitNames(ctx context.Context, ids []int64) ([]AuditUnitNamesRow, error)
 	// Nomes para mostrar no lugar dos ids (quem fez, de qual cadastro, qual produto...).
@@ -59,6 +60,7 @@ type Querier interface {
 	// inativar): quem estiver com a tela aberta recebe 409 ao salvar.
 	BumpPartyVersion(ctx context.Context, id int64) error
 	CancelPalletMovement(ctx context.Context, arg CancelPalletMovementParams) (int64, error)
+	CancelStoreOrder(ctx context.Context, arg CancelStoreOrderParams) (int64, error)
 	CancelWebOrder(ctx context.Context, arg CancelWebOrderParams) (int64, error)
 	// Os números do topo da tela (todos os atrasados, independente do período).
 	CardSettlementTotals(ctx context.Context, arg CardSettlementTotalsParams) (CardSettlementTotalsRow, error)
@@ -82,6 +84,7 @@ type Querier interface {
 	ClearMainUnit(ctx context.Context, keepID int64) error
 	CloseCashSession(ctx context.Context, arg CloseCashSessionParams) (int64, error)
 	CompleteIdempotencyKey(ctx context.Context, arg CompleteIdempotencyKeyParams) error
+	ConfirmStoreOrder(ctx context.Context, arg ConfirmStoreOrderParams) error
 	// Marca o token como usado e devolve o usuário, numa operação só: dois
 	// pedidos simultâneos com o mesmo link não conseguem usá-lo duas vezes.
 	ConsumePasswordResetToken(ctx context.Context, tokenHash []byte) (int64, error)
@@ -123,6 +126,7 @@ type Querier interface {
 	// Clientes. A pessoa (parties, party_contacts) usa as consultas de
 	// suppliers.sql: CreateParty, UpdateParty, ClaimPartyVersion...
 	CreateCustomer(ctx context.Context, arg CreateCustomerParams) error
+	CreateCustomerStore(ctx context.Context, arg CreateCustomerStoreParams) (int64, error)
 	CreateDriver(ctx context.Context, arg CreateDriverParams) (Driver, error)
 	// Tentativa de login que falhou: já nasce encerrada, com o motivo.
 	CreateFailedLoginLog(ctx context.Context, arg CreateFailedLoginLogParams) error
@@ -173,6 +177,10 @@ type Querier interface {
 	// Transferências entre boxes ------------------------------------------------------
 	CreateStockTransfer(ctx context.Context, arg CreateStockTransferParams) (int64, error)
 	CreateStockTransferItem(ctx context.Context, arg CreateStockTransferItemParams) (int64, error)
+	// Mapas ------------------------------------------------------------------------------------
+	CreateStoreOrder(ctx context.Context, arg CreateStoreOrderParams) (int64, error)
+	CreateStoreOrderCell(ctx context.Context, arg CreateStoreOrderCellParams) error
+	CreateStoreOrderLine(ctx context.Context, arg CreateStoreOrderLineParams) (int64, error)
 	CreateSupplier(ctx context.Context, arg CreateSupplierParams) error
 	CreateSupplierProduct(ctx context.Context, arg CreateSupplierProductParams) error
 	CreateTaxGroup(ctx context.Context, arg CreateTaxGroupParams) (int64, error)
@@ -209,6 +217,7 @@ type Querier interface {
 	// Tira as taxas que saíram da tela (as que ficam são atualizadas no lugar).
 	DeleteCardFeeRatesExcept(ctx context.Context, arg DeleteCardFeeRatesExceptParams) error
 	DeleteCustomerDistance(ctx context.Context, arg DeleteCustomerDistanceParams) error
+	DeleteCustomerProduct(ctx context.Context, arg DeleteCustomerProductParams) (int64, error)
 	DeleteDailyPrice(ctx context.Context, arg DeleteDailyPriceParams) error
 	// Rascunho ou rejeitada: refazer apaga e monta de novo (o número da
 	// rejeitada passa para o novo rascunho).
@@ -225,6 +234,7 @@ type Querier interface {
 	DeleteSaleInstallments(ctx context.Context, saleID int64) error
 	DeleteSaleItems(ctx context.Context, saleID int64) error
 	DeleteSaleLots(ctx context.Context, saleID int64) error
+	DeleteStoreOrderLines(ctx context.Context, storeOrderID int64) error
 	DeleteSupplierProduct(ctx context.Context, arg DeleteSupplierProductParams) (int64, error)
 	DeleteTaxRules(ctx context.Context, taxGroupID int64) error
 	DiscardInboxOrder(ctx context.Context, arg DiscardInboxOrderParams) (int64, error)
@@ -265,6 +275,7 @@ type Querier interface {
 	GetCustomerDistance(ctx context.Context, arg GetCustomerDistanceParams) (GetCustomerDistanceRow, error)
 	// O endereço do cliente montado para localizar ("Rua X, 10, Bairro, Cidade - UF, CEP").
 	GetCustomerGeo(ctx context.Context, id int64) (GetCustomerGeoRow, error)
+	GetCustomerStore(ctx context.Context, arg GetCustomerStoreParams) (CustomerStore, error)
 	// O local padrão do box (para onde vai a mercadoria quando ninguém escolhe).
 	GetDefaultStockLocation(ctx context.Context, unitID int64) (StockLocation, error)
 	// Frete por km ------------------------------------------------------------------------
@@ -318,6 +329,7 @@ type Querier interface {
 	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
+	GetProductForMap(ctx context.Context, id int64) (GetProductForMapRow, error)
 	// Faisão Select: classificação de parte de um lote ---------------------------------
 	GetProductSelect(ctx context.Context, id int64) (GetProductSelectRow, error)
 	GetReceiptForUpdate(ctx context.Context, id int64) (GetReceiptForUpdateRow, error)
@@ -345,6 +357,7 @@ type Querier interface {
 	GetStockLocation(ctx context.Context, id int64) (StockLocation, error)
 	GetStockProduct(ctx context.Context, id int64) (GetStockProductRow, error)
 	GetStockTransfer(ctx context.Context, id int64) (GetStockTransferRow, error)
+	GetStoreOrder(ctx context.Context, id int64) (GetStoreOrderRow, error)
 	// sqlc.embed devolve as colunas de cada tabela agrupadas (row.Party, row.Supplier).
 	GetSupplier(ctx context.Context, id int64) (GetSupplierRow, error)
 	GetSupplierProduct(ctx context.Context, arg GetSupplierProductParams) (GetSupplierProductRow, error)
@@ -402,6 +415,10 @@ type Querier interface {
 	ListCompanyAccountOptions(ctx context.Context) ([]ListCompanyAccountOptionsRow, error)
 	ListCompanyBankAccounts(ctx context.Context) ([]ListCompanyBankAccountsRow, error)
 	ListCustomerDistances(ctx context.Context, customerID int64) ([]ListCustomerDistancesRow, error)
+	// Produtos como o cliente chama ------------------------------------------------------------
+	ListCustomerProducts(ctx context.Context, customerID int64) ([]ListCustomerProductsRow, error)
+	// Lojas do cliente ------------------------------------------------------------------------
+	ListCustomerStores(ctx context.Context, arg ListCustomerStoresParams) ([]ListCustomerStoresRow, error)
 	ListCustomers(ctx context.Context, arg ListCustomersParams) ([]ListCustomersRow, error)
 	// Os preços publicados num dia (das duas linhas: convencional e Select).
 	ListDailyPricesOn(ctx context.Context, priceDate time.Time) ([]ListDailyPricesOnRow, error)
@@ -462,6 +479,7 @@ type Querier interface {
 	// Quem fornece este produto (preferidos primeiro).
 	ListProductSuppliers(ctx context.Context, productID int64) ([]ListProductSuppliersRow, error)
 	ListProducts(ctx context.Context, arg ListProductsParams) ([]Product, error)
+	ListProductsForMatch(ctx context.Context) ([]ListProductsForMatchRow, error)
 	// Produtos ativos que ainda não estão no catálogo do site.
 	ListProductsOffSite(ctx context.Context) ([]ListProductsOffSiteRow, error)
 	// Contas a receber ---------------------------------------------------------------
@@ -496,6 +514,12 @@ type Querier interface {
 	ListStockTransferItems(ctx context.Context, transferID int64) ([]ListStockTransferItemsRow, error)
 	// unit_id: as que saem OU chegam no box (vazio = todas).
 	ListStockTransfers(ctx context.Context, arg ListStockTransfersParams) ([]ListStockTransfersRow, error)
+	ListStoreOrderCells(ctx context.Context, storeOrderID int64) ([]StoreOrderCell, error)
+	ListStoreOrderLines(ctx context.Context, storeOrderID int64) ([]ListStoreOrderLinesRow, error)
+	ListStoreOrderSales(ctx context.Context, storeOrderID *int64) ([]ListStoreOrderSalesRow, error)
+	// As lojas que aparecem no mapa: as que têm quantidade, na ordem do cliente.
+	ListStoreOrderStores(ctx context.Context, storeOrderID int64) ([]ListStoreOrderStoresRow, error)
+	ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams) ([]ListStoreOrdersRow, error)
 	// Fornecedor × produto (ver migration 00008).
 	ListSupplierProducts(ctx context.Context, supplierID int64) ([]ListSupplierProductsRow, error)
 	ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([]ListSuppliersRow, error)
@@ -549,6 +573,7 @@ type Querier interface {
 	// ao mesmo tempo não podem acabar com dois padrões).
 	LockStockLocations(ctx context.Context) error
 	LockStockTransfer(ctx context.Context, id int64) (LockStockTransferRow, error)
+	LockStoreOrder(ctx context.Context, id int64) (LockStoreOrderRow, error)
 	// Uma alteração de box por vez (dois "principal" ao mesmo tempo não).
 	LockUnits(ctx context.Context) error
 	LockWebOrder(ctx context.Context, id int64) (LockWebOrderRow, error)
@@ -604,6 +629,7 @@ type Querier interface {
 	SetInboxCustomer(ctx context.Context, arg SetInboxCustomerParams) (int64, error)
 	SetInboxMailChecked(ctx context.Context, arg SetInboxMailCheckedParams) error
 	SetInboxMailPosition(ctx context.Context, arg SetInboxMailPositionParams) error
+	SetInboxStoreOrder(ctx context.Context, arg SetInboxStoreOrderParams) error
 	SetInvoiceEmailed(ctx context.Context, arg SetInvoiceEmailedParams) error
 	SetInvoiceLastError(ctx context.Context, arg SetInvoiceLastErrorParams) error
 	SetInvoiceNumber(ctx context.Context, arg SetInvoiceNumberParams) error
@@ -614,6 +640,7 @@ type Querier interface {
 	SetPortalPassword(ctx context.Context, arg SetPortalPasswordParams) error
 	SetSaleCreditOverride(ctx context.Context, arg SetSaleCreditOverrideParams) error
 	SetSaleStatus(ctx context.Context, arg SetSaleStatusParams) (int64, error)
+	SetSaleStoreOrder(ctx context.Context, arg SetSaleStoreOrderParams) error
 	SetSiteItemPosition(ctx context.Context, arg SetSiteItemPositionParams) error
 	SetSiteSortMode(ctx context.Context, sortMode string) error
 	SetStockTransferCancelled(ctx context.Context, arg SetStockTransferCancelledParams) (int64, error)
@@ -657,6 +684,7 @@ type Querier interface {
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (int64, error)
 	UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) (int64, error)
+	UpdateCustomerStore(ctx context.Context, arg UpdateCustomerStoreParams) (int64, error)
 	UpdateDayColor(ctx context.Context, arg UpdateDayColorParams) (int64, error)
 	UpdateDeliverySettings(ctx context.Context, arg UpdateDeliverySettingsParams) (int64, error)
 	// Só grava se a versão for a que a tela leu (0 linhas = alterado por outra pessoa).
@@ -681,6 +709,7 @@ type Querier interface {
 	UpdateSale(ctx context.Context, arg UpdateSaleParams) (int64, error)
 	UpdateSiteItem(ctx context.Context, arg UpdateSiteItemParams) (int64, error)
 	UpdateStockLocation(ctx context.Context, arg UpdateStockLocationParams) (StockLocation, error)
+	UpdateStoreOrder(ctx context.Context, arg UpdateStoreOrderParams) (int64, error)
 	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) (int64, error)
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateSupplierProduct(ctx context.Context, arg UpdateSupplierProductParams) (int64, error)
@@ -698,6 +727,7 @@ type Querier interface {
 	// chaves "credit:3"
 	UpsertCardFeeRate(ctx context.Context, arg UpsertCardFeeRateParams) error
 	UpsertCustomerDistance(ctx context.Context, arg UpsertCustomerDistanceParams) error
+	UpsertCustomerProduct(ctx context.Context, arg UpsertCustomerProductParams) (int64, error)
 	UpsertDailyPrice(ctx context.Context, arg UpsertDailyPriceParams) error
 	// Só grava (e muda updated_at) se algo mudou de fato.
 	UpsertFinancialInstitution(ctx context.Context, arg UpsertFinancialInstitutionParams) error

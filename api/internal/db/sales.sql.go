@@ -219,7 +219,7 @@ func (q *Queries) GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxD
 }
 
 const getSale = `-- name: GetSale :one
-SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, s.unit_id, s.freight, s.freight_km, s.freight_price_per_km, s.freight_round_trip, s.freight_suggested, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
+SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, s.unit_id, s.freight, s.freight_km, s.freight_price_per_km, s.freight_round_trip, s.freight_suggested, s.store_order_id, s.customer_store_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
        u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name, un.name AS unit_name
 FROM sales s
 JOIN units un ON un.id = s.unit_id
@@ -259,6 +259,8 @@ type GetSaleRow struct {
 	FreightPricePerKm *money.Money
 	FreightRoundTrip  *bool
 	FreightSuggested  *money.Money
+	StoreOrderID      *int64
+	CustomerStoreID   *int64
 	CustomerTradeName *string
 	CustomerLegalName *string
 	CustomerDocument  *string
@@ -300,6 +302,8 @@ func (q *Queries) GetSale(ctx context.Context, id int64) (GetSaleRow, error) {
 		&i.FreightPricePerKm,
 		&i.FreightRoundTrip,
 		&i.FreightSuggested,
+		&i.StoreOrderID,
+		&i.CustomerStoreID,
 		&i.CustomerTradeName,
 		&i.CustomerLegalName,
 		&i.CustomerDocument,

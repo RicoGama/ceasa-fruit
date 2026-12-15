@@ -221,6 +221,33 @@ type CustomerDistance struct {
 	UpdatedAt  time.Time
 }
 
+type CustomerProduct struct {
+	ID                  int64
+	CustomerID          int64
+	CustomerCode        string
+	CustomerDescription *string
+	ProductID           int64
+	Factor              quantity.Quantity
+	Version             int32
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+type CustomerStore struct {
+	ID                int64
+	CustomerID        int64
+	Code              string
+	Name              string
+	BillingCustomerID *int64
+	Address           *string
+	Notes             *string
+	Active            bool
+	Position          int32
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type DailyPrice struct {
 	ID          int64
 	PriceDate   time.Time
@@ -397,6 +424,7 @@ type InboxOrder struct {
 	Version       int32
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	StoreOrderID  *int64
 }
 
 type Invoice struct {
@@ -751,6 +779,8 @@ type Sale struct {
 	FreightPricePerKm *money.Money
 	FreightRoundTrip  *bool
 	FreightSuggested  *money.Money
+	StoreOrderID      *int64
+	CustomerStoreID   *int64
 }
 
 type SaleInstallment struct {
@@ -913,6 +943,41 @@ type StockTransferItem struct {
 	Quantity         quantity.Quantity
 	ReceivedQuantity *quantity.Quantity
 	DestLotID        *int64
+}
+
+type StoreOrder struct {
+	ID           int64
+	CustomerID   int64
+	UnitID       int64
+	Status       string
+	DeliveryDate time.Time
+	Notes        *string
+	SourceFile   *string
+	InboxOrderID *int64
+	CreatedBy    *int64
+	ConfirmedBy  *int64
+	ConfirmedAt  *time.Time
+	CancelReason *string
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type StoreOrderCell struct {
+	LineID   int64
+	StoreID  int64
+	Quantity quantity.Quantity
+}
+
+type StoreOrderLine struct {
+	ID                  int64
+	StoreOrderID        int64
+	Position            int32
+	ProductID           int64
+	CustomerCode        *string
+	CustomerDescription *string
+	Factor              quantity.Quantity
+	UnitPrice           money.Money
 }
 
 type Supplier struct {

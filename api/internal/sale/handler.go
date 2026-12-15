@@ -435,37 +435,8 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 	}
 	var out SaleDetail
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
-		unitID, err := unit.Resolve(ctx, tx, &f.UnitID)
-		if errors.Is(err, unit.ErrUnknown) {
-			return unit.FieldError("body.unitId", f.UnitID)
-		}
+		id, err := insert(ctx, tx, &f, status)
 		if err != nil {
-			return err
-		}
-		p, err := prepare(ctx, tx, &f, nil)
-		if err != nil {
-			return err
-		}
-		// O número sai do contador dentro da transação: se ela desfizer, o
-		// número volta e não fica buraco na sequência.
-		number, err := tx.NextSaleNumber(ctx)
-		if err != nil {
-			return err
-		}
-		id, err := tx.CreateSale(ctx, db.CreateSaleParams{
-			UnitID: unitID, Number: number, CustomerID: f.CustomerID, Channel: f.Channel, SalespersonID: p.salesperson,
-			Status: status, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate, PaymentTermID: p.term,
-			Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes, CreatedBy: actor(ctx),
-			Freight: p.freight, FreightKm: p.freightKm, FreightPricePerKm: p.freightPrice, FreightRoundTrip: p.freightRoundTrip,
-			FreightSuggested: p.freightSuggested,
-		})
-		if err != nil {
-			return err
-		}
-		if err := p.save(ctx, tx, id); err != nil {
-			return err
-		}
-		if err := tx.SetSaleCreditOverride(ctx, db.SetSaleCreditOverrideParams{ID: id, CreditOverrideBy: p.creditOverrideBy}); err != nil {
 			return err
 		}
 		if in.Body.WebOrderID != nil {
@@ -497,6 +468,57 @@ func (h *handler) create(ctx context.Context, in *createInput) (*detailOutput, e
 	}
 	return &detailOutput{Body: out}, nil
 }
+
+// insert grava uma venda nova (sem os ganchos de pedido do site/caixa de entrada).
+func insert(ctx context.Context, tx postgres.Tx, f *SaleFields, status string) (int64, error) {
+	unitID, err := unit.Resolve(ctx, tx, &f.UnitID)
+	if errors.Is(err, unit.ErrUnknown) {
+		return 0, unit.FieldError("body.unitId", f.UnitID)
+	}
+	if err != nil {
+		return 0, err
+	}
+	p, err := prepare(ctx, tx, f, nil)
+	if err != nil {
+		return 0, err
+	}
+	// O número sai do contador dentro da transação: se ela desfizer, o
+	// número volta e não fica buraco na sequência.
+	number, err := tx.NextSaleNumber(ctx)
+	if err != nil {
+		return 0, err
+	}
+	id, err := tx.CreateSale(ctx, db.CreateSaleParams{
+		UnitID: unitID, Number: number, CustomerID: f.CustomerID, Channel: f.Channel, SalespersonID: p.salesperson,
+		Status: status, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate, PaymentTermID: p.term,
+		Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes, CreatedBy: actor(ctx),
+		Freight: p.freight, FreightKm: p.freightKm, FreightPricePerKm: p.freightPrice, FreightRoundTrip: p.freightRoundTrip,
+		FreightSuggested: p.freightSuggested,
+	})
+	if err != nil {
+		return 0, err
+	}
+	if err := p.save(ctx, tx, id); err != nil {
+		return 0, err
+	}
+	if err := tx.SetSaleCreditOverride(ctx, db.SetSaleCreditOverrideParams{ID: id, CreditOverrideBy: p.creditOverrideBy}); err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// Create grava uma venda confirmada dentro da transação de outro módulo (o
+// mapa de pedido por lojas gera uma venda por loja, todas ou nenhuma). As
+// mesmas regras do POST /sales: preço, desconto do papel, crédito, parcelas.
+func Create(ctx context.Context, tx postgres.Tx, f SaleFields) (int64, error) {
+	if errs := f.Resolve(nil); len(errs) > 0 {
+		return 0, huma.Error422UnprocessableEntity("validation failed", errs...)
+	}
+	return insert(ctx, tx, &f, StatusConfirmed)
+}
+
+// MapError: os erros da venda como a API devolve (para quem chama Create).
+func MapError(err error) error { return mapError(err) }
 
 func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, error) {
 	f := in.Body.SaleFields

@@ -488,7 +488,8 @@
               "unit",
               "stock_transfer",
               "inbox_order",
-              "delivery_settings"
+              "delivery_settings",
+              "store_order"
             ],
             "type": "string"
           },
@@ -3688,6 +3689,52 @@
         ],
         "type": "object"
       },
+      "CustomerProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "customerCode": {
+            "type": "string"
+          },
+          "customerDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factor": {
+            "description": "Customer units (kg, unit) per one stock unit of ours (the 20 kg box = 20)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customerCode",
+          "customerDescription",
+          "productId",
+          "productName",
+          "stockUnit",
+          "factor"
+        ],
+        "type": "object"
+      },
       "CustomerRef": {
         "additionalProperties": false,
         "properties": {
@@ -6718,6 +6765,60 @@
         ],
         "type": "object"
       },
+      "LineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "customerCode": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "customerDescription": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "factor": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quantities": {
+            "description": "Aligned with stores; 0 = none",
+            "items": {
+              "description": "Decimal quantity with up to 3 places, dot as separator",
+              "examples": [
+                "12.5"
+              ],
+              "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "factor",
+          "unitPrice",
+          "quantities"
+        ],
+        "type": "object"
+      },
       "ListCustomersOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -7977,6 +8078,554 @@
           "lastCheckedAt",
           "lastSuccessAt",
           "lastError"
+        ],
+        "type": "object"
+      },
+      "MapLine": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "Available in the box now (stock units), for drafts",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "customerCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factor": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notMultiple": {
+            "description": "Store indexes whose quantity does not close the package",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantities": {
+            "description": "Aligned with stores (customer units)",
+            "items": {
+              "description": "Decimal quantity with up to 3 places, dot as separator",
+              "examples": [
+                "12.5"
+              ],
+              "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stockQuantity": {
+            "description": "In our stock units (total ÷ factor)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "totalQuantity": {
+            "description": "Customer units",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "productName",
+          "stockUnit",
+          "customerCode",
+          "customerDescription",
+          "factor",
+          "unitPrice",
+          "quantities",
+          "totalQuantity",
+          "stockQuantity",
+          "total",
+          "notMultiple",
+          "available"
+        ],
+        "type": "object"
+      },
+      "MapStore": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "billingName": {
+            "description": "Invoice in the store's own record",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "saleId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "saleStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "billingName",
+          "address",
+          "total",
+          "saleId",
+          "saleNumber",
+          "saleStatus"
+        ],
+        "type": "object"
+      },
+      "MapaCancelInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaCancelInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "version"
+        ],
+        "type": "object"
+      },
+      "MapaConfirmInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaConfirmInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "channel": {
+            "description": "Channel of the generated sales; empty = e-mail if it came from the orders inbox, else phone",
+            "enum": [
+              "phone",
+              "whatsapp",
+              "email",
+              "salesperson",
+              "website"
+            ],
+            "type": "string"
+          },
+          "paymentTermId": {
+            "description": "Empty = each customer's default",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "MapaCreateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaCreateInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "customerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "inboxOrderId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "learn": {
+            "description": "Remember the stores and product codes for the next map (default true)",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineInput"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "sourceFile": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreRef"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "unitId": {
+            "description": "The box that serves; empty = the user's box or the main one",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customerId",
+          "deliveryDate",
+          "stores",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "MapaListOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaListOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StoreOrderSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "MapaProductInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaProductInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "customerCode": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "customerDescription": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "factor": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customerCode",
+          "productId",
+          "factor"
+        ],
+        "type": "object"
+      },
+      "MapaProductsOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaProductsOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerProduct"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "MapaStoresOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaStoresOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "MapaUpdateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaUpdateInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "learn": {
+            "description": "Remember the stores and product codes for the next map (default true)",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineInput"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreRef"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "unitId": {
+            "description": "The box that serves; empty = the user's box or the main one",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "deliveryDate",
+          "stores",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "MapaUpdateStoreInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/MapaUpdateStoreInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "address": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "billingCustomerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "code": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active",
+          "version",
+          "code",
+          "name"
         ],
         "type": "object"
       },
@@ -9933,6 +10582,154 @@
         "required": [
           "available",
           "prices"
+        ],
+        "type": "object"
+      },
+      "Preview": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Preview.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLine"
+            },
+            "type": "array"
+          },
+          "sourceFile": {
+            "type": "string"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewStore"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sourceFile",
+          "stores",
+          "lines",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "PreviewLine": {
+        "additionalProperties": false,
+        "properties": {
+          "customerCode": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "factor": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "known": {
+            "description": "true = linked before (customer code); false = suggestion or nothing: check",
+            "type": "boolean"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "productId": {
+            "description": "Our product (known code or a suggestion)",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "productName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantities": {
+            "description": "Aligned with stores",
+            "items": {
+              "description": "Decimal quantity with up to 3 places, dot as separator",
+              "examples": [
+                "12.5"
+              ],
+              "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "row": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unitPrice": {
+            "description": "Per customer unit",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "customerCode",
+          "description",
+          "pack",
+          "factor",
+          "unitPrice",
+          "productId",
+          "productName",
+          "known",
+          "quantities"
+        ],
+        "type": "object"
+      },
+      "PreviewStore": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "knownName": {
+            "description": "Name in our records",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "storeId": {
+            "description": "Known store (by code or name); null = new",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "storeId"
         ],
         "type": "object"
       },
@@ -14725,6 +15522,337 @@
         ],
         "type": "object"
       },
+      "Store": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "billingCustomerId": {
+            "description": "The store's own customer record (branch with its own CNPJ): sales and invoices go in its name",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "billingName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "description": "The store number in the chain",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "billingCustomerId",
+          "billingName",
+          "address",
+          "notes",
+          "active",
+          "version"
+        ],
+        "type": "object"
+      },
+      "StoreBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StoreBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "address": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "billingCustomerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "code": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "StoreOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/StoreOrder.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inboxOrderId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MapLine"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/MapStore"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "customerId",
+          "customerName",
+          "unitId",
+          "unitName",
+          "status",
+          "deliveryDate",
+          "notes",
+          "sourceFile",
+          "inboxOrderId",
+          "createdBy",
+          "createdAt",
+          "confirmedBy",
+          "confirmedAt",
+          "cancelReason",
+          "stores",
+          "lines",
+          "total",
+          "version"
+        ],
+        "type": "object"
+      },
+      "StoreOrderSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lines": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceFile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "confirmed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "stores": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customerId",
+          "customerName",
+          "unitName",
+          "status",
+          "deliveryDate",
+          "sourceFile",
+          "lines",
+          "stores",
+          "total",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "StoreRef": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 30,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "storeId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "Supplier": {
         "additionalProperties": false,
         "properties": {
@@ -17831,6 +18959,7 @@
                 "stock_transfer",
                 "inbox_order",
                 "delivery_settings",
+                "store_order",
                 "all"
               ],
               "type": "string"
@@ -17921,7 +19050,8 @@
                 "unit",
                 "stock_transfer",
                 "inbox_order",
-                "delivery_settings"
+                "delivery_settings",
+                "store_order"
               ],
               "type": "string"
             }
@@ -20440,6 +21570,343 @@
         "summary": "Give a person of the customer access to the portal",
         "tags": [
           "Customer portal"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/customers/{id}/product-codes": {
+      "get": {
+        "operationId": "list-customer-products",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaProductsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The customer's codes for our products",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "customers.view"
+        ]
+      },
+      "post": {
+        "operationId": "save-customer-product",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapaProductInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaProductsOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Link a customer code to our product (creates or replaces)",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/customers/{id}/product-codes/{productLinkId}": {
+      "delete": {
+        "operationId": "delete-customer-product",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "productLinkId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Forget a customer code",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/customers/{id}/stores": {
+      "get": {
+        "operationId": "list-customer-stores",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaStoresOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The customer's stores (delivery points)",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "customers.view"
+        ]
+      },
+      "post": {
+        "operationId": "create-customer-store",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaStoresOutputBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add a store",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/customers/{id}/stores/{storeId}": {
+      "put": {
+        "operationId": "update-customer-store",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapaUpdateStoreInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaStoresOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change a store (or deactivate it)",
+        "tags": [
+          "Store orders"
         ],
         "x-permissions": [
           "customers.edit"
@@ -28102,6 +29569,443 @@
         ],
         "x-permissions": [
           "stock.edit"
+        ]
+      }
+    },
+    "/store-orders": {
+      "get": {
+        "operationId": "list-store-orders",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "draft",
+                "confirmed",
+                "cancelled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "customerId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapaListOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Store order maps, newest delivery first",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "post": {
+        "operationId": "create-store-order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapaCreateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrder"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Save a map (draft)",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/store-orders/import": {
+      "post": {
+        "description": "Multipart: customerId and the file, or customerId + inboxOrderId + attachmentId. Returns the stores and lines found, with what is already known.",
+        "operationId": "import-store-order",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "attachmentId": {
+                  "contentType": "text/plain"
+                },
+                "customerId": {
+                  "contentType": "text/plain"
+                },
+                "file": {
+                  "contentType": "application/octet-stream"
+                },
+                "inboxOrderId": {
+                  "contentType": "text/plain"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "attachmentId": {
+                    "type": "string"
+                  },
+                  "customerId": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The map spreadsheet (.xlsx/.xlsm)",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "inboxOrderId": {
+                    "description": "Or: an attachment of an order received",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "customerId"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Read a map spreadsheet (nothing is saved)",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/store-orders/{id}": {
+      "get": {
+        "operationId": "get-store-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A map: stores × products, totals, warnings and the sales",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "put": {
+        "operationId": "update-store-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapaUpdateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Replace a draft map",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/store-orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancel-store-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapaCancelInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Cancel a draft map",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/store-orders/{id}/confirm": {
+      "post": {
+        "description": "All sales or none, with the same rules as POST /sales (price, discount, credit, installments).",
+        "operationId": "confirm-store-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MapaConfirmInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Confirm: one sale per store",
+        "tags": [
+          "Store orders"
+        ],
+        "x-permissions": [
+          "sales.edit"
         ]
       }
     },

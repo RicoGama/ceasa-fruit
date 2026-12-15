@@ -663,6 +663,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customers/{id}/product-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's codes for our products */
+        get: operations["list-customer-products"];
+        put?: never;
+        /** Link a customer code to our product (creates or replaces) */
+        post: operations["save-customer-product"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}/product-codes/{productLinkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a customer code */
+        delete: operations["delete-customer-product"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's stores (delivery points) */
+        get: operations["list-customer-stores"];
+        put?: never;
+        /** Add a store */
+        post: operations["create-customer-store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}/stores/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a store (or deactivate it) */
+        put: operations["update-customer-store"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/delivery/quote": {
         parameters: {
             query?: never;
@@ -2534,6 +2604,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Store order maps, newest delivery first */
+        get: operations["list-store-orders"];
+        put?: never;
+        /** Save a map (draft) */
+        post: operations["create-store-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-orders/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a map spreadsheet (nothing is saved)
+         * @description Multipart: customerId and the file, or customerId + inboxOrderId + attachmentId. Returns the stores and lines found, with what is already known.
+         */
+        post: operations["import-store-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A map: stores × products, totals, warnings and the sales */
+        get: operations["get-store-order"];
+        /** Replace a draft map */
+        put: operations["update-store-order"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft map */
+        post: operations["cancel-store-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-orders/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm: one sale per store
+         * @description All sales or none, with the same rules as POST /sales (price, discount, credit, installments).
+         */
+        post: operations["confirm-store-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -2982,7 +3145,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -4189,6 +4352,21 @@ export interface components {
             id: number;
             name: string;
         };
+        CustomerProduct: {
+            customerCode: string;
+            customerDescription: string | null;
+            /**
+             * @description Customer units (kg, unit) per one stock unit of ours (the 20 kg box = 20)
+             * @example 12.5
+             */
+            factor: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            stockUnit: string;
+        };
         CustomerRef: {
             document?: string;
             /** Format: int64 */
@@ -5301,6 +5479,24 @@ export interface components {
              */
             lateFeePercent: string;
         };
+        LineInput: {
+            customerCode?: string;
+            customerDescription?: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            factor: string;
+            /** Format: int64 */
+            productId: number;
+            /** @description Aligned with stores; 0 = none */
+            quantities: string[];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
         ListCustomersOutputBody: {
             /**
              * Format: uri
@@ -5785,6 +5981,208 @@ export interface components {
             lastError: string | null;
             /** Format: date-time */
             lastSuccessAt: string | null;
+        };
+        MapLine: {
+            /**
+             * @description Available in the box now (stock units), for drafts
+             * @example 12.5
+             */
+            available: string;
+            customerCode: string | null;
+            customerDescription: string | null;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            factor: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Store indexes whose quantity does not close the package */
+            notMultiple: number[];
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /** @description Aligned with stores (customer units) */
+            quantities: string[];
+            /**
+             * @description In our stock units (total ÷ factor)
+             * @example 12.5
+             */
+            stockQuantity: string;
+            stockUnit: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /**
+             * @description Customer units
+             * @example 12.5
+             */
+            totalQuantity: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        MapStore: {
+            address: string | null;
+            /** @description Invoice in the store's own record */
+            billingName: string | null;
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int64 */
+            saleId: number | null;
+            /** Format: int64 */
+            saleNumber: number | null;
+            saleStatus: string | null;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        MapaCancelInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaCancelInputBody.json
+             */
+            readonly $schema?: string;
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        MapaConfirmInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaConfirmInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Channel of the generated sales; empty = e-mail if it came from the orders inbox, else phone
+             * @enum {string}
+             */
+            channel?: "phone" | "whatsapp" | "email" | "salesperson" | "website";
+            /**
+             * Format: int64
+             * @description Empty = each customer's default
+             */
+            paymentTermId?: number;
+            /** Format: int32 */
+            version: number;
+        };
+        MapaCreateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaCreateInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            customerId: number;
+            /** Format: date */
+            deliveryDate: string;
+            /** Format: int64 */
+            inboxOrderId?: number;
+            /** @description Remember the stores and product codes for the next map (default true) */
+            learn?: boolean;
+            lines: components["schemas"]["LineInput"][];
+            notes?: string;
+            sourceFile?: string;
+            stores: components["schemas"]["StoreRef"][];
+            /**
+             * Format: int64
+             * @description The box that serves; empty = the user's box or the main one
+             */
+            unitId?: number;
+        };
+        MapaListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["StoreOrderSummary"][];
+        };
+        MapaProductInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaProductInputBody.json
+             */
+            readonly $schema?: string;
+            customerCode: string;
+            customerDescription?: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            factor: string;
+            /** Format: int64 */
+            productId: number;
+        };
+        MapaProductsOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaProductsOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["CustomerProduct"][];
+        };
+        MapaStoresOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaStoresOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Store"][];
+        };
+        MapaUpdateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaUpdateInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: date */
+            deliveryDate: string;
+            /** @description Remember the stores and product codes for the next map (default true) */
+            learn?: boolean;
+            lines: components["schemas"]["LineInput"][];
+            notes?: string;
+            stores: components["schemas"]["StoreRef"][];
+            /**
+             * Format: int64
+             * @description The box that serves; empty = the user's box or the main one
+             */
+            unitId?: number;
+            /** Format: int32 */
+            version: number;
+        };
+        MapaUpdateStoreInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MapaUpdateStoreInputBody.json
+             */
+            readonly $schema?: string;
+            active: boolean;
+            address?: string;
+            /** Format: int64 */
+            billingCustomerId?: number;
+            code: string;
+            name: string;
+            notes?: string;
+            /** Format: int32 */
+            version: number;
         };
         Me: {
             /**
@@ -6447,6 +6845,56 @@ export interface components {
             /** @description Has Select boxes not promised to other orders */
             available: boolean;
             prices: components["schemas"]["PortalPriceOffer"][];
+        };
+        Preview: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Preview.json
+             */
+            readonly $schema?: string;
+            lines: components["schemas"]["PreviewLine"][];
+            sourceFile: string;
+            stores: components["schemas"]["PreviewStore"][];
+            warnings: string[];
+        };
+        PreviewLine: {
+            customerCode: string;
+            description: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            factor: string;
+            /** @description true = linked before (customer code); false = suggestion or nothing: check */
+            known: boolean;
+            pack: string;
+            /**
+             * Format: int64
+             * @description Our product (known code or a suggestion)
+             */
+            productId: number | null;
+            productName: string | null;
+            /** @description Aligned with stores */
+            quantities: string[];
+            /** Format: int64 */
+            row: number;
+            /**
+             * @description Per customer unit
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        PreviewStore: {
+            code: string;
+            /** @description Name in our records */
+            knownName?: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Known store (by code or name); null = new
+             */
+            storeId: number | null;
         };
         PriceQuote: {
             /**
@@ -8195,6 +8643,108 @@ export interface components {
             status: "in_transit" | "received" | "cancelled";
             toUnit: components["schemas"]["StockRef"];
         };
+        Store: {
+            active: boolean;
+            address: string | null;
+            /**
+             * Format: int64
+             * @description The store's own customer record (branch with its own CNPJ): sales and invoices go in its name
+             */
+            billingCustomerId: number | null;
+            billingName: string | null;
+            /** @description The store number in the chain */
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            notes: string | null;
+            /** Format: int32 */
+            version: number;
+        };
+        StoreBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StoreBody.json
+             */
+            readonly $schema?: string;
+            address?: string;
+            /** Format: int64 */
+            billingCustomerId?: number;
+            code: string;
+            name: string;
+            notes?: string;
+        };
+        StoreOrder: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/StoreOrder.json
+             */
+            readonly $schema?: string;
+            cancelReason: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            confirmedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            customerId: number;
+            customerName: string;
+            /** Format: date */
+            deliveryDate: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            inboxOrderId: number | null;
+            lines: components["schemas"]["MapLine"][];
+            notes: string | null;
+            sourceFile: string | null;
+            /** @enum {string} */
+            status: "draft" | "confirmed" | "cancelled";
+            stores: components["schemas"]["MapStore"][];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /** Format: int64 */
+            unitId: number;
+            unitName: string;
+            /** Format: int32 */
+            version: number;
+        };
+        StoreOrderSummary: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            customerId: number;
+            customerName: string;
+            /** Format: date */
+            deliveryDate: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lines: number;
+            sourceFile: string | null;
+            /** @enum {string} */
+            status: "draft" | "confirmed" | "cancelled";
+            /** Format: int32 */
+            stores: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            unitName: string;
+        };
+        StoreRef: {
+            code?: string;
+            name?: string;
+            /** Format: int64 */
+            storeId?: number;
+        };
         Supplier: {
             /**
              * Format: uri
@@ -9338,7 +9888,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "all";
                 before?: number;
             };
             header?: never;
@@ -9375,7 +9925,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order";
                 entityId: number;
             };
             cookie?: never;
@@ -10832,6 +11382,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalAccount"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-customer-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaProductsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "save-customer-product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapaProductInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaProductsOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-customer-product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                productLinkId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-customer-stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaStoresOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-customer-store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaStoresOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-customer-store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                storeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapaUpdateStoreInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaStoresOutputBody"];
                 };
             };
             /** @description Error */
@@ -15334,6 +16082,251 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransfer"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-store-orders": {
+        parameters: {
+            query?: {
+                status?: "draft" | "confirmed" | "cancelled";
+                customerId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapaListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-store-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapaCreateInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "import-store-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    attachmentId?: string;
+                    customerId: string;
+                    /**
+                     * Format: binary
+                     * @description The map spreadsheet (.xlsx/.xlsm)
+                     */
+                    file?: string;
+                    /** @description Or: an attachment of an order received */
+                    inboxOrderId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-store-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-store-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapaUpdateInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "cancel-store-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapaCancelInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "confirm-store-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapaConfirmInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreOrder"];
                 };
             };
             /** @description Error */

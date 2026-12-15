@@ -105,7 +105,7 @@ WHERE id = @id AND version = @version;
 
 -- name: ReopenInboxOrder :execrows
 UPDATE inbox_orders
-SET status = 'new', discard_reason = NULL, sale_id = NULL, assigned_to = NULL, assigned_at = NULL,
+SET status = 'new', discard_reason = NULL, sale_id = NULL, store_order_id = NULL, assigned_to = NULL, assigned_at = NULL,
     version = version + 1, updated_at = now()
 WHERE id = @id AND version = @version;
 

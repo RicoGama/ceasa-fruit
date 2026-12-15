@@ -292,7 +292,7 @@ func (q *Queries) GetInboxMailState(ctx context.Context) (InboxMailState, error)
 }
 
 const getInboxOrder = `-- name: GetInboxOrder :one
-SELECT o.id, o.source, o.status, o.customer_id, o.sender_name, o.sender_email, o.sender_phone, o.forwarded_by, o.subject, o.body, o.message_id, o.web_order_id, o.sale_id, o.assigned_to, o.assigned_at, o.discard_reason, o.received_at, o.created_by, o.version, o.created_at, o.updated_at, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
+SELECT o.id, o.source, o.status, o.customer_id, o.sender_name, o.sender_email, o.sender_phone, o.forwarded_by, o.subject, o.body, o.message_id, o.web_order_id, o.sale_id, o.assigned_to, o.assigned_at, o.discard_reason, o.received_at, o.created_by, o.version, o.created_at, o.updated_at, o.store_order_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
        au.name AS assigned_name, cu.name AS created_by_name,
        s.number AS sale_number, s.status AS sale_status
 FROM inbox_orders o
@@ -325,6 +325,7 @@ type GetInboxOrderRow struct {
 	Version           int32
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	StoreOrderID      *int64
 	CustomerTradeName *string
 	CustomerLegalName *string
 	CustomerDocument  *string
@@ -359,6 +360,7 @@ func (q *Queries) GetInboxOrder(ctx context.Context, id int64) (GetInboxOrderRow
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StoreOrderID,
 		&i.CustomerTradeName,
 		&i.CustomerLegalName,
 		&i.CustomerDocument,
@@ -727,7 +729,7 @@ func (q *Queries) LockInboxOrder(ctx context.Context, id int64) (LockInboxOrderR
 
 const reopenInboxOrder = `-- name: ReopenInboxOrder :execrows
 UPDATE inbox_orders
-SET status = 'new', discard_reason = NULL, sale_id = NULL, assigned_to = NULL, assigned_at = NULL,
+SET status = 'new', discard_reason = NULL, sale_id = NULL, store_order_id = NULL, assigned_to = NULL, assigned_at = NULL,
     version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $2
 `

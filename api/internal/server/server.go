@@ -52,6 +52,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/site"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stock"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stocklocation"
+	"github.com/RicoGama/ceasa-fruit/api/internal/storeorder"
 	"github.com/RicoGama/ceasa-fruit/api/internal/supplier"
 	"github.com/RicoGama/ceasa-fruit/api/internal/supplierproduct"
 	"github.com/RicoGama/ceasa-fruit/api/internal/unit"
@@ -281,6 +282,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	}, inbox.Convert)
 	inbox.Register(authed, inbox.Options{DB: database, Mail: d.InboxMail})
 	delivery.Register(authed, delivery.Options{DB: database, Routing: d.Routing})
+	storeorder.Register(authed, database)
 	weborder.Register(portalAPI, authed, weborder.Options{DB: database, Emails: emails, AppURL: d.AppURL})
 	price.Register(authed, database)
 	receivable.Register(authed, database)
