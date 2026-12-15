@@ -129,6 +129,22 @@ se a senha estiver errada ou o servidor fora do ar, o motivo. Quem trabalha
 com e-mail pessoal pode simplesmente **encaminhar** o pedido para o pedidos@:
 o sistema reconhece o encaminhamento e acha o cliente pelo remetente original.
 
+### Frete por km (mapa)
+
+Para a distância do box até o cliente ser calculada sozinha, o sistema usa o
+**OpenRouteService** (gratuito até um limite diário que sobra: a distância de
+cada cliente é calculada uma vez e guardada).
+
+1. Crie uma conta em openrouteservice.org e copie a chave (Dashboard → API key).
+2. Coloque em `/etc/ceasa-fruit/ceasa.env`: `ROUTING_ORS_KEY=a-chave` e
+   reinicie a API (`sudo systemctl restart ceasa-api`).
+3. Em **Administração → Entrega e frete**, ligue a cobrança, informe o preço
+   do km e localize cada box (endereço, ou as coordenadas copiadas do Google
+   Maps).
+
+Sem a chave o frete funciona do mesmo jeito: quem vende digita os km, e pode
+guardar no cadastro do cliente para a próxima venda.
+
 ## 5. Backup
 
 | Onde | Quando | Guarda |

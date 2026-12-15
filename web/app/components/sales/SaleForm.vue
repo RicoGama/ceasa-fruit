@@ -233,7 +233,91 @@ const rowGross = (r: Row) => Math.round((r.quantity ?? 0) * cents(r.unitPrice))
 const rowTotal = (r: Row) => rowGross(r) - cents(r.discount)
 const subtotal = computed(() => rows.value.reduce((a, r) => a + rowGross(r), 0))
 const discount = computed(() => rows.value.reduce((a, r) => a + cents(r.discount), 0))
-const total = computed(() => subtotal.value - discount.value)
+// Mercadorias (itens − desconto); o total soma o frete da entrega.
+const goods = computed(() => subtotal.value - discount.value)
+
+// --- Frete por km (entrega pelo Faisão) ----------------------------------------------------
+// A distância vem do cadastro do cliente (calculada uma vez e guardada); quem
+// vende pode ajustar o km desta venda e o valor (para menos conta como desconto).
+type DeliverySettings = components['schemas']['Settings']
+type FreightQuote = components['schemas']['Quote']
+const deliverySettings = ref<DeliverySettings | null>(null)
+api.GET('/delivery/settings').then(({ data }) => { deliverySettings.value = (data ?? null) as DeliverySettings | null })
+const sf = s?.freight
+const freight = reactive({
+  km: sf?.km != null ? Number(sf.km) : null as number | null,
+  amount: sf ? Number(sf.amount) : null as number | null,
+  kmTouched: !!sf?.km,
+  amountTouched: !!sf && sf.suggested != null && sf.amount !== sf.suggested,
+  quote: null as FreightQuote | null,
+  loading: false,
+  saving: false,
+})
+const freightOn = computed(() => form.deliveryMode === 'delivery' && (!!deliverySettings.value?.enabled || !!sf))
+const freightUnit = computed(() => form.unitId ?? boxes.current.value ?? deliverySettings.value?.units[0]?.id ?? null)
+// A regra (a mesma da API): km × preço (× 2 com ida e volta), mínimo, grátis acima.
+const suggestedFreight = computed<number | null>(() => {
+  const st = deliverySettings.value
+  if (freight.km == null || !st?.pricePerKm) return null
+  if (st.freeAbove && goods.value >= cents(Number(st.freeAbove))) return 0
+  const km = st.roundTrip ? freight.km * 2 : freight.km
+  const fee = Math.round(cents(Number(st.pricePerKm)) * km)
+  return Math.max(fee, cents(Number(st.minimumFee)))
+})
+const freightFree = computed(() => !!deliverySettings.value?.freeAbove && goods.value >= cents(Number(deliverySettings.value.freeAbove)))
+const freightCents = computed(() => {
+  if (!freightOn.value) return 0
+  if (freight.amountTouched && freight.amount != null) return cents(freight.amount)
+  return suggestedFreight.value ?? 0
+})
+async function loadFreightQuote() {
+  if (!freightOn.value || !form.customerId || !freightUnit.value) return void (freight.quote = null)
+  freight.loading = true
+  const { data } = await api.GET('/delivery/quote', { params: { query: { customerId: form.customerId, unitId: freightUnit.value } } })
+  freight.loading = false
+  freight.quote = (data ?? null) as FreightQuote | null
+  const km = freight.quote?.distance.km
+  if (!freight.kmTouched && km != null) freight.km = Number(km)
+}
+watch(() => [form.customerId, freightUnit.value, freightOn.value], (_, old) => {
+  // Outro cliente ou outro box: a distância é outra.
+  if (old && (old[0] !== form.customerId || old[1] !== freightUnit.value)) {
+    freight.kmTouched = false
+    freight.km = null
+  }
+  loadFreightQuote()
+}, { immediate: true })
+const freightProblems: Record<string, string> = {
+  no_routing: 'Sem cálculo automático de distância: informe o km.',
+  unit_not_located: 'O endereço do box não foi informado (Configurações → Entrega e frete): informe o km.',
+  customer_address: 'O cadastro do cliente está sem endereço completo: informe o km.',
+  address_not_found: 'O endereço do cliente não foi achado no mapa: informe o km.',
+  no_route: 'Não achamos caminho de carro até o cliente: informe o km.',
+  routing_unavailable: 'O serviço de distância não respondeu agora: informe o km.',
+}
+const freightHint = computed(() => {
+  const q = freight.quote
+  if (!q) return ''
+  if (q.distance.problem) return freightProblems[q.distance.problem] ?? ''
+  if (q.distance.km == null) return ''
+  const where = q.distance.unitName ? ` do ${q.distance.unitName}` : ''
+  return `${Number(q.distance.km).toLocaleString('pt-BR')} km${where} até o cliente (${q.distance.manual ? 'corrigida no cadastro' : 'calculada pelo mapa'})`
+})
+const kmDiffers = computed(() => freight.km != null && freight.quote != null &&
+  (freight.quote.distance.km == null || Number(freight.quote.distance.km) !== freight.km))
+async function saveCustomerDistance() {
+  if (!form.customerId || !freightUnit.value || freight.km == null) return
+  freight.saving = true
+  const { error: err } = await api.PUT('/customers/{id}/distances/{unitId}', {
+    params: { path: { id: form.customerId, unitId: freightUnit.value } }, body: { km: String(freight.km) },
+  })
+  freight.saving = false
+  if (err) return void toast.add({ title: apiErrorMessage(err), color: 'error' })
+  toast.add({ title: 'Distância guardada no cadastro do cliente', color: 'success' })
+  await loadFreightQuote()
+}
+
+const total = computed(() => goods.value + freightCents.value)
 const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 // Preço digitado abaixo da tabela: conta como desconto para o limite do papel.
 const belowListTotal = computed(() => rows.value.reduce((a, r) => {
@@ -335,6 +419,7 @@ async function save() {
     if (rowTotal(r) < 0) return void (error.value = `O desconto de ${r.product!.displayName} é maior que o valor do item`)
   }
   if (!form.customerId && !isCounter.value) return void (error.value = 'Escolha o cliente (só a venda de balcão pode ser sem cliente)')
+  if (freightOn.value && freight.km == null) return void (error.value = 'Informe a distância até o cliente (km) para calcular o frete')
   saving.value = true
   const body = {
     unitId: form.unitId ?? undefined,
@@ -345,6 +430,9 @@ async function save() {
     paymentTermId: form.paymentTermId ?? undefined,
     paymentMethod: form.paymentMethod === 'auto' ? undefined : form.paymentMethod,
     notes: form.notes.trim() || undefined,
+    freight: freightOn.value && freight.km != null
+      ? { km: String(freight.km), amount: freight.amountTouched && freight.amount != null ? freight.amount.toFixed(2) : undefined }
+      : undefined,
     items: filled.map(r => ({
       productId: r.product!.id,
       line: r.line,
@@ -496,6 +584,71 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
             <div v-if="canDeliverNow" class="col-span-6 flex items-end sm:col-span-2">
               <UCheckbox v-model="form.deliverNow" label="Cliente leva agora (já entregue)" data-testid="deliver-now" />
             </div>
+            <!-- Frete por km -->
+            <div v-if="freightOn" class="col-span-6 grid grid-cols-1 gap-3 rounded-xl border border-default p-3 sm:grid-cols-[10rem_12rem_minmax(0,1fr)]" data-testid="sale-freight">
+              <UFormField label="Distância (km)" :help="deliverySettings?.roundTrip ? 'Só ida; cobra ida e volta' : 'Só ida'">
+                <UInputNumber
+                  :model-value="freight.km ?? undefined"
+                  :step-snapping="false"
+                  :min="0"
+                  :step="0.1"
+                  :format-options="{ maximumFractionDigits: 1 }"
+                  placeholder="km"
+                  class="w-full"
+                  aria-label="Distância em km"
+                  data-testid="freight-km"
+                  @update:model-value="(v: number | null | undefined) => { freight.km = v ?? null; freight.kmTouched = true }"
+                />
+              </UFormField>
+              <UFormField label="Frete" :help="freightFree ? 'Grátis: pedido acima do valor' : suggestedFreight != null ? `Pela regra: ${brl(suggestedFreight)}` : undefined">
+                <MoneyInput
+                  :model-value="freight.amountTouched ? freight.amount : (suggestedFreight != null ? suggestedFreight / 100 : null)"
+                  placeholder="Frete"
+                  class="w-full"
+                  aria-label="Valor do frete"
+                  data-testid="freight-amount"
+                  @update:model-value="(v: number | null | undefined) => { freight.amount = v ?? null; freight.amountTouched = v != null }"
+                />
+              </UFormField>
+              <div class="flex min-w-0 flex-col justify-center gap-1 text-sm">
+                <p v-if="freight.loading" class="text-muted">
+                  Calculando a distância…
+                </p>
+                <p v-else-if="freightHint" :class="freight.quote?.distance.problem ? 'text-warning' : 'text-muted'" data-testid="freight-hint">
+                  {{ freightHint }}
+                </p>
+                <p v-else-if="!form.customerId" class="text-muted">
+                  Escolha o cliente para calcular a distância.
+                </p>
+                <p v-if="deliverySettings?.pricePerKm" class="text-xs text-muted">
+                  {{ brl(cents(Number(deliverySettings.pricePerKm))) }}/km<template v-if="Number(deliverySettings.minimumFee)">
+                    · mínimo {{ brl(cents(Number(deliverySettings.minimumFee))) }}
+                  </template>
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <UButton
+                    v-if="kmDiffers && form.customerId && auth.can('sales.edit')"
+                    label="Guardar este km no cadastro do cliente"
+                    icon="i-lucide-save"
+                    size="xs"
+                    color="neutral"
+                    variant="outline"
+                    :loading="freight.saving"
+                    data-testid="freight-save-km"
+                    @click="saveCustomerDistance"
+                  />
+                  <UButton
+                    v-if="freight.amountTouched"
+                    label="Voltar ao valor da regra"
+                    icon="i-lucide-undo-2"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    @click="freight.amountTouched = false; freight.amount = null"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </UPageCard>
 
@@ -585,6 +738,14 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
                 Desconto ({{ discountPct }}%)
               </dt>
               <dd>− {{ brl(discount) }}</dd>
+            </div>
+            <div v-if="freightOn" class="flex justify-between" data-testid="sale-freight-total">
+              <dt class="text-muted">
+                Frete<template v-if="freight.km != null">
+                  ({{ (deliverySettings?.roundTrip ? freight.km * 2 : freight.km).toLocaleString('pt-BR') }} km)
+                </template>
+              </dt>
+              <dd>{{ brl(freightCents) }}</dd>
             </div>
             <div class="flex justify-between border-t border-default pt-1 text-base font-bold text-highlighted">
               <dt>Total</dt>

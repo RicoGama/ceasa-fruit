@@ -276,6 +276,15 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
               </dt>
               <dd>{{ money(sale.subtotal) }} · − {{ money(sale.discount) }}</dd>
             </div>
+            <div v-if="sale.freight" class="flex justify-between" data-testid="sale-detail-freight">
+              <dt class="text-muted">
+                Frete<template v-if="sale.freight.km">
+                  · {{ Number(sale.freight.km).toLocaleString('pt-BR') }} km{{ sale.freight.roundTrip ? ' (ida e volta)' : '' }}
+                </template>
+                <span v-if="sale.freight.suggested && sale.freight.suggested !== sale.freight.amount" class="text-xs"> · regra {{ money(sale.freight.suggested) }}</span>
+              </dt>
+              <dd>{{ money(sale.freight.amount) }}</dd>
+            </div>
             <div class="flex justify-between font-bold text-highlighted">
               <dt>Total</dt>
               <dd>{{ money(sale.total) }}</dd>

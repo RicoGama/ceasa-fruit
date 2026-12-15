@@ -110,6 +110,10 @@ onMounted(async () => {
             <dt>Desconto R$</dt>
             <dd>{{ receipt.discount }}</dd>
           </template>
+          <template v-if="receipt.freight && receipt.freight !== '0,00'">
+            <dt>Frete R$</dt>
+            <dd data-testid="receipt-freight">{{ receipt.freight }}</dd>
+          </template>
           <dt class="strong">
             Valor a pagar R$
           </dt>

@@ -640,6 +640,36 @@ tempo (`inbox_events`) até a entrega.
 - **Teste** (`internal/server/inbox_test.go`): um servidor IMAP de verdade em
   memória (go-imap), com e-mail com PDF, encaminhado e só HTML.
 
+## Frete por km (`internal/delivery`, `internal/routing`)
+
+Quando o Faisão entrega, a venda cobra a distância de carro do box até o
+cliente × o preço do km.
+
+- **Configuração** (`delivery_settings`, uma linha; `prices.edit`): preço do
+  km (vazio = não cobra), ida e volta (km × 2), frete mínimo, frete grátis a
+  partir de um valor de pedido. `Fee` aplica a regra (a tela repete a conta só
+  para mostrar).
+- **Onde fica o box**: `units.address/latitude/longitude`
+  (`PUT /delivery/units/{id}`; só com endereço, localiza no mapa).
+- **Distância do cliente** (`customer_distances`, por box): `GET
+  /delivery/quote` usa a guardada; senão localiza o endereço do cliente e
+  calcula a rota (OpenRouteService, `ROUTING_ORS_KEY`), **fora da
+  transação**, e guarda. Endereço mudou = calcula de novo. Correção manual
+  (`PUT /customers/{id}/distances/{unitId}`, `sales.edit`) vale e não
+  recalcula; sem `km` esquece a correção. Sem serviço ou sem como calcular, a
+  resposta traz `problem` e a tela pede o km.
+- **Venda**: `freight {km, amount?}` só na entrega. A API recalcula a regra;
+  `amount` abaixo dela conta como desconto (limite do papel, como os itens);
+  acima vale (pedágio). Guarda km, preço, ida e volta e o sugerido; `total =
+  subtotal − desconto + frete` (CHECK no banco).
+- **Nota**: o frete é rateado nos itens pelo valor de cada um (`Apportion`,
+  soma exata ao centavo), entra na base do ICMS/PIS/COFINS, em `vFrete` (item e
+  total) e no `vNF`; `modFrete` 0 (por conta do remetente) quando há frete
+  cobrado. **A tributação do frete precisa ser conferida pelo contador.**
+- **Testes**: `internal/server/delivery_test.go` (serviço de rotas falso no
+  formato do ORS), `fiscal_test.go` (nota com frete, XML no XSD),
+  `nfe_test.go` (`nfe-frete`).
+
 ## Nota fiscal (etapa 5a: base fiscal)
 
 A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo
