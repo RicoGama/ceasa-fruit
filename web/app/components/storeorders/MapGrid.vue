@@ -82,7 +82,7 @@ defineExpose({ total })
       <table class="min-w-full border-separate border-spacing-0 text-sm">
         <thead class="sticky top-0 z-20 bg-elevated">
           <tr>
-            <th class="sticky left-0 z-30 min-w-60 border-b border-default bg-elevated p-2 text-left font-medium text-highlighted">
+            <th class="sticky left-0 z-30 min-w-36 border-b sm:min-w-60 border-default bg-elevated p-2 text-left font-medium text-highlighted">
               Produto
             </th>
             <th class="border-b border-default p-2 text-right font-medium text-muted" title="Unidades do cliente por unidade de estoque">
