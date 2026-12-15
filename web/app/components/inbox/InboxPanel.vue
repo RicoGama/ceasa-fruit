@@ -106,6 +106,8 @@ async function discard() {
   toast.add({ title: 'Pedido descartado', color: 'success' })
 }
 
+// Planilha anexada (mapa de rede): importar como mapa de pedido por lojas.
+const sheets = computed(() => (o.value?.attachments ?? []).filter(a => /\.xls[xm]$/i.test(a.filename)))
 const attachmentUrl = (aid: number) => `/api/inbox/${o.value!.id}/attachments/${aid}`
 const isImage = (ct: string) => ct.startsWith('image/')
 const kb = (n: number) => n >= 1 << 20 ? `${(n / (1 << 20)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
@@ -277,6 +279,29 @@ const timeline = computed(() => [...(o.value?.timeline ?? [])].reverse())
             </a>
           </div>
         </section>
+
+        <div v-if="canEdit && isOpen && !isSite && sheets.length" class="flex flex-wrap items-center gap-2 rounded-xl border border-info/40 bg-info/5 p-3 text-sm" data-testid="inbox-map">
+          <UIcon name="i-lucide-grid-3x3" class="size-4 text-info" />
+          <span class="min-w-0 flex-1">Planilha anexada: se for o mapa de uma rede (produto × loja), importe como mapa.</span>
+          <UButton
+            v-for="a in sheets"
+            :key="a.id"
+            :label="sheets.length > 1 ? `Importar ${a.filename}` : 'Importar como mapa'"
+            icon="i-lucide-grid-3x3"
+            size="xs"
+            color="info"
+            variant="outline"
+            :to="`/app/sales/maps/new?pedido=${o.id}&anexo=${a.id}`"
+          />
+        </div>
+        <UAlert
+          v-if="o.storeOrderId"
+          color="success"
+          variant="subtle"
+          icon="i-lucide-grid-3x3"
+          :title="`Virou o mapa nº ${o.storeOrderId}`"
+          :actions="[{ label: 'Abrir o mapa', to: `/app/sales/maps/${o.storeOrderId}`, color: 'success', variant: 'outline' }]"
+        />
 
         <!-- Linha do tempo -->
         <section class="space-y-3">

@@ -17,6 +17,23 @@ const canEdit = computed(() => auth.can('customers.edit'))
 const form = useTemplateRef('form')
 const saving = ref(false)
 
+// Abas (só no cliente já cadastrado), na URL (?aba=lojas): Cadastro, Lojas
+// (rede com várias lojas) e Códigos de produto (como o cliente chama).
+const route = useRoute()
+const router = useRouter()
+type Tab = 'cadastro' | 'lojas' | 'codigos'
+const tab = computed<Tab>({
+  get: () => (props.customer && (route.query.aba === 'lojas' || route.query.aba === 'codigos') ? route.query.aba as Tab : 'cadastro'),
+  set: v => router.replace({ query: { ...route.query, aba: v === 'cadastro' ? undefined : v } }),
+})
+const storeCount = ref<number>()
+const codeCount = ref<number>()
+const tabs = computed(() => [
+  { label: 'Cadastro', value: 'cadastro', icon: 'i-lucide-id-card' },
+  { label: 'Lojas', value: 'lojas', icon: 'i-lucide-store', badge: storeCount.value || undefined },
+  { label: 'Códigos de produto', value: 'codigos', icon: 'i-lucide-barcode', badge: codeCount.value || undefined },
+])
+
 // --- Estado do formulário ------------------------------------------------------
 // Pessoa (comum a fornecedor e cliente: utils/party-form.ts) + campos de cliente.
 
@@ -207,18 +224,28 @@ const statusOptions = toOptions(supplierStatusLabels)
       <AppNavbar :title="props.customer ? title : undefined">
         <template #right>
           <AuditHistoryButton v-if="props.customer" entity-type="party" :entity-id="props.customer.id" :title="title" />
-          <template v-if="canEdit">
+          <template v-if="canEdit && tab === 'cadastro'">
             <UBadge v-if="dirty" label="Não salvo" color="warning" variant="subtle" class="hidden sm:inline-flex" />
             <UButton label="Cancelar" color="neutral" variant="ghost" to="/app/customers" class="hidden sm:inline-flex" />
             <UButton type="submit" form="customer-form" label="Salvar" icon="i-lucide-check" :loading="saving" />
           </template>
-          <UBadge v-else label="Somente consulta" color="neutral" variant="subtle" />
+          <UBadge v-else-if="!canEdit" label="Somente consulta" color="neutral" variant="subtle" />
         </template>
       </AppNavbar>
     </template>
 
     <template #body>
+      <UTabs
+        v-if="props.customer"
+        v-model="tab"
+        :items="tabs"
+        :content="false"
+        variant="link"
+        class="mx-auto w-full lg:max-w-4xl"
+        data-testid="customer-tabs"
+      />
       <UForm
+        v-show="tab === 'cadastro'"
         id="customer-form"
         ref="form"
         :schema="schema"
@@ -312,7 +339,21 @@ const statusOptions = toOptions(supplierStatusLabels)
           <UButton type="submit" label="Salvar cliente" icon="i-lucide-check" :loading="saving" />
         </div>
       </UForm>
-      <div v-if="props.customer" class="mx-auto w-full pb-6 lg:max-w-4xl">
+      <CustomersCustomerStores
+        v-if="props.customer"
+        v-show="tab === 'lojas'"
+        :customer-id="props.customer.id"
+        :can-edit="canEdit"
+        @count="storeCount = $event"
+      />
+      <CustomersCustomerProductCodes
+        v-if="props.customer"
+        v-show="tab === 'codigos'"
+        :customer-id="props.customer.id"
+        :can-edit="canEdit"
+        @count="codeCount = $event"
+      />
+      <div v-if="props.customer" v-show="tab === 'cadastro'" class="mx-auto w-full pb-6 lg:max-w-4xl">
         <CustomersPortalAccess
           :customer-id="props.customer.id"
           :can-edit="canEdit"

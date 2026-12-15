@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register' | 'unit' | 'stock_transfer' | 'inbox_order' | 'delivery_settings'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register' | 'unit' | 'stock_transfer' | 'inbox_order' | 'delivery_settings' | 'store_order'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -24,6 +24,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   stock_transfer: 'Transferência entre boxes',
   inbox_order: 'Pedido recebido',
   delivery_settings: 'Configuração do frete',
+  store_order: 'Mapa de pedido por lojas',
   check: 'Cheque',
   sale: 'Venda',
   price_table: 'Tabela de preço',
@@ -64,6 +65,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'day_color': return '/app/settings/day-colors'
     case 'fiscal_settings': return '/app/settings/fiscal'
     case 'delivery_settings': return '/app/settings/delivery'
+    case 'store_order': return `/app/sales/maps/${id}`
     case 'tax_group': return `/app/settings/fiscal?grupo=${id}`
     case 'invoice': return `/app/fiscal/invoices?nota=${id}`
     case 'web_order': return `/app/sales/web-orders?pedido=${id}`
@@ -99,6 +101,10 @@ export const auditTableLabels: Record<string, string> = {
   inbox_orders: 'Pedido recebido',
   delivery_settings: 'Configuração do frete',
   customer_distances: 'Distância até o cliente',
+  customer_stores: 'Loja do cliente',
+  customer_products: 'Código de produto do cliente',
+  store_orders: 'Mapa de pedido por lojas',
+  store_order_lines: 'Linha do mapa',
   checks: 'Cheque',
   check_movements: 'Movimentação do cheque',
   sales: 'Venda',

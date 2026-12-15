@@ -6352,6 +6352,11 @@ export interface components {
             source: "email" | "site" | "phone" | "counter" | "whatsapp" | "salesperson" | "other";
             /** @enum {string} */
             status: "new" | "in_progress" | "converted" | "discarded";
+            /**
+             * Format: int64
+             * @description Became a store order map (one sale per store)
+             */
+            storeOrderId: number | null;
             subject: string | null;
             timeline?: components["schemas"]["TimelineItem"][];
             /** Format: int32 */
@@ -6879,6 +6884,8 @@ export interface components {
             quantities: string[];
             /** Format: int64 */
             row: number;
+            /** @description Our product's stock unit */
+            stockUnit: string | null;
             /**
              * @description Per customer unit
              * @example 1234.56

@@ -16,7 +16,7 @@ import (
 
 // makeXLSX monta uma planilha .xlsx mínima (texto como inlineStr, números em
 // <v>), com linhas vazias formatadas no fim, como as que o Excel deixa.
-func makeXLSX(t *testing.T, rows [][]string) []byte {
+func makeXLSX(t *testing.T, rows [][]string, extra ...[]byte) []byte {
 	t.Helper()
 	var sheetXML strings.Builder
 	sheetXML.WriteString(`<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>`)
@@ -50,6 +50,10 @@ func makeXLSX(t *testing.T, rows [][]string) []byte {
 	for name, content := range files {
 		w, _ := zw.Create(name)
 		_, _ = io.WriteString(w, content)
+	}
+	for i, b := range extra { // imagens, macro: deixam o arquivo grande
+		w, _ := zw.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("xl/media/image%d.bin", i), Method: zip.Store})
+		_, _ = w.Write(b)
 	}
 	_ = zw.Close()
 	return buf.Bytes()
@@ -105,7 +109,7 @@ func TestIntegrationStoreOrders(t *testing.T) {
 		{"21825-127", "HF.OVO BCO GD PVC 30 UNIDADES", "", "14", "750", "", "1000", "1750"},
 		{"9999-1", "HF.LICHIA", "10", "30", "", "", "", ""}, // sem pedido: sai
 	})
-	importMap := func(file []byte) (int, string) {
+	importMap := func(file []byte, idemKey ...string) (int, string) {
 		var buf bytes.Buffer
 		w := multipart.NewWriter(&buf)
 		_ = w.WriteField("customerId", fmt.Sprint(rede.ID))
@@ -114,6 +118,9 @@ func TestIntegrationStoreOrders(t *testing.T) {
 		_ = w.Close()
 		req, _ := http.NewRequest(http.MethodPost, env.srv.URL+"/store-orders/import", &buf)
 		req.Header.Set("Content-Type", w.FormDataContentType())
+		if len(idemKey) > 0 {
+			req.Header.Set("Idempotency-Key", idemKey[0])
+		}
 		resp, err := admin.http.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -155,6 +162,20 @@ func TestIntegrationStoreOrders(t *testing.T) {
 	}
 	if l1.ProductID == nil || *l1.ProductID != ovo.ID || l1.Factor != "1" {
 		t.Fatalf("line ovo: %+v", l1)
+	}
+	// Planilha grande (35 MB na vida real), com a chave de pedido repetido
+	// que a tela sempre manda: o corpo não pode ser cortado.
+	big := make([]byte, 12<<20)
+	for i := range big {
+		big[i] = byte(i*7 + i>>8)
+	}
+	bigXLSX := makeXLSX(t, [][]string{
+		{"REDE", "", "", "", "63"},
+		{"COD", "", "", "CUSTOS", "Vicente", "TOTAL"},
+		{"1632-147", "HF.ABACATE KG", "20", "4", "100", "100"},
+	}, big)
+	if st, out := importMap(bigXLSX, "6b4d60cd-3066-4cb5-b10a-da6cafbdeecc"); st != http.StatusOK || !strings.Contains(out, "Vicente") {
+		t.Fatalf("big file with Idempotency-Key: %d %.300s", st, out)
 	}
 	if st, out := importMap([]byte("não é planilha")); st != http.StatusUnprocessableEntity || !strings.Contains(out, "xlsx") {
 		t.Fatalf("bad file: %d %s", st, out)

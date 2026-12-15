@@ -552,3 +552,15 @@ export const inboxTimelineIcons = {
   invoice_authorized: 'i-lucide-file-check',
   invoice_cancelled: 'i-lucide-file-x',
 } as const
+
+// Mapa de pedido por lojas.
+export const storeOrderStatusLabels = {
+  draft: 'Rascunho',
+  confirmed: 'Confirmado',
+  cancelled: 'Cancelado',
+} as const
+export const storeOrderStatusColors = {
+  draft: 'warning',
+  confirmed: 'success',
+  cancelled: 'neutral',
+} as const

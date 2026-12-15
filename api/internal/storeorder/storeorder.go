@@ -103,6 +103,7 @@ type PreviewLine struct {
 	UnitPrice    money.Money         `json:"unitPrice" doc:"Per customer unit"`
 	ProductID    *int64              `json:"productId" doc:"Our product (known code or a suggestion)"`
 	ProductName  *string             `json:"productName"`
+	StockUnit    *string             `json:"stockUnit" doc:"Our product's stock unit"`
 	Known        bool                `json:"known" doc:"true = linked before (customer code); false = suggestion or nothing: check"`
 	Quantities   []quantity.Quantity `json:"quantities" doc:"Aligned with stores"`
 }
@@ -646,11 +647,12 @@ func (h *handler) importMap(ctx context.Context, in *mapaImportInput) (*mapaPrev
 			pl := PreviewLine{Row: ln.Row, CustomerCode: ln.Code, Description: ln.Description, Pack: ln.Pack, Factor: ln.Factor,
 				UnitPrice: ln.Price, Quantities: ln.Quantities}
 			if k, ok := byCode[strings.ToLower(ln.Code)]; ok && ln.Code != "" {
-				id, n := k.ProductID, productName(k.ProductName, k.ProductVariety, k.ProductGrade)
-				pl.ProductID, pl.ProductName, pl.Known, pl.Factor = &id, &n, true, k.Factor
+				id, n, u := k.ProductID, productName(k.ProductName, k.ProductVariety, k.ProductGrade), k.StockUnit
+				pl.ProductID, pl.ProductName, pl.StockUnit, pl.Known, pl.Factor = &id, &n, &u, true, k.Factor
 			} else if best := suggest(ln.Description, products); best != nil {
-				id, n := best.ID, productName(best.Name, best.Variety, best.Grade)
-				pl.ProductID, pl.ProductName = &id, &n
+				id, n, u := best.ID, productName(best.Name, best.Variety, best.Grade), best.StockUnit
+				pl.ProductID, pl.ProductName, pl.StockUnit = &id, &n, &u
+				pl.Factor = startFactor(best.StockUnit, ln.Factor)
 			}
 			out.Lines = append(out.Lines, pl)
 		}

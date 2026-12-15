@@ -42,6 +42,7 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
           badge: inboxCounters.value.new ? { label: String(inboxCounters.value.new), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
         },
         { label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales', exact: true },
+        { label: 'Mapas de lojas', icon: 'i-lucide-grid-3x3', to: '/app/sales/maps' },
         {
           label: 'Pedidos do site', icon: 'i-lucide-globe', to: '/app/sales/web-orders',
           badge: webOrdersPending.value ? { label: String(webOrdersPending.value), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,

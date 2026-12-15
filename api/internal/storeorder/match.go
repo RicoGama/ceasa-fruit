@@ -5,6 +5,7 @@ import (
 	"unicode"
 
 	"github.com/RicoGama/ceasa-fruit/api/internal/db"
+	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
 )
 
 // Palavras da descrição do cliente que não ajudam a achar o produto.
@@ -64,10 +65,16 @@ func suggest(desc string, products []db.ListProductsForMatchRow) *db.ListProduct
 			full += " " + *p.Grade
 		}
 		have := tokens(full)
+		// A palavra principal (a fruta: ABACATE, AMEIXA) tem de bater com a
+		// primeira do nome do produto; senão é outro produto que só divide uma
+		// palavra (AMEIXA NACIONAL x Cebola Nacional, MILHO VERDE x Cheiro-verde).
+		if len(have) == 0 || !same(want[0], have[0]) {
+			continue
+		}
 		score := 0.0
 		for wi, w := range want {
 			for hi, h := range have {
-				if w == h || (len(w) >= 4 && len(h) >= 4 && (strings.HasPrefix(w, h) || strings.HasPrefix(h, w))) {
+				if same(w, h) {
 					s := 1.0
 					if wi == 0 && hi == 0 {
 						s = 2 // a primeira palavra (a fruta) pesa mais
@@ -87,4 +94,19 @@ func suggest(desc string, products []db.ListProductsForMatchRow) *db.ListProduct
 		}
 	}
 	return best
+}
+
+// same: a mesma palavra, ou uma é o começo da outra (MACA x MACAS, PIMENT x PIMENTAO).
+func same(a, b string) bool {
+	return a == b || (len(a) >= 4 && len(b) >= 4 && (strings.HasPrefix(a, b) || strings.HasPrefix(b, a)))
+}
+
+// startFactor: o fator inicial de uma sugestão. Produto vendido por kg ou por
+// unidade: a quantidade do cliente já está na nossa unidade (fator 1); por
+// caixa, saco, bandeja: a embalagem da planilha.
+func startFactor(stockUnit string, pack quantity.Quantity) quantity.Quantity {
+	if stockUnit == "kg" || stockUnit == "unit" {
+		return quantity.FromInt(1)
+	}
+	return pack
 }

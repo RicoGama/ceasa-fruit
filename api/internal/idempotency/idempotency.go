@@ -27,6 +27,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -85,12 +86,24 @@ func Middleware(database postgres.DB, logger *slog.Logger) func(http.Handler) ht
 				return
 			}
 
-			body, err := io.ReadAll(io.LimitReader(r.Body, 10<<20))
+			// A impressão digital usa até os primeiros 10 MB do corpo (e o
+			// tamanho total); o resto segue intacto para a rota (a planilha do
+			// mapa tem 35 MB). Cortar o corpo aqui quebrava o envio de arquivo.
+			const hashLimit = 10 << 20
+			body, err := io.ReadAll(io.LimitReader(r.Body, hashLimit))
 			if err != nil {
 				problem(w, http.StatusBadRequest, "could not read the request")
 				return
 			}
-			r.Body = io.NopCloser(bytes.NewReader(body))
+			if len(body) == hashLimit {
+				r.Body = struct {
+					io.Reader
+					io.Closer
+				}{io.MultiReader(bytes.NewReader(body), r.Body), r.Body}
+				body = append(body, []byte(fmt.Sprintf("\n%d", r.ContentLength))...)
+			} else {
+				r.Body = io.NopCloser(bytes.NewReader(body))
+			}
 
 			var userID *int64
 			if s, ok := auth.FromContext(r.Context()); ok {

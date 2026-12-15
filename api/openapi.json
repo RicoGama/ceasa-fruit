@@ -9119,6 +9119,14 @@
             ],
             "type": "string"
           },
+          "storeOrderId": {
+            "description": "Became a store order map (one sale per store)",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "subject": {
             "type": [
               "string",
@@ -9155,6 +9163,7 @@
           "subject",
           "webOrderId",
           "saleId",
+          "storeOrderId",
           "saleNumber",
           "saleStatus",
           "assignedTo",
@@ -10681,6 +10690,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "stockUnit": {
+            "description": "Our product's stock unit",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unitPrice": {
             "description": "Per customer unit",
             "examples": [
@@ -10699,6 +10715,7 @@
           "unitPrice",
           "productId",
           "productName",
+          "stockUnit",
           "known",
           "quantities"
         ],

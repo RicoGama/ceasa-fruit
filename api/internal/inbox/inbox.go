@@ -76,6 +76,7 @@ type Order struct {
 	Body          *string        `json:"body,omitempty" doc:"Detail: the full text"`
 	WebOrderID    *int64         `json:"webOrderId" doc:"Site orders: confirmed or rejected in the web order"`
 	SaleID        *int64         `json:"saleId"`
+	StoreOrderID  *int64         `json:"storeOrderId" doc:"Became a store order map (one sale per store)"`
 	SaleNumber    *int64         `json:"saleNumber"`
 	SaleStatus    *string        `json:"saleStatus" enum:"confirmed,separated,delivered,cancelled"`
 	AssignedTo    *int64         `json:"assignedTo"`
@@ -702,6 +703,7 @@ func Load(ctx context.Context, tx postgres.Tx, id int64) (Order, error) {
 		Subject: r.Subject, Body: r.Body, WebOrderID: r.WebOrderID, SaleID: r.SaleID, SaleNumber: r.SaleNumber,
 		SaleStatus: r.SaleStatus, AssignedTo: r.AssignedTo, AssignedName: r.AssignedName,
 		DiscardReason: r.DiscardReason, ReceivedAt: r.ReceivedAt, CreatedByName: r.CreatedByName, Version: r.Version,
+		StoreOrderID: r.StoreOrderID,
 	}
 	atts, err := tx.ListInboxAttachments(ctx, id)
 	if err != nil {

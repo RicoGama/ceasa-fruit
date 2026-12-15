@@ -670,6 +670,40 @@ cliente × o preço do km.
   formato do ORS), `fiscal_test.go` (nota com frete, XML no XSD),
   `nfe_test.go` (`nfe-frete`).
 
+## Mapa de pedido por lojas (`internal/storeorder`, `internal/sheet`)
+
+A rede de supermercados pede numa grade produto × loja; o mapa vira uma venda
+por loja.
+
+- **Lojas do cliente** (`customer_stores`): código da loja na rede, nome e,
+  se a loja tem CNPJ próprio, o cadastro dela (`billing_customer_id`: a venda
+  e a nota saem no nome dela; senão no do cliente do mapa).
+- **Código do cliente** (`customer_products`): código e descrição dele → nosso
+  produto, com o **fator** (unidades dele por unidade nossa de estoque: caixa
+  de 20 kg = 20). O preço do mapa é por unidade dele.
+- **Planilha** (`internal/sheet`): lê .xlsx/.xlsm por streaming (encoding/xml
+  direto do zip) e para depois de 300 linhas vazias seguidas: a planilha real
+  vem "formatada até a linha 1 milhão" (35 MB) e é lida em 0,2 s. Só valores
+  (o resultado das fórmulas); macro nunca roda.
+- **Layout** (`ParseMap`): a linha com COD; preço = primeira coluna depois do
+  código com CUSTO/PREÇO/VALOR; lojas = as colunas depois do preço até TOTAL,
+  com o número da loja na linha de cima; descrição = a coluna com mais texto
+  entre código e preço; embalagem = a com mais "20"/"24X1".
+- **Importar** (`POST /store-orders/import`, nada é gravado): reconhece lojas
+  (código ou nome) e códigos já conhecidos; sugere o produto pelo nome (a
+  palavra principal tem de bater: `suggest`), com fator 1 para produto vendido
+  por kg ou unidade. Também lê um anexo da caixa de pedidos.
+- **Mapa** (`store_orders` + linhas + células): rascunho editável; gravar cria
+  as lojas novas e aprende os códigos (`learn`). O detalhe traz totais, as
+  células que não fecham a embalagem e o disponível no box.
+- **Confirmar**: `sale.Create` uma venda por loja na mesma transação (todas ou
+  nenhuma; erro diz a loja), quantidade ÷ fator e preço × fator; liga
+  `sales.store_order_id/customer_store_id` e o pedido da caixa de entrada.
+- **Impressão** (tela): separação geral (total por produto + quebra por loja)
+  e romaneio por loja (uma página por loja, com assinatura).
+- **Idempotência com arquivo grande**: a impressão digital usa os primeiros
+  10 MB do corpo + o tamanho; o resto segue intacto (antes cortava o envio).
+
 ## Nota fiscal (etapa 5a: base fiscal)
 
 A empresa emite direto com a SEFAZ (sem API de terceiros). A 5a prepara tudo
