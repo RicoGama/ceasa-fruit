@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala o CEASA Fruit num Ubuntu Server (26.04 LTS) limpo.
+# Instala o CEASA Fruit num Ubuntu Server (26.04 LTS, ou 24.04 LTS) limpo.
 #
 # Uso, com o pacote da versão descompactado:
 #   sudo ./ceasa-fruit-<versão>/deploy/install.sh --admin-email voce@empresa.com.br
@@ -54,6 +54,24 @@ apt-get install -y -qq --no-install-recommends \
   avahi-daemon smartmontools nut unattended-upgrades tzdata util-linux parted e2fsprogs \
   poppler-utils >/dev/null
 ok "pacotes instalados"
+
+# As telas (Nuxt) precisam do Node 22.12 ou mais novo. O Ubuntu 26.04 já traz;
+# o 24.04 traz o 18: nesse caso vem o Node 24 (LTS) do repositório da NodeSource.
+node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+if (( node_major < 22 )); then
+  info "Node $node_major é antigo para as telas: instalando o Node 24 (NodeSource)"
+  apt-get install -y -qq --no-install-recommends gnupg >/dev/null
+  install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key |
+    gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
+    >/etc/apt/sources.list.d/nodesource.list
+  apt-get update -qq
+  apt-get install -y -qq nodejs >/dev/null
+  node_major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+  (( node_major >= 22 )) || die "não foi possível instalar o Node 22 ou mais novo (node -v: $(node -v 2>&1))"
+  ok "Node $(node -v)"
+fi
 
 # Fuso horário do Rio (horários de backup e datas nos logs).
 ln -sfn /usr/share/zoneinfo/America/Sao_Paulo /etc/localtime
