@@ -5,12 +5,12 @@ UPDATE sale_numbers SET last = last + 1 WHERE id = 1 RETURNING last;
 -- name: CreateSale :one
 INSERT INTO sales (unit_id, number, customer_id, channel, salesperson_id, status, delivery_mode, delivery_date,
                    payment_term_id, subtotal, discount, total, notes, created_by, delivered_at,
-                   freight, freight_km, freight_price_per_km, freight_round_trip, freight_suggested)
+                   freight, freight_km, freight_price_per_km, freight_round_trip, freight_suggested, freight_from_unit_id)
 VALUES (@unit_id, @number, sqlc.narg('customer_id'), @channel, sqlc.narg('salesperson_id'), @status, @delivery_mode,
         sqlc.narg('delivery_date'), sqlc.narg('payment_term_id'), @subtotal, @discount, @total, sqlc.narg('notes'),
         sqlc.narg('created_by'), CASE WHEN @status::text = 'delivered' THEN now() END,
         @freight, sqlc.narg('freight_km'), sqlc.narg('freight_price_per_km'), sqlc.narg('freight_round_trip'),
-        sqlc.narg('freight_suggested'))
+        sqlc.narg('freight_suggested'), sqlc.narg('freight_from_unit_id'))
 RETURNING id;
 
 -- name: UpdateSale :execrows
@@ -20,7 +20,8 @@ SET unit_id = @unit_id, customer_id = sqlc.narg('customer_id'), channel = @chann
     payment_term_id = sqlc.narg('payment_term_id'), subtotal = @subtotal, discount = @discount, total = @total,
     notes = sqlc.narg('notes'), freight = @freight, freight_km = sqlc.narg('freight_km'),
     freight_price_per_km = sqlc.narg('freight_price_per_km'), freight_round_trip = sqlc.narg('freight_round_trip'),
-    freight_suggested = sqlc.narg('freight_suggested'), version = version + 1, updated_at = now()
+    freight_suggested = sqlc.narg('freight_suggested'), freight_from_unit_id = sqlc.narg('freight_from_unit_id'),
+    version = version + 1, updated_at = now()
 WHERE id = @id AND version = @version AND status = 'confirmed';
 
 -- name: SetSaleStatus :execrows

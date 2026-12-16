@@ -781,6 +781,7 @@ type Sale struct {
 	FreightSuggested  *money.Money
 	StoreOrderID      *int64
 	CustomerStoreID   *int64
+	FreightFromUnitID *int64
 }
 
 type SaleInstallment struct {

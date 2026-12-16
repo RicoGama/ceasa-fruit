@@ -4989,6 +4989,8 @@ export interface components {
              * @example 1234.56
              */
             amount?: string;
+            /** Format: int64 */
+            fromUnitId?: number;
             /**
              * @description Distance from the box to the customer (one way)
              * @example 12.5
@@ -7852,6 +7854,9 @@ export interface components {
              * @example 1234.56
              */
             amount: string;
+            fromUnit: string | null;
+            /** Format: int64 */
+            fromUnitId: number | null;
             /**
              * @description Decimal quantity with up to 3 places, dot as separator
              * @example 12.5

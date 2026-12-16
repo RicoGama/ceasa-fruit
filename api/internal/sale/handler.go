@@ -174,8 +174,9 @@ type SaleFields struct {
 
 // FreightInput: o frete da entrega (frete por km, pacote delivery).
 type FreightInput struct {
-	Km     quantity.Quantity `json:"km" doc:"Distance from the box to the customer (one way)"`
-	Amount *money.Money      `json:"amount,omitempty" doc:"Charged freight; empty = the rule (km × price, minimum, free above). Below the rule counts as discount"`
+	Km         quantity.Quantity `json:"km" doc:"Distance from the box to the customer (one way)"`
+	Amount     *money.Money      `json:"amount,omitempty" doc:"Charged freight; empty = the rule (km × price, minimum, free above). Below the rule counts as discount"`
+	FromUnitID *int64            `json:"fromUnitId,omitempty" minimum:"1" doc:"The box the truck leaves from; empty = the sale\'s box"`
 }
 
 // SaleFreight: o frete cobrado na venda.
@@ -185,6 +186,8 @@ type SaleFreight struct {
 	PricePerKm *money.Money       `json:"pricePerKm"`
 	RoundTrip  bool               `json:"roundTrip"`
 	Suggested  *money.Money       `json:"suggested" doc:"What the rule calculated"`
+	FromUnitID *int64             `json:"fromUnitId" doc:"The box the delivery leaves from (null = the sale\'s box)"`
+	FromUnit   *string            `json:"fromUnit"`
 }
 
 // Resolve confere o que as tags não expressam.
@@ -493,7 +496,7 @@ func insert(ctx context.Context, tx postgres.Tx, f *SaleFields, status string) (
 		Status: status, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate, PaymentTermID: p.term,
 		Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes, CreatedBy: actor(ctx),
 		Freight: p.freight, FreightKm: p.freightKm, FreightPricePerKm: p.freightPrice, FreightRoundTrip: p.freightRoundTrip,
-		FreightSuggested: p.freightSuggested,
+		FreightSuggested: p.freightSuggested, FreightFromUnitID: p.freightFrom,
 	})
 	if err != nil {
 		return 0, err
@@ -558,7 +561,7 @@ func (h *handler) update(ctx context.Context, in *updateInput) (*detailOutput, e
 			SalespersonID: p.salesperson, DeliveryMode: f.DeliveryMode, DeliveryDate: &f.deliveryDate,
 			PaymentTermID: p.term, Subtotal: p.subtotal, Discount: p.discount, Total: p.total, Notes: f.Notes,
 			Freight: p.freight, FreightKm: p.freightKm, FreightPricePerKm: p.freightPrice, FreightRoundTrip: p.freightRoundTrip,
-			FreightSuggested: p.freightSuggested,
+			FreightSuggested: p.freightSuggested, FreightFromUnitID: p.freightFrom,
 		})
 		if err != nil {
 			return err
@@ -674,6 +677,7 @@ type prepared struct {
 	freightKm                      *quantity.Quantity
 	freightPrice, freightSuggested *money.Money
 	freightRoundTrip               *bool
+	freightFrom                    *int64
 	creditOverrideBy               *int64 // vendeu acima do limite de crédito
 	salesperson, term              *int64
 }
@@ -878,6 +882,16 @@ func prepareItems(ctx context.Context, tx postgres.Tx, f *SaleFields, cur *db.Ge
 			if !ok {
 				return nil, fieldError("body.freight.amount", fmt.Sprintf("freight discount above your limit of %s", limit.Format()), amount)
 			}
+		}
+		if fr.FromUnitID != nil {
+			u, err := tx.GetUnit(ctx, *fr.FromUnitID)
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil && !u.Active) {
+				return nil, fieldError("body.freight.fromUnitId", "box not found", *fr.FromUnitID)
+			}
+			if err != nil {
+				return nil, err
+			}
+			p.freightFrom = fr.FromUnitID
 		}
 		km, rt := fr.Km, s.RoundTrip
 		p.freight, p.freightKm, p.freightPrice, p.freightSuggested, p.freightRoundTrip = amount, &km, s.PricePerKm, &suggested, &rt
@@ -1101,7 +1115,12 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (SaleDetail, error) {
 		return SaleDetail{}, err
 	}
 	if r.FreightKm != nil || r.Freight.IsPositive() {
-		out.Freight = &SaleFreight{Amount: r.Freight, Km: r.FreightKm, PricePerKm: r.FreightPricePerKm, Suggested: r.FreightSuggested}
+		out.Freight = &SaleFreight{Amount: r.Freight, Km: r.FreightKm, PricePerKm: r.FreightPricePerKm, Suggested: r.FreightSuggested, FromUnitID: r.FreightFromUnitID}
+		if r.FreightFromUnitID != nil {
+			if u, err := tx.GetUnit(ctx, *r.FreightFromUnitID); err == nil {
+				out.Freight.FromUnit = &u.Name
+			}
+		}
 		if r.FreightRoundTrip != nil {
 			out.Freight.RoundTrip = *r.FreightRoundTrip
 		}

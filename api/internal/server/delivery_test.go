@@ -230,6 +230,30 @@ func TestIntegrationFreight(t *testing.T) {
 	// Para mais (pedágio) pode.
 	seller.expect(http.StatusCreated, "POST", "/sales", body("delivery", map[string]any{"km": "20", "amount": "150.00"}), &sale)
 
+	// Outro ponto de saída: o caminhão sai do box 2 (a distância é a do box 2).
+	var box2 idResp
+	admin.expect(http.StatusCreated, "POST", "/units", map[string]any{"name": "Box 2"}, &box2)
+	admin.expect(http.StatusOK, "PUT", fmt.Sprintf("/delivery/units/%d", box2.ID), map[string]any{"address": "Rua X, 10, São Gonçalo - RJ"}, nil)
+	var q2 quoteR
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/delivery/quote?customerId=%d&unitId=%d&goods=100.00", cust.ID, box2.ID), nil, &q2)
+	if q2.Distance.Km == nil || *q2.Distance.Km != "31.2" {
+		t.Fatalf("box 2 distance: %+v", q2)
+	}
+	var fromBox2 struct {
+		Freight *struct {
+			FromUnitID *int64  `json:"fromUnitId"`
+			FromUnit   *string `json:"fromUnit"`
+		} `json:"freight"`
+	}
+	b2 := body("delivery", map[string]any{"km": "31.2", "fromUnitId": box2.ID})
+	admin.expect(http.StatusCreated, "POST", "/sales", b2, &fromBox2)
+	if fromBox2.Freight == nil || fromBox2.Freight.FromUnitID == nil || *fromBox2.Freight.FromUnitID != box2.ID || fromBox2.Freight.FromUnit == nil || *fromBox2.Freight.FromUnit != "Box 2" {
+		t.Fatalf("freight from box 2: %+v", fromBox2.Freight)
+	}
+	if st, out := admin.raw("POST", "/sales", body("delivery", map[string]any{"km": "10", "fromUnitId": 999999})); st != http.StatusUnprocessableEntity || !strings.Contains(out, "box not found") {
+		t.Fatalf("unknown box: %d %s", st, out)
+	}
+
 	// Sem preço do km: não cobra frete.
 	admin.expect(http.StatusOK, "GET", "/delivery/settings", nil, &s)
 	admin.expect(http.StatusOK, "PUT", "/delivery/settings", map[string]any{"minimumFee": "0.00", "roundTrip": false, "version": s.Version}, &s)

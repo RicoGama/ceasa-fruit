@@ -146,7 +146,7 @@ const mapUrl = (u: UnitLoc) => `https://www.google.com/maps?q=${u.latitude},${u.
           </form>
         </UPageCard>
 
-        <UPageCard title="Onde fica cada box" description="O ponto de partida das entregas. A distância até cada cliente é calculada uma vez pelo mapa e guardada no cadastro dele.">
+        <UPageCard title="Pontos de saída (os boxes)" description="Cada box é um ponto de saída das entregas. Na venda, quem vende escolhe de qual box sai o caminhão (o padrão é o box da venda); a distância até cada cliente é calculada uma vez por box e guardada no cadastro dele.">
           <UAlert
             v-if="!data.routingConfigured"
             color="warning"
@@ -190,6 +190,11 @@ const mapUrl = (u: UnitLoc) => `https://www.google.com/maps?q=${u.latitude},${u.
               </div>
             </li>
           </ul>
+          <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-default pt-4 text-sm text-muted">
+            <UIcon name="i-lucide-info" class="size-4" />
+            <span class="min-w-0 flex-1">Outro box de onde sai entrega? Cadastre o box e ele aparece aqui para informar o endereço.</span>
+            <UButton v-if="auth.can('stock_locations.edit')" label="Cadastrar outro box" icon="i-lucide-plus" size="sm" color="neutral" variant="outline" to="/app/settings/stock-locations" data-testid="delivery-add-box" />
+          </div>
         </UPageCard>
       </div>
     </template>

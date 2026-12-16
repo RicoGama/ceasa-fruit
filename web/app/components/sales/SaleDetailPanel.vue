@@ -281,6 +281,9 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
                 Frete<template v-if="sale.freight.km">
                   · {{ Number(sale.freight.km).toLocaleString('pt-BR') }} km{{ sale.freight.roundTrip ? ' (ida e volta)' : '' }}
                 </template>
+                <template v-if="sale.freight.fromUnit">
+                  · sai do {{ sale.freight.fromUnit }}
+                </template>
                 <span v-if="sale.freight.suggested && sale.freight.suggested !== sale.freight.amount" class="text-xs"> · regra {{ money(sale.freight.suggested) }}</span>
               </dt>
               <dd>{{ money(sale.freight.amount) }}</dd>

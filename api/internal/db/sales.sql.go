@@ -58,12 +58,12 @@ func (q *Queries) CountSales(ctx context.Context, arg CountSalesParams) (CountSa
 const createSale = `-- name: CreateSale :one
 INSERT INTO sales (unit_id, number, customer_id, channel, salesperson_id, status, delivery_mode, delivery_date,
                    payment_term_id, subtotal, discount, total, notes, created_by, delivered_at,
-                   freight, freight_km, freight_price_per_km, freight_round_trip, freight_suggested)
+                   freight, freight_km, freight_price_per_km, freight_round_trip, freight_suggested, freight_from_unit_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11, $12, $13,
         $14, CASE WHEN $6::text = 'delivered' THEN now() END,
         $15, $16, $17, $18,
-        $19)
+        $19, $20)
 RETURNING id
 `
 
@@ -87,6 +87,7 @@ type CreateSaleParams struct {
 	FreightPricePerKm *money.Money
 	FreightRoundTrip  *bool
 	FreightSuggested  *money.Money
+	FreightFromUnitID *int64
 }
 
 func (q *Queries) CreateSale(ctx context.Context, arg CreateSaleParams) (int64, error) {
@@ -110,6 +111,7 @@ func (q *Queries) CreateSale(ctx context.Context, arg CreateSaleParams) (int64, 
 		arg.FreightPricePerKm,
 		arg.FreightRoundTrip,
 		arg.FreightSuggested,
+		arg.FreightFromUnitID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -219,7 +221,7 @@ func (q *Queries) GetRoleMaxDiscount(ctx context.Context, id int64) (GetRoleMaxD
 }
 
 const getSale = `-- name: GetSale :one
-SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, s.unit_id, s.freight, s.freight_km, s.freight_price_per_km, s.freight_round_trip, s.freight_suggested, s.store_order_id, s.customer_store_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
+SELECT s.id, s.number, s.customer_id, s.channel, s.salesperson_id, s.status, s.delivery_mode, s.delivery_date, s.payment_term_id, s.subtotal, s.discount, s.total, s.notes, s.cancel_reason, s.created_by, s.sold_at, s.delivered_at, s.cancelled_at, s.version, s.created_at, s.updated_at, s.credit_override_by, s.unit_id, s.freight, s.freight_km, s.freight_price_per_km, s.freight_round_trip, s.freight_suggested, s.store_order_id, s.customer_store_id, s.freight_from_unit_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
        u.name AS salesperson_name, t.name AS payment_term_name, c.name AS created_by_name, un.name AS unit_name
 FROM sales s
 JOIN units un ON un.id = s.unit_id
@@ -261,6 +263,7 @@ type GetSaleRow struct {
 	FreightSuggested  *money.Money
 	StoreOrderID      *int64
 	CustomerStoreID   *int64
+	FreightFromUnitID *int64
 	CustomerTradeName *string
 	CustomerLegalName *string
 	CustomerDocument  *string
@@ -304,6 +307,7 @@ func (q *Queries) GetSale(ctx context.Context, id int64) (GetSaleRow, error) {
 		&i.FreightSuggested,
 		&i.StoreOrderID,
 		&i.CustomerStoreID,
+		&i.FreightFromUnitID,
 		&i.CustomerTradeName,
 		&i.CustomerLegalName,
 		&i.CustomerDocument,
@@ -640,8 +644,9 @@ SET unit_id = $1, customer_id = $2, channel = $3, salesperson_id = $4,
     payment_term_id = $7, subtotal = $8, discount = $9, total = $10,
     notes = $11, freight = $12, freight_km = $13,
     freight_price_per_km = $14, freight_round_trip = $15,
-    freight_suggested = $16, version = version + 1, updated_at = now()
-WHERE id = $17 AND version = $18 AND status = 'confirmed'
+    freight_suggested = $16, freight_from_unit_id = $17,
+    version = version + 1, updated_at = now()
+WHERE id = $18 AND version = $19 AND status = 'confirmed'
 `
 
 type UpdateSaleParams struct {
@@ -661,6 +666,7 @@ type UpdateSaleParams struct {
 	FreightPricePerKm *money.Money
 	FreightRoundTrip  *bool
 	FreightSuggested  *money.Money
+	FreightFromUnitID *int64
 	ID                int64
 	Version           int32
 }
@@ -683,6 +689,7 @@ func (q *Queries) UpdateSale(ctx context.Context, arg UpdateSaleParams) (int64, 
 		arg.FreightPricePerKm,
 		arg.FreightRoundTrip,
 		arg.FreightSuggested,
+		arg.FreightFromUnitID,
 		arg.ID,
 		arg.Version,
 	)

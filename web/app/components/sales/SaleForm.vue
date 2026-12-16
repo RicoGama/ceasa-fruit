@@ -250,11 +250,17 @@ const freight = reactive({
   kmTouched: !!sf?.km,
   amountTouched: !!sf && sf.suggested != null && sf.amount !== sf.suggested,
   quote: null as FreightQuote | null,
+  // De que box sai o caminhão (vazio = o box da venda).
+  fromUnit: (sf?.fromUnitId ?? null) as number | null,
   loading: false,
   saving: false,
 })
 const freightOn = computed(() => form.deliveryMode === 'delivery' && (!!deliverySettings.value?.enabled || !!sf))
-const freightUnit = computed(() => form.unitId ?? boxes.current.value ?? deliverySettings.value?.units[0]?.id ?? null)
+const freightUnit = computed(() => freight.fromUnit ?? form.unitId ?? boxes.current.value ?? deliverySettings.value?.units[0]?.id ?? null)
+// Mais de um box: escolhe de qual sai a entrega.
+const originItems = computed(() => (deliverySettings.value?.units ?? []).map(u => ({
+  value: u.id, label: u.latitude != null ? u.name : `${u.name} (sem local)`,
+})))
 // A regra (a mesma da API): km × preço (× 2 com ida e volta), mínimo, grátis acima.
 const suggestedFreight = computed<number | null>(() => {
   const st = deliverySettings.value
@@ -431,7 +437,11 @@ async function save() {
     paymentMethod: form.paymentMethod === 'auto' ? undefined : form.paymentMethod,
     notes: form.notes.trim() || undefined,
     freight: freightOn.value && freight.km != null
-      ? { km: String(freight.km), amount: freight.amountTouched && freight.amount != null ? freight.amount.toFixed(2) : undefined }
+      ? {
+          km: String(freight.km),
+          amount: freight.amountTouched && freight.amount != null ? freight.amount.toFixed(2) : undefined,
+          fromUnitId: freight.fromUnit ?? undefined,
+        }
       : undefined,
     items: filled.map(r => ({
       productId: r.product!.id,
@@ -586,6 +596,15 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
             </div>
             <!-- Frete por km -->
             <div v-if="freightOn" class="col-span-6 grid grid-cols-1 gap-3 rounded-xl border border-default p-3 sm:grid-cols-[10rem_12rem_minmax(0,1fr)]" data-testid="sale-freight">
+              <UFormField v-if="originItems.length > 1" label="Sai de" help="O box de onde sai o caminhão" class="sm:col-span-3 sm:w-72">
+                <USelect
+                  :model-value="freightUnit ?? undefined"
+                  :items="originItems"
+                  class="w-full"
+                  data-testid="freight-origin"
+                  @update:model-value="(v: number) => { freight.fromUnit = v }"
+                />
+              </UFormField>
               <UFormField label="Distância (km)" :help="deliverySettings?.roundTrip ? 'Só ida; cobra ida e volta' : 'Só ida'">
                 <UInputNumber
                   :model-value="freight.km ?? undefined"

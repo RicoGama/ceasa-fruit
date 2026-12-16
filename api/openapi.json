@@ -5357,6 +5357,11 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "fromUnitId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "km": {
             "description": "Distance from the box to the customer (one way)",
             "examples": [
@@ -13400,6 +13405,19 @@
             "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
             "type": "string"
           },
+          "fromUnit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromUnitId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "km": {
             "description": "Decimal quantity with up to 3 places, dot as separator",
             "examples": [
@@ -13433,7 +13451,9 @@
           "km",
           "pricePerKm",
           "roundTrip",
-          "suggested"
+          "suggested",
+          "fromUnitId",
+          "fromUnit"
         ],
         "type": "object"
       },
