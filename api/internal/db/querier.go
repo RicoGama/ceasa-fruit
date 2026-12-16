@@ -251,6 +251,8 @@ type Querier interface {
 	ExportInvoiceEventXMLs(ctx context.Context, arg ExportInvoiceEventXMLsParams) ([]ExportInvoiceEventXMLsRow, error)
 	// As notas que passaram pela SEFAZ no período (para o contador).
 	ExportInvoiceXMLs(ctx context.Context, arg ExportInvoiceXMLsParams) ([]ExportInvoiceXMLsRow, error)
+	// Importação do sistema antigo rodando de novo: só completa o que estiver vazio.
+	FillImportedProduct(ctx context.Context, arg FillImportedProductParams) error
 	// Município pelo nome e UF, sem acento nem maiúsculas ("SAO GONCALO", "RJ").
 	FindCityByName(ctx context.Context, arg FindCityByNameParams) (City, error)
 	// O remetente do e-mail no cadastro: e-mail da pessoa ou de um contato dela.
@@ -329,6 +331,7 @@ type Querier interface {
 	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
+	GetProductByCode(ctx context.Context, code interface{}) (GetProductByCodeRow, error)
 	GetProductForMap(ctx context.Context, id int64) (GetProductForMapRow, error)
 	// Faisão Select: classificação de parte de um lote ---------------------------------
 	GetProductSelect(ctx context.Context, id int64) (GetProductSelectRow, error)

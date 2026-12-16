@@ -147,6 +147,31 @@ func (q *Queries) DeleteProductPackagingsExcept(ctx context.Context, arg DeleteP
 	return err
 }
 
+const fillImportedProduct = `-- name: FillImportedProduct :exec
+UPDATE products
+SET ncm = coalesce(ncm, $1), tax_group_id = coalesce(tax_group_id, $2),
+    notes = coalesce(notes, $3), version = version + 1, updated_at = now()
+WHERE id = $4 AND (ncm IS NULL OR tax_group_id IS NULL OR notes IS NULL)
+`
+
+type FillImportedProductParams struct {
+	Ncm        *string
+	TaxGroupID *int64
+	Notes      *string
+	ID         int64
+}
+
+// Importação do sistema antigo rodando de novo: só completa o que estiver vazio.
+func (q *Queries) FillImportedProduct(ctx context.Context, arg FillImportedProductParams) error {
+	_, err := q.db.Exec(ctx, fillImportedProduct,
+		arg.Ncm,
+		arg.TaxGroupID,
+		arg.Notes,
+		arg.ID,
+	)
+	return err
+}
+
 const getProduct = `-- name: GetProduct :one
 SELECT id, code, name, variety, grade, category, stock_unit, nominal_weight_kg, sells_by_weight, ncm, origin, active, notes, version, created_at, updated_at, shelf_life_days, tax_group_id, cest, select_eligible, select_criteria FROM products WHERE id = $1
 `
@@ -176,6 +201,29 @@ func (q *Queries) GetProduct(ctx context.Context, id int64) (Product, error) {
 		&i.Cest,
 		&i.SelectEligible,
 		&i.SelectCriteria,
+	)
+	return i, err
+}
+
+const getProductByCode = `-- name: GetProductByCode :one
+SELECT id, ncm, tax_group_id, notes FROM products WHERE upper(code) = upper($1)
+`
+
+type GetProductByCodeRow struct {
+	ID         int64
+	Ncm        *string
+	TaxGroupID *int64
+	Notes      *string
+}
+
+func (q *Queries) GetProductByCode(ctx context.Context, code interface{}) (GetProductByCodeRow, error) {
+	row := q.db.QueryRow(ctx, getProductByCode, code)
+	var i GetProductByCodeRow
+	err := row.Scan(
+		&i.ID,
+		&i.Ncm,
+		&i.TaxGroupID,
+		&i.Notes,
 	)
 	return i, err
 }

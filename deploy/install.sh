@@ -47,7 +47,8 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   postgresql caddy nodejs restic msmtp ca-certificates curl sudo \
-  avahi-daemon smartmontools nut unattended-upgrades tzdata util-linux parted e2fsprogs >/dev/null
+  avahi-daemon smartmontools nut unattended-upgrades tzdata util-linux parted e2fsprogs \
+  poppler-utils >/dev/null
 ok "pacotes instalados"
 
 # Fuso horário do Rio (horários de backup e datas nos logs).

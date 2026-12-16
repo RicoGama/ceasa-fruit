@@ -385,6 +385,7 @@ make help
 | `make db-fresh [force=1] [seed=1]` | **apaga tudo** e recria o banco do zero com as migrations (como o `migrate:fresh` do Laravel); pede para digitar o nome do banco, a não ser com `force=1`. `seed=1` cria em seguida o admin (`email=`/`password=` opcionais) e os dados de exemplo. Recusa banco fora desta máquina e banco com nota fiscal autorizada (sinal de produção) |
 | `make seed [email=...] [password=...]` | cria a empresa e cria/atualiza um admin (senha aleatória se não informar) |
 | `make seed-demo [only=suppliers\|customers\|products]` | dados de exemplo: 5 fornecedores, 5 clientes e 50 produtos de hortifrúti (fictícios, CPF/CNPJ válidos); rodar de novo não duplica. Não usar em produção |
+| `make import-products r1=MERCADORIAS.PDF r2=MERCADORIAS_2.PDF [apply=1]` | produtos do sistema antigo a partir dos dois relatórios de mercadorias em PDF (veja "Importação do sistema antigo"); sem `apply` só mostra a prévia e grava a lista de conferência (CSV) |
 | `make set-password email=... [password=...]` | redefine a senha de um usuário pelo servidor, sem e-mail |
 | `make mailpit` | SMTP de desenvolvimento (e-mails em http://localhost:8025) |
 | `make worker` | só os workers da fila (opcional; a API já executa os jobs) |
@@ -703,6 +704,31 @@ por loja.
   e romaneio por loja (uma página por loja, com assinatura).
 - **Idempotência com arquivo grande**: a impressão digital usa os primeiros
   10 MB do corpo + o tamanho; o resto segue intacto (antes cortava o envio).
+
+## Importação do sistema antigo (`internal/legacy`, `cmd/import-products`)
+
+O sistema atual só exporta PDF (relatório de impressora, colunas de largura
+fixa). O texto sai com `pdftotext -layout` (pacote `poppler-utils`, que a
+instalação já põe) e cada linha vira dado por expressão regular.
+
+- **Relatório 1** ("Alíquotas de ICMS: completo – ativas"): os produtos
+  ativos, com unidade, ICMS de saída/entrada e as **variações** (subcódigos com
+  outros pesos de caixa).
+- **Relatório 2** ("Alíquotas de ICMS: completo", ativos e inativos): NCM,
+  PIS e COFINS (CST e alíquota).
+- **Plano** (`BuildPlan`): os ativos do 1, completados pelo 2 (pelo código).
+  Ficam fora a quebra de mercado (a perda aqui é movimentação do lote), as
+  despesas e o que só está no 2 (desativados). Unidade mapeada (CX→caixa,
+  PT→pacote, BJ→bandeja...), categoria pelo grupo e pelo nome, peso da
+  embalagem tirado do nome, variações guardadas nas observações.
+- **Grupos fiscais** por tratamento (ICMS + PIS/COFINS), **não validados**:
+  hortifrúti isento usa o "Hortifrúti in natura", ovos o "Ovos", o resto
+  "Sistema antigo: ICMS 20% · PIS/COFINS alíquota zero" etc. Só a regra
+  dentro do estado; a interestadual o contador define.
+- **Pode rodar de novo**: o produto com o mesmo código não duplica; só completa
+  o que estiver vazio. Sem `apply`, nada é gravado.
+- **Conferência** (CSV com `;`, abre no Excel): sem NCM, nome cortado, unidade
+  sem equivalente, linha não entendida, o que ficou fora e por quê.
 
 ## Nota fiscal (etapa 5a: base fiscal)
 

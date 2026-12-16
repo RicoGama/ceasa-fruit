@@ -71,3 +71,13 @@ WHERE id = @id AND product_id = @product_id;
 -- name: DeleteProductPackagingsExcept :exec
 DELETE FROM product_packagings
 WHERE product_id = @product_id AND NOT (id = ANY(@keep_ids::bigint[]));
+
+-- name: GetProductByCode :one
+SELECT id, ncm, tax_group_id, notes FROM products WHERE upper(code) = upper(@code);
+
+-- name: FillImportedProduct :exec
+-- Importação do sistema antigo rodando de novo: só completa o que estiver vazio.
+UPDATE products
+SET ncm = coalesce(ncm, sqlc.narg('ncm')), tax_group_id = coalesce(tax_group_id, sqlc.narg('tax_group_id')),
+    notes = coalesce(notes, sqlc.narg('notes')), version = version + 1, updated_at = now()
+WHERE id = @id AND (ncm IS NULL OR tax_group_id IS NULL OR notes IS NULL);
