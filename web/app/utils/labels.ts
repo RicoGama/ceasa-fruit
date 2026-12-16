@@ -387,6 +387,15 @@ export const lossReasonLabels = {
   other: 'Outro',
 } as const
 
+export const lotEventLabels = {
+  hold: 'Posto em avaliação',
+  release: 'Liberado para venda',
+  priority_on: 'Marcado para sair antes',
+  priority_off: 'Voltou à ordem normal',
+  photo_added: 'Foto adicionada',
+  photo_removed: 'Foto removida',
+} as const
+
 export const stockMovementLabels = {
   entry: 'Entrada',
   sale: 'Venda',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Invoice, PalletMovement, Receipt, SaleDetail } from '~/types'
+import type { Invoice, PalletMovement, Receipt, SaleDetail, Shortage } from '~/types'
 import type { InstallmentToReceive } from '~/components/finance/ReceiveDialog.vue'
 
 // Detalhe de uma venda: itens, pagamento e os botões do que pode acontecer
@@ -16,6 +16,14 @@ const auth = useAuthStore()
 const sale = ref<SaleDetail | null>(null)
 const receipts = ref<Receipt[]>([])
 const invoice = ref<Invoice | null>(null)
+// Pedido confirmado sem estoque livre para tudo: mostra o que falta.
+const shortage = ref<Shortage | null>(null)
+async function loadShortage() {
+  shortage.value = null
+  if (sale.value?.status !== 'confirmed') return
+  const { data } = await api.GET('/stock/shortages', { params: { query: { saleId: sale.value.id } } })
+  shortage.value = (data?.items[0] ?? null) as Shortage | null
+}
 async function load() {
   if (!props.saleId) return
   const id = props.saleId
@@ -28,6 +36,7 @@ async function load() {
   receipts.value = (r.data?.items ?? []) as Receipt[]
   invoice.value = (n.data?.invoice ?? null) as Invoice | null
   loadPallets()
+  loadShortage()
 }
 
 // --- Pallets que saíram com a venda (e voltaram) -------------------------------------------
@@ -146,6 +155,16 @@ watch(open, () => { cancelling.value = false; actionError.value = '' })
   <USlideover v-model:open="open" :title="sale ? `Venda nº ${sale.number}` : 'Venda'" :ui="{ content: 'sm:max-w-xl' }">
     <template #body>
       <div v-if="sale" class="space-y-5" data-testid="sale-detail">
+        <UAlert
+          v-if="shortage"
+          :color="shortage.waiting ? 'info' : 'warning'"
+          variant="subtle"
+          icon="i-lucide-package-x"
+          :title="shortage.waiting ? 'Falta estoque: aguardando reposição' : 'Falta estoque para este pedido'"
+          :description="shortage.items.map(i => `${i.product.name}: faltam ${Number(i.short).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}`).join(' · ')"
+          :actions="[{ label: 'Ver pedidos com falta', to: '/app/sales/shortages', color: 'neutral', variant: 'outline' }]"
+          data-testid="sale-shortage"
+        />
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p class="text-2xl font-bold text-highlighted">

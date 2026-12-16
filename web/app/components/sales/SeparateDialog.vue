@@ -118,6 +118,7 @@ async function confirm() {
                   <span class="font-medium text-highlighted">{{ p.code }}</span>
                   <span class="text-muted">· {{ p.location }} · {{ p.supplier }}</span>
                   <UBadge v-if="p.state !== 'ok'" :label="lotStateLabels[p.state]" :color="lotStateColors[p.state]" variant="subtle" size="sm" />
+                  <UBadge v-if="p.priority" label="Sai antes" color="info" variant="subtle" size="sm" icon="i-lucide-arrow-up-circle" :title="p.priority" />
                 </li>
               </ul>
               <UAlert v-if="Number(l.shortfall) > 0" class="mt-2" color="warning" variant="subtle" icon="i-lucide-package-x" :title="`Faltam ${qty(l.shortfall, l.stockUnit)} no estoque`" description="A venda sai assim mesmo; a diferença fica registrada." />

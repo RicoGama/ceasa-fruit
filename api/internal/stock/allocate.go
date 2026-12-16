@@ -53,13 +53,18 @@ func Allocate(ctx context.Context, tx postgres.Tx, saleID int64, picks map[int64
 			}
 			lots, order = map[int64]*Candidate{}, nil
 			for _, r := range rows {
-				lots[r.ID] = &Candidate{ID: r.ID, Balance: r.Balance, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn}
+				lots[r.ID] = &Candidate{ID: r.ID, Balance: r.Balance, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn, Priority: r.Priority}
 				order = append(order, r.ID)
 			}
 		}
 		var preferred *int64
 		if lot, ok := picks[it.ID]; ok {
 			if _, has := lots[lot]; !has {
+				if lu, err := tx.GetLot(ctx, lot); err == nil && lu.ProductID == it.ProductID && lu.HoldReason != nil && lu.Balance.IsPositive() {
+					return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{
+						Location: "body.picks", Message: fmt.Sprintf("lot %s is on hold (under evaluation): %s", Code(lot), *lu.HoldReason), Value: lot,
+					})
+				}
 				if lu, err := tx.GetLot(ctx, lot); err == nil && lu.ProductID == it.ProductID && lu.Line == it.Line && lu.UnitID != unitID &&
 					lu.Balance.IsPositive() {
 					return nil, huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{

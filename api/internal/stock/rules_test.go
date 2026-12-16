@@ -42,6 +42,17 @@ func TestPlan(t *testing.T) {
 	if takes[0] != (Take{3, q("4")}) || takes[1] != (Take{2, q("2")}) {
 		t.Fatalf("preferred: %+v", takes)
 	}
+	// Marcado para sair antes passa na frente da validade (mas não do lote lido).
+	prio := append([]Candidate(nil), lots...)
+	prio[0].Priority = true
+	takes, _ = Plan(prio, q("7"), nil)
+	if takes[0] != (Take{1, q("5")}) || takes[1] != (Take{2, q("2")}) {
+		t.Fatalf("priority: %+v", takes)
+	}
+	takes, _ = Plan(prio, q("6"), &pref)
+	if takes[0] != (Take{3, q("4")}) || takes[1] != (Take{1, q("2")}) {
+		t.Fatalf("preferred over priority: %+v", takes)
+	}
 	// Faltou estoque.
 	_, short = Plan(lots, q("25"), nil)
 	if short != q("6") {

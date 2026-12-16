@@ -59,6 +59,7 @@ type Candidate struct {
 	Balance    quantity.Quantity
 	ReceivedOn time.Time
 	ExpiresOn  *time.Time
+	Priority   bool // "sai antes": marcado pela condição da fruta
 }
 
 // Take: quanto sai de cada lote.
@@ -77,6 +78,9 @@ func Plan(lots []Candidate, need quantity.Quantity, preferred *int64) (takes []T
 		a, b := ordered[i], ordered[j]
 		if preferred != nil && (a.ID == *preferred) != (b.ID == *preferred) {
 			return a.ID == *preferred
+		}
+		if a.Priority != b.Priority {
+			return a.Priority // marcado para sair antes vem na frente da validade
 		}
 		switch {
 		case a.ExpiresOn != nil && b.ExpiresOn != nil && !a.ExpiresOn.Equal(*b.ExpiresOn):

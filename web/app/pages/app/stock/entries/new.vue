@@ -23,7 +23,7 @@ const form = reactive({
   documentNumber: '',
   notes: '',
 })
-interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, weightAuto: boolean, unitCost: number | null, locationId: number | undefined }
+interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, weightAuto: boolean, unitCost: number | null, locationId: number | undefined, hold: boolean, holdReason: string }
 let nextKey = 1
 
 const boxes = useUnits()
@@ -38,7 +38,7 @@ const defaultLocation = computed(() => boxLocations.value.find(l => l.isDefault)
 const locationItems = computed(() => boxLocations.value.map(l => ({ value: l.id, label: l.name })))
 // Trocou de box: as linhas vão para o local padrão do box novo.
 watch(unitId, () => { for (const l of lines.value) l.locationId = defaultLocation.value })
-const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, weightAuto: true, unitCost: null, locationId: defaultLocation.value })
+const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, weightAuto: true, unitCost: null, locationId: defaultLocation.value, hold: false, holdReason: '' })
 const lines = ref<Line[]>([newLine()])
 
 // Fornecedor escolhido: a modalidade e a comissão vêm do cadastro dele.
@@ -130,6 +130,7 @@ async function save() {
         weightKg: l.weightKg ? String(l.weightKg) : undefined,
         unitCost: form.purchaseMode === 'direct' && l.unitCost != null ? l.unitCost.toFixed(2) : undefined,
         locationId: l.locationId,
+        holdReason: l.hold ? (l.holdReason.trim() || 'Avaliação no recebimento') : undefined,
       })),
     },
   })
@@ -200,6 +201,10 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
               </div>
               <div class="col-span-6 sm:col-span-3 lg:col-span-2">
                 <USelect v-model="l.locationId" :items="locationItems" class="w-full" aria-label="Local" />
+              </div>
+              <div class="col-span-12 flex flex-wrap items-center gap-2">
+                <UCheckbox v-model="l.hold" label="Chega em avaliação (fora da venda até liberar)" data-testid="entry-hold" />
+                <UInput v-if="l.hold" v-model="l.holdReason" placeholder="Motivo (ex.: conferir maturação)" maxlength="300" class="min-w-0 flex-1" aria-label="Motivo da avaliação" data-testid="entry-hold-reason" />
               </div>
               <div class="col-span-12 flex items-center justify-between gap-2 text-sm text-muted">
                 <span data-testid="entry-hint">

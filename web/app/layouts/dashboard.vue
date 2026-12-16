@@ -13,6 +13,7 @@ const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as c
 
 const webOrdersPending = useWebOrdersPending()
 const { counters: inboxCounters } = useInboxCounters()
+const { state: shortages } = useShortages()
 
 // Boxes: o cartão da empresa mostra o box atual; com mais de um, troca por ali.
 const unitsState = useUnits()
@@ -42,6 +43,10 @@ const commercialLinks = computed<NavigationMenuItem[]>(() => [
           badge: inboxCounters.value.new ? { label: String(inboxCounters.value.new), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
         },
         { label: 'Vendas e pedidos', icon: 'i-lucide-shopping-cart', to: '/app/sales', exact: true },
+        {
+          label: 'Pedidos com falta', icon: 'i-lucide-package-x', to: '/app/sales/shortages',
+          badge: shortages.value.pending ? { label: String(shortages.value.pending), color: 'error' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
+        },
         { label: 'Mapas de lojas', icon: 'i-lucide-grid-3x3', to: '/app/sales/maps' },
         {
           label: 'Pedidos do site', icon: 'i-lucide-globe', to: '/app/sales/web-orders',

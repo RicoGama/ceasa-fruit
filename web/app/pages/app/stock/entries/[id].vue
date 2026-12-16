@@ -62,13 +62,17 @@ const detailId = ref<number | null>(null)
           </div>
         </UPageCard>
 
-        <UPageCard title="Lotes">
+        <UPageCard title="Lotes" description="Abra o lote para tirar as fotos do recebimento ou pôr em avaliação.">
           <ul class="divide-y divide-default">
             <li v-for="l in entry.lots" :key="l.id">
               <button type="button" class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left hover:bg-elevated/40" data-testid="entry-lot" @click="detailId = l.id; detailOpen = true">
                 <span class="w-20 font-semibold text-highlighted">{{ l.code }}</span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate font-medium text-highlighted">{{ l.product.name }}</span>
+                  <span class="flex flex-wrap items-center gap-2 font-medium text-highlighted">
+                    <span class="truncate">{{ l.product.name }}</span>
+                    <UBadge v-if="l.holdReason" label="Em avaliação" color="warning" variant="subtle" size="sm" icon="i-lucide-shield-alert" />
+                    <span v-if="l.photos" class="flex items-center gap-0.5 text-xs font-normal text-muted"><UIcon name="i-lucide-camera" class="size-3.5" />{{ l.photos }}</span>
+                  </span>
                   <span class="block truncate text-xs text-muted">{{ l.location.name }}<template v-if="l.expiresOn"> · vence {{ formatDate(`${l.expiresOn}T12:00:00`) }}</template><template v-if="l.avgWeightKg"> · {{ Number(l.avgWeightKg).toLocaleString('pt-BR') }} kg/{{ unit(l.stockUnit) }}</template></span>
                 </span>
                 <span class="text-right">

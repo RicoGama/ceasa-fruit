@@ -147,7 +147,11 @@ async function confirmSelect() {
               {{ lot.supplier.name }} · {{ purchaseModeLabels[lot.purchaseMode] }}{{ lot.consignmentCommission ? ` ${Number(lot.consignmentCommission).toLocaleString('pt-BR')}%` : '' }}
             </p>
           </div>
-          <UBadge :label="lotStateLabels[lot.state]" :color="lotStateColors[lot.state]" variant="subtle" size="lg" />
+          <div class="flex flex-col items-end gap-1">
+            <UBadge :label="lotStateLabels[lot.state]" :color="lotStateColors[lot.state]" variant="subtle" size="lg" />
+            <UBadge v-if="lot.holdReason" label="Em avaliação" color="warning" variant="solid" size="sm" icon="i-lucide-shield-alert" />
+            <UBadge v-if="lot.priorityReason" label="Sai antes" color="info" variant="solid" size="sm" icon="i-lucide-arrow-up-circle" />
+          </div>
         </div>
 
         <dl class="grid grid-cols-2 gap-3 text-sm">
@@ -221,6 +225,8 @@ async function confirmSelect() {
           </template>
           <AuditHistoryButton entity-type="lot" :entity-id="lot.id" :title="`Lote ${lot.code}`" />
         </div>
+
+        <StockLotQuality :lot="lot" :can-edit="canEdit" @updated="l => { lot = l }" />
 
         <!-- Faisão Select -->
         <div v-if="lot.selectEligible || isSelect" class="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3" data-testid="lot-select">

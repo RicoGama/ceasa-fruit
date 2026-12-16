@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Lot, ProductStock } from '~/types'
+import type { HeldLot, Lot, ProductStock } from '~/types'
 
 definePageMeta({ layout: 'dashboard', permission: 'stock.view' })
 useHead({ title: 'Estoque por lote · CEASA Fruit' })
@@ -14,7 +14,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const toast = useToast()
 
-const tab = ref<'products' | 'lots'>('products')
+const tab = ref<'products' | 'lots' | 'held'>(useRoute().query.aba === 'avaliacao' ? 'held' : 'products')
 const search = ref('')
 const debounced = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -42,7 +42,17 @@ const { data: lots, refresh: refreshLots, pending: pendingLots } = await useAsyn
   })
   return (data?.items ?? []) as Lot[]
 }, { watch: [debounced, productId, locationId, showEmpty, tab, unitQuery] })
-useLiveRefresh('stock', async () => { await Promise.all([refreshProducts(), refreshLots()]) })
+// Em avaliação: lotes fora da venda até alguém liberar (a fila de quem avalia).
+const { data: held, refresh: refreshHeld } = await useAsyncData('stock-held', async () => {
+  const { data } = await api.GET('/stock/held', { params: { query: { unitId: unitQuery.value } } })
+  return (data?.items ?? []) as HeldLot[]
+}, { watch: [unitQuery] })
+useLiveRefresh('stock', async () => { await Promise.all([refreshProducts(), refreshLots(), refreshHeld()]) })
+const tabItems = computed(() => [
+  { label: 'Por produto', value: 'products' },
+  { label: 'Lotes', value: 'lots' },
+  { label: held.value?.length ? `Em avaliação (${held.value.length})` : 'Em avaliação', value: 'held' },
+])
 
 const { data: locations } = await useAsyncData('stock-locations-active', async () => {
   const { data } = await api.GET('/stock-locations')
@@ -111,7 +121,7 @@ onMounted(() => {
 
     <template #body>
       <div class="mx-auto w-full max-w-6xl space-y-5">
-        <div class="grid grid-cols-3 gap-2 sm:gap-3">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
           <div class="rounded-xl border border-default bg-default p-3" data-testid="alert-expired">
             <p class="text-xs text-muted">
               Vencidos
@@ -136,13 +146,21 @@ onMounted(() => {
               {{ alerts.attention }} {{ alerts.attention === 1 ? 'lote' : 'lotes' }}
             </p>
           </div>
+          <button type="button" class="rounded-xl border border-default bg-default p-3 text-left hover:bg-elevated/40" data-testid="alert-held" @click="tab = 'held'">
+            <p class="text-xs text-muted">
+              Em avaliação
+            </p>
+            <p class="text-base font-bold sm:text-lg" :class="held?.length ? 'text-warning' : 'text-highlighted'">
+              {{ held?.length ?? 0 }} {{ held?.length === 1 ? 'lote' : 'lotes' }}
+            </p>
+          </button>
         </div>
 
         <UPageCard>
           <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <UTabs v-model="tab" :items="[{ label: 'Por produto', value: 'products' }, { label: 'Lotes', value: 'lots' }]" :content="false" size="sm" class="w-full sm:w-fit" />
+            <UTabs v-model="tab" :items="tabItems" :content="false" size="sm" class="w-full sm:w-fit" />
             <USelect v-if="boxes.multi.value" v-model="unitFilter" :items="boxes.items(true)" class="w-full sm:w-44" aria-label="Box" data-testid="stock-unit" />
-            <UInput v-model="search" icon="i-lucide-search" :placeholder="tab === 'products' ? 'Buscar produto' : 'Código, produto ou fornecedor'" class="w-full sm:max-w-xs" :loading="pendingProducts || pendingLots" />
+            <UInput v-if="tab !== 'held'" v-model="search" icon="i-lucide-search" :placeholder="tab === 'products' ? 'Buscar produto' : 'Código, produto ou fornecedor'" class="w-full sm:max-w-xs" :loading="pendingProducts || pendingLots" />
             <form class="w-full sm:w-44" @submit.prevent="readLabel">
               <UInput v-model="scan" icon="i-lucide-scan-line" placeholder="Ler etiqueta (L123)" class="w-full" aria-label="Ler etiqueta" data-testid="scan-lot" />
             </form>
@@ -189,6 +207,9 @@ onMounted(() => {
                     <p v-if="Number(p.selectBalance)" class="text-xs font-medium text-primary" data-testid="stock-select-balance">
                       + {{ qty(p.selectBalance, p.stockUnit) }} Select
                     </p>
+                    <p v-if="Number(p.held)" class="text-xs text-warning" data-testid="stock-held-balance">
+                      {{ qty(p.held, p.stockUnit) }} em avaliação
+                    </p>
                     <p v-if="Number(p.reserved)" class="text-xs" :class="Number(p.available) < 0 ? 'text-error' : 'text-muted'">
                       {{ qty(p.reserved, p.stockUnit) }} em pedidos
                     </p>
@@ -197,6 +218,42 @@ onMounted(() => {
               </button>
             </li>
           </ul>
+
+          <!-- Em avaliação -->
+          <template v-else-if="tab === 'held'">
+            <p class="mt-3 text-sm text-muted">
+              Lotes fora da venda até alguém avaliar e liberar. Abra o lote para ver as fotos e liberar.
+            </p>
+            <ul class="mt-2 divide-y divide-default" data-testid="held-list">
+              <li v-for="h in held" :key="h.id">
+                <button type="button" class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left hover:bg-elevated/40" data-testid="held-lot" @click="openLot(h.id)">
+                  <div class="flex w-28 shrink-0 flex-col gap-1">
+                    <span class="font-semibold text-highlighted">{{ h.code }}</span>
+                    <StockWeekdayChip :weekday="h.weekday" />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate font-medium text-highlighted">
+                      {{ h.product.name }}
+                    </p>
+                    <p class="text-sm text-warning">
+                      {{ h.holdReason }}
+                    </p>
+                    <p class="truncate text-xs text-muted">
+                      desde {{ formatDateTime(h.heldAt) }}<template v-if="h.heldBy">
+                        · {{ h.heldBy }}
+                      </template> · <template v-if="boxes.multi.value && !unitQuery">{{ h.unit.name }}, </template>{{ h.location }}<template v-if="h.photos">
+                        · {{ h.photos }} {{ h.photos === 1 ? 'foto' : 'fotos' }}
+                      </template>
+                    </p>
+                  </div>
+                  <span class="w-24 text-right font-semibold text-highlighted">{{ qty(h.balance, h.stockUnit) }}</span>
+                </button>
+              </li>
+            </ul>
+            <p v-if="!held?.length" class="mt-6 text-center text-sm text-muted">
+              Nenhum lote em avaliação.
+            </p>
+          </template>
 
           <!-- Lotes -->
           <ul v-else class="mt-3 divide-y divide-default">
@@ -211,6 +268,9 @@ onMounted(() => {
                     {{ l.product.name }}
                     <UBadge v-if="l.line === 'select'" label="Select" color="primary" variant="solid" size="sm" />
                     <span v-if="l.parentCode" class="text-xs font-normal text-muted">de {{ l.parentCode }}</span>
+                    <UBadge v-if="l.holdReason" label="Em avaliação" color="warning" variant="subtle" size="sm" icon="i-lucide-shield-alert" />
+                    <UBadge v-if="l.priorityReason" label="Sai antes" color="info" variant="subtle" size="sm" icon="i-lucide-arrow-up-circle" />
+                    <span v-if="l.photos" class="flex items-center gap-0.5 text-xs font-normal text-muted" :aria-label="`${l.photos} fotos`"><UIcon name="i-lucide-camera" class="size-3.5" />{{ l.photos }}</span>
                   </p>
                   <p class="truncate text-xs text-muted">
                     {{ l.supplier.name }}<template v-if="l.purchaseMode === 'consignment'">

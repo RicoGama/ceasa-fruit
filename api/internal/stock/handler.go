@@ -55,6 +55,9 @@ type Lot struct {
 	Line            string             `json:"line" enum:"conventional,select" doc:"Faisão Select lots come from classifying part of a conventional lot"`
 	ParentLotID     *int64             `json:"parentLotId" doc:"Select lot: the lot it was classified from"`
 	ParentCode      *string            `json:"parentCode" doc:"Select lot: code of the lot it came from (L123)"`
+	HoldReason      *string            `json:"holdReason" doc:"On hold (under evaluation): out of sales and transfers until released"`
+	PriorityReason  *string            `json:"priorityReason" doc:"Marked to leave first (the fruit's condition)"`
+	Photos          int32              `json:"photos"`
 	Version         int32              `json:"version"`
 }
 
@@ -86,6 +89,12 @@ type LotDetail struct {
 	SelectCriteria  []string               `json:"selectCriteria" doc:"The product's checklist for classifying"`
 	SelectLot       *SelectLotRef          `json:"selectLot" doc:"Conventional lot: its Select lot, if any"`
 	Classifications []SelectClassification `json:"classifications"`
+	// Qualidade
+	HeldAt     *time.Time `json:"heldAt"`
+	HeldBy     *string    `json:"heldBy"`
+	PriorityAt *time.Time `json:"priorityAt"`
+	Events     []LotEvent `json:"events" doc:"Hold, release, priority and photos, oldest first"`
+	PhotoList  []LotPhoto `json:"photoList"`
 }
 
 // ProductStock: o estoque de um produto.
@@ -98,7 +107,8 @@ type ProductStock struct {
 	SelectBalance  quantity.Quantity `json:"selectBalance" doc:"In Faisão Select lots"`
 	SelectEligible bool              `json:"selectEligible"`
 	Reserved       quantity.Quantity `json:"reserved" doc:"In confirmed orders, not separated yet"`
-	Available      quantity.Quantity `json:"available" doc:"Balance − reserved (can be negative)"`
+	Held           quantity.Quantity `json:"held" doc:"Conventional balance in lots on hold (under evaluation)"`
+	Available      quantity.Quantity `json:"available" doc:"Balance − on hold − reserved (can be negative)"`
 	Lots           int32             `json:"lots"`
 	OldestReceived *string           `json:"oldestReceived" format:"date"`
 	OldestWeekday  *string           `json:"oldestWeekday"`
@@ -139,6 +149,7 @@ type StockEntryLineInput struct {
 	UnitCost   *money.Money       `json:"unitCost,omitempty" doc:"Cost per stock unit (direct purchase)"`
 	LocationID *int64             `json:"locationId,omitempty" minimum:"1" doc:"Empty = the default location"`
 	Notes      *string            `json:"notes,omitempty" maxLength:"300"`
+	HoldReason *string            `json:"holdReason,omitempty" maxLength:"300" doc:"The lot arrives on hold (under evaluation), out of sales until released"`
 }
 
 type entryInput struct {
@@ -255,6 +266,7 @@ func Register(api huma.API, database postgres.DB) {
 	registerDayColors(api, h)
 	registerSelect(api, h, tags)
 	registerTransfers(api, h, tags)
+	registerQuality(api, h, tags)
 
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "stock-by-product", Method: http.MethodGet, Path: "/stock/products",
@@ -314,7 +326,7 @@ func (h *handler) products(ctx context.Context, in *productsInput) (*productsOut
 			ps := ProductStock{
 				Product: StockRef{ID: r.ID, Name: productName(r.Name, r.Variety, r.Grade)}, Category: r.Category, StockUnit: r.StockUnit,
 				ShelfLifeDays: r.ShelfLifeDays, Balance: r.Balance, SelectBalance: r.SelectBalance, SelectEligible: r.SelectEligible,
-				Reserved: r.Reserved, Available: r.Balance.Sub(r.Reserved),
+				Reserved: r.Reserved, Held: r.Held, Available: r.Balance.Sub(r.Held).Sub(r.Reserved),
 				Lots: r.Lots, State: "empty",
 			}
 			if r.Lots > 0 {
@@ -632,6 +644,11 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 			}); err != nil {
 				return err
 			}
+			if reason := trim(ln.HoldReason); reason != nil {
+				if err := holdLot(ctx, tx, lotID, *reason); err != nil {
+					return err
+				}
+			}
 		}
 		out, err = loadEntry(ctx, tx, entryID)
 		return err
@@ -678,7 +695,12 @@ func loadLot(ctx context.Context, tx postgres.Tx, id int64) (LotDetail, error) {
 	setLine(&lot, r.Line, r.ParentLotID)
 	lot.Unit = StockRef{ID: r.UnitID, Name: r.UnitName}
 	lot.TransferredFrom = codePtr(r.TransferredFromLotID)
-	out := LotDetail{Lot: lot, ConsignmentCommission: r.ConsignmentCommission, DocumentNumber: r.DocumentNumber, Notes: r.Notes, Movements: []StockMovement{}}
+	lot.HoldReason, lot.PriorityReason = r.HoldReason, r.PriorityReason
+	out := LotDetail{Lot: lot, ConsignmentCommission: r.ConsignmentCommission, DocumentNumber: r.DocumentNumber, Notes: r.Notes, Movements: []StockMovement{},
+		HeldAt: r.HeldAt, HeldBy: r.HeldByName, PriorityAt: r.PriorityAt}
+	if err := loadQuality(ctx, tx, &out); err != nil {
+		return LotDetail{}, err
+	}
 	if err := loadSelect(ctx, tx, &out); err != nil {
 		return LotDetail{}, err
 	}
@@ -702,6 +724,7 @@ func fromListRow(r db.ListLotsRow, today time.Time) Lot {
 		r.ReceivedOn, r.ExpiresOn, r.Quantity, r.Balance, r.WeightKg, r.UnitCost, r.Version, today)
 	setLine(&l, r.Line, r.ParentLotID)
 	l.Unit = StockRef{ID: r.UnitID, Name: r.UnitName}
+	l.HoldReason, l.PriorityReason, l.Photos = r.HoldReason, r.PriorityReason, r.Photos
 	return l
 }
 

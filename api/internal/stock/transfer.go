@@ -270,6 +270,9 @@ func (h *handler) createTransfer(ctx context.Context, in *createTransferInput) (
 				if err != nil {
 					return err
 				}
+				if info.HoldReason != nil {
+					return fieldError(loc+"lotId", fmt.Sprintf("lot %s is on hold (under evaluation): release it first", Code(ln.LotID)), ln.LotID)
+				}
 				if info.UnitID != from {
 					return fieldError(loc+"lotId", fmt.Sprintf("lot %s is in another box (%s)", Code(ln.LotID), info.UnitName), ln.LotID)
 				}
@@ -298,7 +301,7 @@ func (h *handler) createTransfer(ctx context.Context, in *createTransferInput) (
 						bal = r.Balance
 					}
 					if bal.IsPositive() {
-						cands = append(cands, Candidate{ID: r.ID, Balance: bal, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn})
+						cands = append(cands, Candidate{ID: r.ID, Balance: bal, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn, Priority: r.Priority})
 					}
 				}
 				plan, short := Plan(cands, ln.Quantity, nil)

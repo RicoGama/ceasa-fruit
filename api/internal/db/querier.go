@@ -13,6 +13,7 @@ import (
 
 type Querier interface {
 	AcceptWebOrder(ctx context.Context, arg AcceptWebOrderParams) error
+	AckShortage(ctx context.Context, arg AckShortageParams) (int64, error)
 	AddInboxAttachment(ctx context.Context, arg AddInboxAttachmentParams) (int64, error)
 	AddInboxEvent(ctx context.Context, arg AddInboxEventParams) error
 	AddInstallmentPaid(ctx context.Context, arg AddInstallmentPaidParams) error
@@ -82,6 +83,7 @@ type Querier interface {
 	// Antes de marcar outro como padrão (um por box).
 	ClearDefaultStockLocation(ctx context.Context, arg ClearDefaultStockLocationParams) error
 	ClearMainUnit(ctx context.Context, keepID int64) error
+	ClearShortageAck(ctx context.Context, id int64) (int64, error)
 	CloseCashSession(ctx context.Context, arg CloseCashSessionParams) (int64, error)
 	CompleteIdempotencyKey(ctx context.Context, arg CompleteIdempotencyKeyParams) error
 	ConfirmStoreOrder(ctx context.Context, arg ConfirmStoreOrderParams) error
@@ -138,6 +140,8 @@ type Querier interface {
 	CreateInvoiceItem(ctx context.Context, arg CreateInvoiceItemParams) error
 	// Lotes ---------------------------------------------------------------------------
 	CreateLot(ctx context.Context, arg CreateLotParams) (int64, error)
+	CreateLotEvent(ctx context.Context, arg CreateLotEventParams) error
+	CreateLotPhoto(ctx context.Context, arg CreateLotPhotoParams) (int64, error)
 	CreatePalletMovement(ctx context.Context, arg CreatePalletMovementParams) (int64, error)
 	// @nome é atalho do sqlc para sqlc.arg('nome'); sqlc.narg = pode ser NULL.
 	CreateParty(ctx context.Context, arg CreatePartyParams) (int64, error)
@@ -222,6 +226,7 @@ type Querier interface {
 	// Rascunho ou rejeitada: refazer apaga e monta de novo (o número da
 	// rejeitada passa para o novo rascunho).
 	DeleteDraftInvoice(ctx context.Context, id int64) error
+	DeleteLotPhoto(ctx context.Context, arg DeleteLotPhotoParams) (int64, error)
 	DeleteOldIdempotencyKeys(ctx context.Context, before time.Time) (int64, error)
 	// Limpeza do histórico antigo (FLEET_RETENTION_DAYS).
 	DeleteOldVehiclePositions(ctx context.Context, before time.Time) (int64, error)
@@ -310,6 +315,7 @@ type Querier interface {
 	GetLot(ctx context.Context, id int64) (GetLotRow, error)
 	// De que produto e linha é um lote (sem travar: só para a mensagem de erro).
 	GetLotLine(ctx context.Context, id int64) (GetLotLineRow, error)
+	GetLotPhoto(ctx context.Context, arg GetLotPhotoParams) (GetLotPhotoRow, error)
 	GetMainUnit(ctx context.Context) (Unit, error)
 	// O próximo número (1 se a série ainda não tem sequência).
 	GetNextInvoiceNumber(ctx context.Context, arg GetNextInvoiceNumberParams) (int32, error)
@@ -373,6 +379,8 @@ type Querier interface {
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
 	GetVehicle(ctx context.Context, id int64) (GetVehicleRow, error)
 	GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWebOrderRow, error)
+	// Qualidade do lote: avaliação, prioridade, fotos e a fila de pedidos com falta.
+	HoldLot(ctx context.Context, arg HoldLotParams) (int64, error)
 	// O selo no menu: os novos (ninguém pegou) e os que a pessoa está atendendo.
 	InboxCounters(ctx context.Context, userID *int64) (InboxCountersRow, error)
 	InboxCustomerName(ctx context.Context, id int64) (string, error)
@@ -440,6 +448,8 @@ type Querier interface {
 	// Mapa e trajeto
 	// ---------------------------------------------------------------------------
 	ListFleetLive(ctx context.Context) ([]ListFleetLiveRow, error)
+	// Lotes em avaliação com saldo (a fila de quem avalia), os mais antigos primeiro.
+	ListHeldLots(ctx context.Context, unitID *int64) ([]ListHeldLotsRow, error)
 	ListInboxAttachments(ctx context.Context, orderID int64) ([]ListInboxAttachmentsRow, error)
 	ListInboxEvents(ctx context.Context, orderID int64) ([]ListInboxEventsRow, error)
 	// status "open" = novos e em atendimento.
@@ -455,7 +465,9 @@ type Querier interface {
 	ListLatestPricesBefore(ctx context.Context, priceDate time.Time) ([]ListLatestPricesBeforeRow, error)
 	// As classificações de um lote (de origem ou Select).
 	ListLotClassifications(ctx context.Context, lotID int64) ([]ListLotClassificationsRow, error)
+	ListLotEvents(ctx context.Context, lotID int64) ([]ListLotEventsRow, error)
 	ListLotMovements(ctx context.Context, lotID int64) ([]ListLotMovementsRow, error)
+	ListLotPhotos(ctx context.Context, lotID int64) ([]ListLotPhotosRow, error)
 	// Lotes com o produto, o fornecedor e o local. only_available = só com saldo.
 	ListLots(ctx context.Context, arg ListLotsParams) ([]ListLotsRow, error)
 	ListPalletMovements(ctx context.Context, arg ListPalletMovementsParams) ([]ListPalletMovementsRow, error)
@@ -506,6 +518,11 @@ type Querier interface {
 	ListSaleStockItems(ctx context.Context, saleID int64) ([]ListSaleStockItemsRow, error)
 	ListSales(ctx context.Context, arg ListSalesParams) ([]ListSalesRow, error)
 	ListSessionReceipts(ctx context.Context, sessionID *int64) ([]ListSessionReceiptsRow, error)
+	// Pedidos confirmados (ainda não separados) que o saldo livre não cobre. O
+	// saldo livre de cada produto, linha e box (sem os lotes em avaliação) vai
+	// para os pedidos na ordem da entrega (data de entrega, depois a hora da
+	// venda): o que passar do saldo é a falta daquele pedido.
+	ListShortages(ctx context.Context, arg ListShortagesParams) ([]ListShortagesRow, error)
 	// Catálogo do site institucional: cada item é um produto do cadastro.
 	// display_name: o nome no site (próprio ou o do produto).
 	// Na ordem do site (sort_mode em site_sync). today_price: o preço do dia da
@@ -569,7 +586,7 @@ type Querier interface {
 	// Trava os lotes com saldo de um produto numa linha (o item convencional sai
 	// de lote convencional; o Select, de lote Select), sempre na ordem do id
 	// (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
-	// lotes do box da venda.
+	// lotes do box da venda, e nunca os em avaliação.
 	LockProductLots(ctx context.Context, arg LockProductLotsParams) ([]LockProductLotsRow, error)
 	LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error)
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
@@ -594,7 +611,7 @@ type Querier interface {
 	PalletPartyRoles(ctx context.Context, partyID int64) (PalletPartyRolesRow, error)
 	// O que falta pagar e quanto já venceu (vendas não canceladas).
 	PortalOpenTotals(ctx context.Context, arg PortalOpenTotalsParams) (PortalOpenTotalsRow, error)
-	// unit_id vazio = todos os boxes somados.
+	// unit_id vazio = todos os boxes somados. Lote em avaliação não conta.
 	ProductAvailability(ctx context.Context, arg ProductAvailabilityParams) (ProductAvailabilityRow, error)
 	// O que falta receber: vencido, vence hoje, nos próximos 7 dias e o total.
 	ReceivableTotals(ctx context.Context, arg ReceivableTotalsParams) (ReceivableTotalsRow, error)
@@ -607,6 +624,7 @@ type Querier interface {
 	RejectWebOrder(ctx context.Context, arg RejectWebOrderParams) (int64, error)
 	// O Banco Central passou este código para outra instituição: a antiga fica sem.
 	ReleaseFinancialInstitutionCode(ctx context.Context, arg ReleaseFinancialInstitutionCodeParams) error
+	ReleaseLot(ctx context.Context, id int64) (int64, error)
 	// Deixa o papel com exatamente estas permissões, mexendo só no que mudou
 	// (o histórico mostra "ganhou X, perdeu Y", e não "apagou tudo e criou tudo").
 	RemoveRolePermissionsNotIn(ctx context.Context, arg RemoveRolePermissionsNotInParams) error
@@ -638,6 +656,7 @@ type Querier interface {
 	SetInvoiceNumber(ctx context.Context, arg SetInvoiceNumberParams) error
 	SetInvoiceStatus(ctx context.Context, arg SetInvoiceStatusParams) (int64, error)
 	SetLotLocation(ctx context.Context, arg SetLotLocationParams) (int64, error)
+	SetLotPriority(ctx context.Context, arg SetLotPriorityParams) (int64, error)
 	SetNextInvoiceNumber(ctx context.Context, arg SetNextInvoiceNumberParams) error
 	SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error
 	SetPortalPassword(ctx context.Context, arg SetPortalPasswordParams) error

@@ -26,6 +26,7 @@ type PickLot struct {
 	Location   string            `json:"location"`
 	Supplier   string            `json:"supplier"`
 	State      string            `json:"state" enum:"ok,attention,critical,expired"`
+	Priority   *string           `json:"priority" doc:"Marked to leave first, and why"`
 }
 
 // PickingLine: um item da venda e de onde ele deve sair.
@@ -89,14 +90,18 @@ func (h *handler) picking(ctx context.Context, in *idInput) (*pickingOutput, err
 			}
 			cands[k] = []stock.Candidate{}
 			for _, r := range rows {
-				cands[k] = append(cands[k], stock.Candidate{ID: r.ID, Balance: r.Balance, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn})
+				if r.HoldReason != nil {
+					continue // em avaliação: não sai
+				}
+				cands[k] = append(cands[k], stock.Candidate{ID: r.ID, Balance: r.Balance, ReceivedOn: r.ReceivedOn, ExpiresOn: r.ExpiresOn,
+					Priority: r.PriorityReason != nil})
 				sup := r.SupplierLegalName
 				if r.SupplierTradeName != nil && *r.SupplierTradeName != "" {
 					sup = *r.SupplierTradeName
 				}
 				info[r.ID] = PickLot{
 					LotID: r.ID, Code: stock.Code(r.ID), ReceivedOn: r.ReceivedOn.Format(time.DateOnly), Weekday: stock.Weekday(r.ReceivedOn),
-					Location: r.LocationName, Supplier: sup, State: stock.State(r.ExpiresOn, today),
+					Location: r.LocationName, Supplier: sup, State: stock.State(r.ExpiresOn, today), Priority: r.PriorityReason,
 				}
 				units[pid] = r.StockUnit
 			}

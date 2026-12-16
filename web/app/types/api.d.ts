@@ -2373,6 +2373,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lots on hold with balance (the evaluation queue), oldest first */
+        get: operations["list-held-lots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/lots": {
         parameters: {
             query?: never;
@@ -2424,6 +2441,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock/lots/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a lot on hold (under evaluation): out of sales and transfers until released */
+        post: operations["hold-lot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/lots/{id}/location": {
         parameters: {
             query?: never;
@@ -2452,6 +2486,75 @@ export interface paths {
         put?: never;
         /** Register a loss (damaged, overripe...) */
         post: operations["register-loss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a photo to a lot (receiving, evaluation) */
+        post: operations["add-lot-photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A photo of a lot */
+        get: operations["get-lot-photo"];
+        put?: never;
+        post?: never;
+        /** Remove a photo of a lot */
+        delete: operations["delete-lot-photo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a lot to leave first (or back to the normal order) */
+        put: operations["set-lot-priority"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/lots/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release a lot on hold: it can be sold again */
+        post: operations["release-lot"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2524,6 +2627,44 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confirmed orders the free stock does not cover
+         * @description The free balance (without lots on hold) goes to the orders in delivery order; what is beyond it is each order's shortage. Computed on the fly: goods arriving take orders out of the list.
+         */
+        get: operations["list-shortages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/shortages/{id}/wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide to wait for restock (the order leaves the pending list) */
+        post: operations["ack-shortage"];
+        /** Undo "wait for restock" */
+        delete: operations["clear-shortage-ack"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3046,6 +3187,16 @@ export interface components {
              */
             readonly $schema?: string;
             items: components["schemas"]["CompanyAccountOption"][];
+        };
+        AckInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AckInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description E.g. the supplier delivers tomorrow */
+            note?: string;
         };
         Acquirer: {
             /**
@@ -5020,6 +5171,38 @@ export interface components {
             readonly $schema?: string;
             items: components["schemas"]["TaxGroup"][];
         };
+        HeldLot: {
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            balance: string;
+            code: string;
+            /** Format: date-time */
+            heldAt: string;
+            heldBy: string | null;
+            holdReason: string;
+            /** Format: int64 */
+            id: number;
+            location: string;
+            /** Format: int32 */
+            photos: number;
+            product: components["schemas"]["StockRef"];
+            /** Format: date */
+            receivedOn: string;
+            stockUnit: string;
+            unit: components["schemas"]["StockRef"];
+            weekday: string;
+        };
+        HeldOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/HeldOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["HeldLot"][];
+        };
         HistoryBody: {
             /**
              * Format: uri
@@ -5033,6 +5216,16 @@ export interface components {
             refs: {
                 [key: string]: string;
             };
+        };
+        HoldInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/HoldInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Why it is under evaluation */
+            reason: string;
         };
         Installment: {
             /**
@@ -5820,6 +6013,8 @@ export interface components {
             entryId: number;
             /** Format: date */
             expiresOn: string | null;
+            /** @description On hold (under evaluation): out of sales and transfers until released */
+            holdReason: string | null;
             /** Format: int64 */
             id: number;
             /**
@@ -5835,6 +6030,10 @@ export interface components {
              * @description Select lot: the lot it was classified from
              */
             parentLotId: number | null;
+            /** Format: int32 */
+            photos: number;
+            /** @description Marked to leave first (the fruit's condition) */
+            priorityReason: string | null;
             product: components["schemas"]["StockRef"];
             /** @enum {string} */
             purchaseMode: "direct" | "consignment";
@@ -5904,8 +6103,15 @@ export interface components {
             documentNumber: string | null;
             /** Format: int64 */
             entryId: number;
+            /** @description Hold, release, priority and photos, oldest first */
+            events: components["schemas"]["LotEvent"][];
             /** Format: date */
             expiresOn: string | null;
+            /** Format: date-time */
+            heldAt: string | null;
+            heldBy: string | null;
+            /** @description On hold (under evaluation): out of sales and transfers until released */
+            holdReason: string | null;
             /** Format: int64 */
             id: number;
             /**
@@ -5923,6 +6129,13 @@ export interface components {
              * @description Select lot: the lot it was classified from
              */
             parentLotId: number | null;
+            photoList: components["schemas"]["LotPhoto"][];
+            /** Format: int32 */
+            photos: number;
+            /** Format: date-time */
+            priorityAt: string | null;
+            /** @description Marked to leave first (the fruit's condition) */
+            priorityReason: string | null;
             product: components["schemas"]["StockRef"];
             /** @enum {string} */
             purchaseMode: "direct" | "consignment";
@@ -5964,6 +6177,27 @@ export interface components {
              * @example 12.5
              */
             weightKg: string;
+        };
+        LotEvent: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "hold" | "release" | "priority_on" | "priority_off" | "photo_added" | "photo_removed";
+            notes: string | null;
+        };
+        LotPhoto: {
+            caption: string | null;
+            contentType: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            size: number;
         };
         LotsOutputBody: {
             /**
@@ -6541,6 +6775,8 @@ export interface components {
             location: string;
             /** Format: int64 */
             lotId: number;
+            /** @description Marked to leave first, and why */
+            priority: string | null;
             /**
              * @description Plan: how much to take. Options: balance of the lot
              * @example 12.5
@@ -7006,6 +7242,16 @@ export interface components {
             /** @enum {string} */
             unitKind: "stock" | "kg" | "packaging";
         };
+        PriorityInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PriorityInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description Why it must leave first; null = back to the normal order */
+            reason: string | null;
+        };
         Product: {
             /**
              * Format: uri
@@ -7110,7 +7356,7 @@ export interface components {
         };
         ProductStock: {
             /**
-             * @description Balance − reserved (can be negative)
+             * @description Balance − on hold − reserved (can be negative)
              * @example 12.5
              */
             available: string;
@@ -7120,6 +7366,11 @@ export interface components {
              */
             balance: string;
             category: string;
+            /**
+             * @description Conventional balance in lots on hold (under evaluation)
+             * @example 12.5
+             */
+            held: string;
             /** Format: int32 */
             lots: number;
             /** Format: date */
@@ -7632,6 +7883,16 @@ export interface components {
             readonly $schema?: string;
             /** @description Shown to the customer */
             reason: string;
+        };
+        ReleaseInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ReleaseInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description What the evaluation found */
+            notes?: string;
         };
         ResetInputBody: {
             /**
@@ -8289,6 +8550,60 @@ export interface components {
             total: string;
             totals: components["schemas"]["SettlementTotals"];
         };
+        Shortage: {
+            customer: components["schemas"]["StockRef"];
+            /** Format: date */
+            deliveryDate: string | null;
+            items: components["schemas"]["ShortageItem"][];
+            /** Format: int64 */
+            saleId: number;
+            /** Format: int64 */
+            saleNumber: number;
+            /** Format: date-time */
+            soldAt: string;
+            unit: components["schemas"]["StockRef"];
+            /** @description Someone decided to wait for restock */
+            waiting: boolean;
+            waitingBy: string | null;
+            waitingNote: string | null;
+            /** Format: date-time */
+            waitingSince: string | null;
+        };
+        ShortageItem: {
+            /**
+             * @description Free balance of the product in the box now (without lots on hold)
+             * @example 12.5
+             */
+            free: string;
+            /** @enum {string} */
+            line: "conventional" | "select";
+            /**
+             * @description In this order, in stock units
+             * @example 12.5
+             */
+            ordered: string;
+            product: components["schemas"]["StockRef"];
+            /**
+             * @description What is missing for this order (earlier deliveries come first)
+             * @example 12.5
+             */
+            short: string;
+            stockUnit: string;
+        };
+        ShortagesOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ShortagesOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["Shortage"][];
+            /**
+             * Format: int64
+             * @description Orders with shortage nobody decided on yet (the menu badge)
+             */
+            pending: number;
+        };
         SimSettlement: {
             /**
              * @description Amount in BRL, dot as decimal separator, up to 2 places
@@ -8451,6 +8766,8 @@ export interface components {
             supplier: components["schemas"]["StockRef"];
         };
         StockEntryLineInput: {
+            /** @description The lot arrives on hold (under evaluation), out of sales until released */
+            holdReason?: string;
             /**
              * Format: int64
              * @description Empty = the default location
@@ -15619,6 +15936,38 @@ export interface operations {
             };
         };
     };
+    "list-held-lots": {
+        parameters: {
+            query?: {
+                /** @description Only this box (empty = all) */
+                unitId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-lots": {
         parameters: {
             query?: {
@@ -15727,6 +16076,41 @@ export interface operations {
             };
         };
     };
+    "hold-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "move-lot": {
         parameters: {
             query?: never;
@@ -15774,6 +16158,185 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LossInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "add-lot-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** @description What it shows */
+                    caption?: string;
+                    /**
+                     * Format: binary
+                     * @description The photo (JPEG, PNG or WebP; the type is read from the content)
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-lot-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                photoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Type"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "delete-lot-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                photoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-lot-priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriorityInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotDetail"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "release-lot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseInputBody"];
             };
         };
         responses: {
@@ -15927,6 +16490,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AvailabilityOutputBody"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-shortages": {
+        parameters: {
+            query?: {
+                /** @description Only this box (empty = all) */
+                unitId?: number;
+                /** @description Only this sale */
+                saleId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortagesOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "ack-shortage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AckInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "clear-shortage-ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

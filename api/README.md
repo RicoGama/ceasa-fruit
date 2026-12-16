@@ -999,6 +999,25 @@ critérios e vira Select.
   (desmembrar caixa, reembalar), pallet com etiqueta própria e a balança
   (perguntas 7.10 a 7.14).
 
+### Qualidade do lote (`internal/stock/quality.go`)
+
+- **Em avaliação** (`lots.hold_reason`): o lote fica fora da venda, da lista de
+  separação e da transferência, e o saldo dele não conta como disponível (nem
+  no site). Pode chegar assim na entrada (`holdReason` na linha) ou ser posto
+  depois; liberar volta ao normal. Ler a etiqueta de um lote em avaliação na
+  separação é recusado.
+- **Sai antes** (`lots.priority_reason`): vai na frente da ordem normal (o que
+  vence primeiro), atrás só do lote lido na etiqueta (`stock.Plan`).
+- **Fotos** (`lot_photos`, até 20 por lote): a tela reduz para JPEG de até
+  1600 px antes de enviar; o tipo é lido do conteúdo (só JPEG, PNG, WebP).
+- **Histórico** (`lot_events`): avaliação, liberação, prioridade e fotos, além
+  das movimentações de saldo.
+- **Pedidos com falta** (`GET /stock/shortages`): calculado na hora. O saldo
+  livre de cada produto, linha e box (sem lote em avaliação) vai para os pedidos
+  confirmados na ordem da entrega; o que passa do saldo é a falta. "Aguardar
+  reposição" fica na venda (`shortage_ack_*`); chegou mercadoria, o pedido sai
+  da lista sozinho.
+
 ## Contas a receber e caixa (vendas, etapa 3)
 
 `internal/receivable` (migration `00024`).

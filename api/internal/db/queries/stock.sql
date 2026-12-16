@@ -41,7 +41,8 @@ RETURNING id;
 -- name: ListLots :many
 -- Lotes com o produto, o fornecedor e o local. only_available = só com saldo.
 SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance,
-       l.weight_kg, l.unit_cost, l.version, l.line, l.parent_lot_id,
+       l.weight_kg, l.unit_cost, l.version, l.line, l.parent_lot_id, l.hold_reason, l.priority_reason,
+       (SELECT count(*) FROM lot_photos ph WHERE ph.lot_id = l.id)::int AS photos,
        pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.supplier_id,
        p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
@@ -61,14 +62,16 @@ WHERE (NOT @only_available::boolean OR l.balance > 0)
        OR l.id::text = ltrim(upper(sqlc.narg('search')), 'L')
        OR unaccent(pr.name || ' ' || coalesce(pr.variety, '') || ' ' || coalesce(p.trade_name, '') || ' ' || p.legal_name)
           ILIKE '%' || like_escape(unaccent(sqlc.narg('search'))) || '%')
-ORDER BY lower(pr.name), l.expires_on NULLS LAST, l.received_on, l.id
+ORDER BY lower(pr.name), (l.priority_reason IS NULL), l.expires_on NULLS LAST, l.received_on, l.id
 LIMIT sqlc.arg('max_rows')::int;
 
 -- name: GetLot :one
 SELECT l.*, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.consignment_commission, e.supplier_id,
-       e.document_number, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name
+       e.document_number, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name,
+       hu.name AS held_by_name
 FROM lots l
+LEFT JOIN users hu ON hu.id = l.held_by
 JOIN products pr ON pr.id = l.product_id
 JOIN stock_locations sl ON sl.id = l.location_id
 JOIN units un ON un.id = sl.unit_id
@@ -80,9 +83,9 @@ WHERE l.id = @id;
 -- Trava os lotes com saldo de um produto numa linha (o item convencional sai
 -- de lote convencional; o Select, de lote Select), sempre na ordem do id
 -- (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
--- lotes do box da venda.
-SELECT id, balance, received_on, expires_on, location_id
-FROM lots WHERE product_id = @product_id AND balance > 0 AND line = @line
+-- lotes do box da venda, e nunca os em avaliação.
+SELECT id, balance, received_on, expires_on, location_id, (priority_reason IS NOT NULL)::boolean AS priority
+FROM lots WHERE product_id = @product_id AND balance > 0 AND line = @line AND hold_reason IS NULL
   AND location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = @unit_id)
 ORDER BY id
 FOR UPDATE;
@@ -123,6 +126,7 @@ ORDER BY m.created_at, m.id;
 SELECT pr.id, pr.name, pr.variety, pr.grade, pr.stock_unit, pr.category, pr.shelf_life_days, pr.select_eligible,
        coalesce(sum(l.balance) FILTER (WHERE l.line = 'conventional'), 0)::quantity_amount AS balance,
        coalesce(sum(l.balance) FILTER (WHERE l.line = 'select'), 0)::quantity_amount AS select_balance,
+       coalesce(sum(l.balance) FILTER (WHERE l.line = 'conventional' AND l.hold_reason IS NOT NULL), 0)::quantity_amount AS held,
        count(l.id)::int AS lots,
        coalesce(min(l.received_on), '0001-01-01')::date AS oldest_received,
        coalesce(min(l.expires_on), '0001-01-01')::date AS next_expiry,
@@ -143,9 +147,9 @@ GROUP BY pr.id
 ORDER BY (count(l.id) = 0), min(l.expires_on) NULLS LAST, lower(pr.name);
 
 -- name: ProductAvailability :one
--- unit_id vazio = todos os boxes somados.
+-- unit_id vazio = todos os boxes somados. Lote em avaliação não conta.
 SELECT coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = sqlc.arg('product_id')::bigint AND l.balance > 0
-                    AND l.line = sqlc.arg('line')::text
+                    AND l.line = sqlc.arg('line')::text AND l.hold_reason IS NULL
                     AND (sqlc.narg('unit_id')::bigint IS NULL
                          OR l.location_id IN (SELECT sl.id FROM stock_locations sl WHERE sl.unit_id = sqlc.narg('unit_id')))),
                 0)::quantity_amount AS balance,

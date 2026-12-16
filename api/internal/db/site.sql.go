@@ -172,7 +172,7 @@ func (q *Queries) GetSiteSync(ctx context.Context) (SiteSync, error) {
 const listActiveSiteItems = `-- name: ListActiveSiteItems :many
 SELECT s.id, s.name, s.category, s.description, s.select_option, s.line, s.position, s.active, s.version, s.created_at, s.updated_at, s.product_id, coalesce(s.name, concat_ws(' ', p.name, p.variety, p.grade))::text AS display_name,
        p.select_eligible,
-       (coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = p.id AND l.line = 'select' AND l.balance > 0), 0)
+       (coalesce((SELECT sum(l.balance) FROM lots l WHERE l.product_id = p.id AND l.line = 'select' AND l.balance > 0 AND l.hold_reason IS NULL), 0)
         - coalesce((SELECT sum(i.stock_quantity) FROM sale_items i JOIN sales sa ON sa.id = i.sale_id
                     WHERE i.product_id = p.id AND i.line = 'select' AND sa.status = 'confirmed'), 0) > 0)::boolean AS select_available
 FROM site_items s

@@ -553,6 +553,31 @@ type Lot struct {
 	Line                 string
 	ParentLotID          *int64
 	TransferredFromLotID *int64
+	HoldReason           *string
+	HeldAt               *time.Time
+	HeldBy               *int64
+	PriorityReason       *string
+	PriorityAt           *time.Time
+}
+
+type LotEvent struct {
+	ID        int64
+	LotID     int64
+	Kind      string
+	Notes     *string
+	CreatedBy *int64
+	CreatedAt time.Time
+}
+
+type LotPhoto struct {
+	ID          int64
+	LotID       int64
+	ContentType string
+	SizeBytes   int32
+	Data        []byte
+	Caption     *string
+	CreatedBy   *int64
+	CreatedAt   time.Time
 }
 
 type PalletMovement struct {
@@ -782,6 +807,9 @@ type Sale struct {
 	StoreOrderID      *int64
 	CustomerStoreID   *int64
 	FreightFromUnitID *int64
+	ShortageAckAt     *time.Time
+	ShortageAckBy     *int64
+	ShortageAckNote   *string
 }
 
 type SaleInstallment struct {

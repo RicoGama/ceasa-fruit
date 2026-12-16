@@ -158,6 +158,26 @@
         ],
         "type": "object"
       },
+      "AckInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/AckInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "note": {
+            "description": "E.g. the supplier delivers tomorrow",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Acquirer": {
         "additionalProperties": false,
         "properties": {
@@ -5426,6 +5446,102 @@
         ],
         "type": "object"
       },
+      "HeldLot": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "heldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "heldBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holdReason": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "location": {
+            "type": "string"
+          },
+          "photos": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "product": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "weekday": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "product",
+          "stockUnit",
+          "balance",
+          "holdReason",
+          "heldAt",
+          "heldBy",
+          "receivedOn",
+          "weekday",
+          "unit",
+          "location",
+          "photos"
+        ],
+        "type": "object"
+      },
+      "HeldOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/HeldOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HeldLot"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "HistoryBody": {
         "additionalProperties": false,
         "properties": {
@@ -5462,6 +5578,30 @@
           "events",
           "refs",
           "nextBefore"
+        ],
+        "type": "object"
+      },
+      "HoldInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/HoldInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it is under evaluation",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -7637,6 +7777,13 @@
               "null"
             ]
           },
+          "holdReason": {
+            "description": "On hold (under evaluation): out of sales and transfers until released",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -7664,6 +7811,17 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "photos": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "priorityReason": {
+            "description": "Marked to leave first (the fruit's condition)",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -7773,6 +7931,9 @@
           "line",
           "parentLotId",
           "parentCode",
+          "holdReason",
+          "priorityReason",
+          "photos",
           "version"
         ],
         "type": "object"
@@ -7840,8 +8001,35 @@
             "format": "int64",
             "type": "integer"
           },
+          "events": {
+            "description": "Hold, release, priority and photos, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/LotEvent"
+            },
+            "type": "array"
+          },
           "expiresOn": {
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heldAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heldBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holdReason": {
+            "description": "On hold (under evaluation): out of sales and transfers until released",
             "type": [
               "string",
               "null"
@@ -7886,6 +8074,30 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "photoList": {
+            "items": {
+              "$ref": "#/components/schemas/LotPhoto"
+            },
+            "type": "array"
+          },
+          "photos": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "priorityAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priorityReason": {
+            "description": "Marked to leave first (the fruit's condition)",
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -7995,6 +8207,11 @@
           "selectCriteria",
           "selectLot",
           "classifications",
+          "heldAt",
+          "heldBy",
+          "priorityAt",
+          "events",
+          "photoList",
           "id",
           "code",
           "entryId",
@@ -8018,7 +8235,95 @@
           "line",
           "parentLotId",
           "parentCode",
+          "holdReason",
+          "priorityReason",
+          "photos",
           "version"
+        ],
+        "type": "object"
+      },
+      "LotEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "hold",
+              "release",
+              "priority_on",
+              "priority_off",
+              "photo_added",
+              "photo_removed"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "notes",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "LotPhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "caption": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "size",
+          "caption",
+          "createdBy",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -9722,6 +10027,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "priority": {
+            "description": "Marked to leave first, and why",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "quantity": {
             "description": "Plan: how much to take. Options: balance of the lot",
             "examples": [
@@ -9759,7 +10071,8 @@
           "weekday",
           "location",
           "supplier",
-          "state"
+          "state",
+          "priority"
         ],
         "type": "object"
       },
@@ -11026,6 +11339,32 @@
         ],
         "type": "object"
       },
+      "PriorityInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PriorityInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it must leave first; null = back to the normal order",
+            "maxLength": 300,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "Product": {
         "additionalProperties": false,
         "properties": {
@@ -11337,7 +11676,7 @@
         "additionalProperties": false,
         "properties": {
           "available": {
-            "description": "Balance − reserved (can be negative)",
+            "description": "Balance − on hold − reserved (can be negative)",
             "examples": [
               "12.5"
             ],
@@ -11353,6 +11692,14 @@
             "type": "string"
           },
           "category": {
+            "type": "string"
+          },
+          "held": {
+            "description": "Conventional balance in lots on hold (under evaluation)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
             "type": "string"
           },
           "lots": {
@@ -11434,6 +11781,7 @@
           "selectBalance",
           "selectEligible",
           "reserved",
+          "held",
           "available",
           "lots",
           "oldestReceived",
@@ -12679,6 +13027,26 @@
         "required": [
           "reason"
         ],
+        "type": "object"
+      },
+      "ReleaseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ReleaseInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "notes": {
+            "description": "What the evaluation found",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ResetInputBody": {
@@ -14494,6 +14862,160 @@
         ],
         "type": "object"
       },
+      "Shortage": {
+        "additionalProperties": false,
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "deliveryDate": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShortageItem"
+            },
+            "type": "array"
+          },
+          "saleId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saleNumber": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "soldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "waiting": {
+            "description": "Someone decided to wait for restock",
+            "type": "boolean"
+          },
+          "waitingBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waitingNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waitingSince": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "saleId",
+          "saleNumber",
+          "customer",
+          "deliveryDate",
+          "soldAt",
+          "unit",
+          "waiting",
+          "waitingNote",
+          "waitingBy",
+          "waitingSince",
+          "items"
+        ],
+        "type": "object"
+      },
+      "ShortageItem": {
+        "additionalProperties": false,
+        "properties": {
+          "free": {
+            "description": "Free balance of the product in the box now (without lots on hold)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "line": {
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
+          "ordered": {
+            "description": "In this order, in stock units",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/components/schemas/StockRef"
+          },
+          "short": {
+            "description": "What is missing for this order (earlier deliveries come first)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "product",
+          "line",
+          "stockUnit",
+          "ordered",
+          "short",
+          "free"
+        ],
+        "type": "object"
+      },
+      "ShortagesOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ShortagesOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Shortage"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "description": "Orders with shortage nobody decided on yet (the menu badge)",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "pending"
+        ],
+        "type": "object"
+      },
       "SimSettlement": {
         "additionalProperties": false,
         "properties": {
@@ -14938,6 +15460,11 @@
       "StockEntryLineInput": {
         "additionalProperties": false,
         "properties": {
+          "holdReason": {
+            "description": "The lot arrives on hold (under evaluation), out of sales until released",
+            "maxLength": 300,
+            "type": "string"
+          },
           "locationId": {
             "description": "Empty = the default location",
             "format": "int64",
@@ -28674,6 +29201,59 @@
         ]
       }
     },
+    "/stock/held": {
+      "get": {
+        "operationId": "list-held-lots",
+        "parameters": [
+          {
+            "description": "Only this box (empty = all)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only this box (empty = all)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Lots on hold with balance (the evaluation queue), oldest first",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
     "/stock/lots": {
       "get": {
         "operationId": "list-lots",
@@ -28916,6 +29496,66 @@
         ]
       }
     },
+    "/stock/lots/{id}/hold": {
+      "post": {
+        "operationId": "hold-lot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HoldInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Put a lot on hold (under evaluation): out of sales and transfers until released",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
     "/stock/lots/{id}/location": {
       "put": {
         "operationId": "move-lot",
@@ -29028,6 +29668,338 @@
           }
         ],
         "summary": "Register a loss (damaged, overripe...)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/lots/{id}/photos": {
+      "post": {
+        "operationId": "add-lot-photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "caption": {
+                  "contentType": "text/plain"
+                },
+                "file": {
+                  "contentType": "application/octet-stream"
+                }
+              },
+              "schema": {
+                "properties": {
+                  "caption": {
+                    "description": "What it shows",
+                    "type": "string"
+                  },
+                  "file": {
+                    "contentEncoding": "binary",
+                    "contentMediaType": "application/octet-stream",
+                    "description": "The photo (JPEG, PNG or WebP; the type is read from the content)",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Add a photo to a lot (receiving, evaluation)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/lots/{id}/photos/{photoId}": {
+      "delete": {
+        "operationId": "delete-lot-photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Remove a photo of a lot",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      },
+      "get": {
+        "operationId": "get-lot-photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "contentEncoding": "base64",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A photo of a lot",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view"
+        ]
+      }
+    },
+    "/stock/lots/{id}/priority": {
+      "put": {
+        "operationId": "set-lot-priority",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriorityInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Mark a lot to leave first (or back to the normal order)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.edit"
+        ]
+      }
+    },
+    "/stock/lots/{id}/release": {
+      "post": {
+        "operationId": "release-lot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LotDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Release a lot on hold: it can be sold again",
         "tags": [
           "Stock"
         ],
@@ -29308,6 +30280,167 @@
         "x-permissions": [
           "stock.view",
           "sales.view"
+        ]
+      }
+    },
+    "/stock/shortages": {
+      "get": {
+        "description": "The free balance (without lots on hold) goes to the orders in delivery order; what is beyond it is each order's shortage. Computed on the fly: goods arriving take orders out of the list.",
+        "operationId": "list-shortages",
+        "parameters": [
+          {
+            "description": "Only this box (empty = all)",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Only this box (empty = all)",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only this sale",
+            "explode": false,
+            "in": "query",
+            "name": "saleId",
+            "schema": {
+              "description": "Only this sale",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortagesOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Confirmed orders the free stock does not cover",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "stock.view",
+          "sales.view"
+        ]
+      }
+    },
+    "/stock/shortages/{id}/wait": {
+      "delete": {
+        "operationId": "clear-shortage-ack",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Undo \"wait for restock\"",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      },
+      "post": {
+        "operationId": "ack-shortage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Decide to wait for restock (the order leaves the pending list)",
+        "tags": [
+          "Stock"
+        ],
+        "x-permissions": [
+          "sales.edit"
         ]
       }
     },
