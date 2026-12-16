@@ -2,7 +2,7 @@
 -include .env
 export
 
-.PHONY: help tools db-setup-local db-up db-down run build test test-integration sqlc migration db-fresh seed seed-demo import-products set-password openapi worker mailpit fmt lint
+.PHONY: help tools db-setup-local db-up db-down run build test test-integration sqlc migration db-fresh seed seed-demo import-products import-customers set-password openapi worker mailpit fmt lint
 
 help: ## Mostra os comandos disponíveis
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -50,6 +50,9 @@ seed: ## Cria a empresa e cria/atualiza um admin (senha aleatória): make seed [
 
 import-products: ## Produtos do sistema antigo (2 PDFs de mercadorias): make import-products r1=MERCADORIAS.PDF r2=MERCADORIAS_2.PDF [apply=1]
 	go run ./cmd/import-products -r1 '$(r1)' -r2 '$(r2)' $(if $(apply),-apply) $(if $(report),-report '$(report)')
+
+import-customers: ## Clientes do sistema antigo (2 PDFs): make import-customers r1=FORNECEDORES_E_CLIENTES.PDF r2=PRAZOS_DE_VENCIMENTO.PDF [apply=1]
+	go run ./cmd/import-customers -r1 '$(r1)' -r2 '$(r2)' $(if $(apply),-apply) $(if $(report),-report '$(report)')
 
 seed-demo: ## Dados de exemplo (5 fornecedores, 5 clientes, 50 produtos LFV); não duplica: make seed-demo [only=suppliers|customers|products]
 	go run ./cmd/seed-demo $(if $(only),-only '$(only)')

@@ -73,3 +73,46 @@ func TestRealPlan(t *testing.T) {
 		t.Logf("%s | %s | %s | %s | %s kg", x.Code, x.Name, x.Category, x.StockUnit, w)
 	}
 }
+
+func TestRealParties(t *testing.T) {
+	p1, p2 := os.Getenv("LEGACY_C1"), os.Getenv("LEGACY_C2")
+	if p1 == "" || p2 == "" {
+		t.Skip("LEGACY_C1/LEGACY_C2 not set")
+	}
+	l1, err := PDFLines(p1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l2, err := PDFLines(p2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := ParseDetail(l1)
+	tr := ParseTerms(l2)
+	p := BuildPartyPlan(d, tr)
+	why := map[string]int{}
+	for _, s := range p.Skipped {
+		why[s.Problem[:min(25, len(s.Problem))]]++
+	}
+	iss := map[string]int{}
+	for _, s := range p.Issues {
+		iss[s.Problem[:min(25, len(s.Problem))]]++
+	}
+	t.Logf("detail %d, terms %d, parties %d, skipped %v, issues %v", len(d), len(tr), len(p.Parties), why, iss)
+	cities := 0
+	inactive := 0
+	types := map[string]int{}
+	for _, x := range p.Parties {
+		if x.City != "" {
+			cities++
+		}
+		if x.Inactive {
+			inactive++
+		}
+		types[x.CustomerType]++
+	}
+	t.Logf("with city %d, inactive %d, types %v, prazos %v", cities, inactive, types, p.Prazos)
+	for _, x := range p.Parties[:6] {
+		t.Logf("%+v", x)
+	}
+}

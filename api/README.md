@@ -386,6 +386,7 @@ make help
 | `make seed [email=...] [password=...]` | cria a empresa e cria/atualiza um admin (senha aleatória se não informar) |
 | `make seed-demo [only=suppliers\|customers\|products]` | dados de exemplo: 5 fornecedores, 5 clientes e 50 produtos de hortifrúti (fictícios, CPF/CNPJ válidos); rodar de novo não duplica. Não usar em produção |
 | `make import-products r1=MERCADORIAS.PDF r2=MERCADORIAS_2.PDF [apply=1]` | produtos do sistema antigo a partir dos dois relatórios de mercadorias em PDF (veja "Importação do sistema antigo"); sem `apply` só mostra a prévia e grava a lista de conferência (CSV) |
+| `make import-customers r1=FORNECEDORES_E_CLIENTES.PDF r2=PRAZOS_DE_VENCIMENTO.PDF [apply=1]` | clientes do sistema antigo a partir dos dois relatórios de clientes em PDF; mesma prévia e lista de conferência |
 | `make set-password email=... [password=...]` | redefine a senha de um usuário pelo servidor, sem e-mail |
 | `make mailpit` | SMTP de desenvolvimento (e-mails em http://localhost:8025) |
 | `make worker` | só os workers da fila (opcional; a API já executa os jobs) |
@@ -729,6 +730,30 @@ instalação já põe) e cada linha vira dado por expressão regular.
   o que estiver vazio. Sem `apply`, nada é gravado.
 - **Conferência** (CSV com `;`, abre no Excel): sem NCM, nome cortado, unidade
   sem equivalente, linha não entendida, o que ficou fora e por quê.
+
+### Clientes (`cmd/import-customers`)
+
+Dois relatórios com os mesmos cadastros, na mesma ordem: a **relação de
+clientes** detalhada (CPF/CNPJ, IE, CNAE, telefones, endereço) e a de **prazos
+de vencimento** (fantasia, uma coluna de código sem título e o prazo). Aqui o
+`pdftotext -layout` muda o espaçamento de página para página, então as linhas
+são remontadas pela posição de cada palavra (`pdftotext -bbox`, `BBoxLines`):
+coluna = (x − margem) / largura média do caractere.
+
+- **Entra** só quem tem CPF/CNPJ válido. Cadastros com o mesmo documento viram
+  um só (a base é o mais completo; os outros apelidos vão para as observações).
+- **Fica fora**: contas à vista do balcão, sem documento, documento inválido e
+  contas internas (código Q, avaria, bonificação, acerto, devolução, comissão,
+  desconto).
+- **Prazo** vira a condição de pagamento padrão ("À vista", "N dias"; cria a
+  que faltar). **IE** define o contribuinte (número → contribuinte, ISENTO →
+  isento). **Município** pelo nome sem acento + UF, aceitando nome cortado,
+  "S."/"STA", apelidos (Parati, Campos, Caxias) e uma letra de diferença.
+- **Tipo** do cliente pelo nome (supermercado, restaurante, distribuidora);
+  "INATIVO" no nome entra inativo. O código da coluna sem título (D, C, NF,
+  V...) vai para as observações: ninguém sabe o que significa.
+- Todos entram como **clientes**; o fornecedor se marca depois na tela.
+- **Pode rodar de novo**: mesmo CPF/CNPJ não duplica; só completa o vazio.
 
 ## Nota fiscal (etapa 5a: base fiscal)
 
