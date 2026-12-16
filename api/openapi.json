@@ -509,7 +509,8 @@
               "stock_transfer",
               "inbox_order",
               "delivery_settings",
-              "store_order"
+              "store_order",
+              "purchase_order"
             ],
             "type": "string"
           },
@@ -3206,6 +3207,8 @@
                 "stock.view",
                 "stock.edit",
                 "select.classify",
+                "purchases.view",
+                "purchases.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -4824,6 +4827,12 @@
               "consignment"
             ],
             "type": "string"
+          },
+          "purchaseOrderId": {
+            "description": "The purchase order these goods arrive for (same supplier and box)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "receivedOn": {
             "description": "Empty = today",
@@ -12220,6 +12229,705 @@
         ],
         "type": "object"
       },
+      "PurchaseCloseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseCloseInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cancel": {
+            "description": "true = cancel (nothing arrived and nothing will); false = close with what is missing",
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PurchaseEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "documentNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lots": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "receivedOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "receivedOn",
+          "documentNumber",
+          "lots",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "PurchaseLine": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pending": {
+            "description": "Ordered − received (0 when it arrived in full or more)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/components/schemas/PurchaseRef"
+          },
+          "quantity": {
+            "description": "Ordered, in stock units",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "received": {
+            "description": "Sum of the lots received for this line",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "unitCost": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "product",
+          "stockUnit",
+          "quantity",
+          "received",
+          "pending",
+          "unitCost",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "PurchaseLineInput": {
+        "additionalProperties": false,
+        "properties": {
+          "notes": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "In stock units (boxes...)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitCost": {
+            "description": "Agreed cost per stock unit (direct purchase)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "PurchaseListOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseListOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PurchaseOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseOrder.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closedReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "examples": [
+              "PC12"
+            ],
+            "type": "string"
+          },
+          "consignmentCommission": {
+            "description": "Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "editable": {
+            "description": "Nothing received and not closed: lines can still change",
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseEntry"
+            },
+            "type": "array"
+          },
+          "expectedOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "late": {
+            "description": "Expected date passed and not everything arrived",
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLine"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchaseMode": {
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "partial",
+              "received",
+              "closed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/PurchaseRef"
+          },
+          "total": {
+            "description": "Sum of quantity × agreed cost (lines without cost count zero)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PurchaseRef",
+            "description": "The box that receives"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "supplier",
+          "unit",
+          "expectedOn",
+          "late",
+          "purchaseMode",
+          "consignmentCommission",
+          "notes",
+          "status",
+          "closedAt",
+          "closedReason",
+          "total",
+          "lines",
+          "entries",
+          "editable",
+          "createdBy",
+          "createdAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PurchaseOrderFields": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseOrderFields.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "consignmentCommission": {
+            "description": "Consignment: empty = the supplier's",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "expectedOn": {
+            "description": "When the supplier delivers",
+            "format": "date",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInput"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "purchaseMode": {
+            "description": "Empty = the supplier's default",
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "supplierId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitId": {
+            "description": "Empty = the user's box, or the main one",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "supplierId",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "PurchaseRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PurchaseReplenishmentOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseReplenishmentOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseSuggestion"
+            },
+            "type": "array"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PurchaseRef"
+          }
+        },
+        "required": [
+          "unit",
+          "items"
+        ],
+        "type": "object"
+      },
+      "PurchaseSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "free": {
+            "description": "Free balance (without lots on hold)",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "ordered": {
+            "description": "Ordered from suppliers and not arrived",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "perDay": {
+            "description": "Sold ÷ lookback days",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/components/schemas/PurchaseRef"
+          },
+          "reserved": {
+            "description": "In confirmed sales, not separated yet",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "sold": {
+            "description": "Left in sales during the lookback days",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "suggested": {
+            "description": "Per day × days + reserved − free − ordered, rounded up to whole units; 0 = enough",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/PurchaseRef",
+            "description": "The preferred supplier of the product, or the one of the last entry"
+          }
+        },
+        "required": [
+          "product",
+          "stockUnit",
+          "sold",
+          "perDay",
+          "free",
+          "reserved",
+          "ordered",
+          "suggested",
+          "supplier"
+        ],
+        "type": "object"
+      },
+      "PurchaseSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expectedOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "lines": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pendingLines": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "purchaseMode": {
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "partial",
+              "received",
+              "closed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/PurchaseRef"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/PurchaseRef"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "supplier",
+          "unit",
+          "expectedOn",
+          "late",
+          "purchaseMode",
+          "status",
+          "lines",
+          "pendingLines",
+          "total",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "PurchaseUpdateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseUpdateInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "consignmentCommission": {
+            "description": "Consignment: empty = the supplier's",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,3}(\\.\\d{1,4})?$",
+            "type": "string"
+          },
+          "expectedOn": {
+            "description": "When the supplier delivers",
+            "format": "date",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInput"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "purchaseMode": {
+            "description": "Empty = the supplier's default",
+            "enum": [
+              "direct",
+              "consignment"
+            ],
+            "type": "string"
+          },
+          "supplierId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unitId": {
+            "description": "Empty = the user's box, or the main one",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "supplierId",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "PurchaseVersionInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/PurchaseVersionInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "PurchasesOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -13195,6 +13903,8 @@
                 "stock.view",
                 "stock.edit",
                 "select.classify",
+                "purchases.view",
+                "purchases.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -13287,6 +13997,8 @@
                 "stock.view",
                 "stock.edit",
                 "select.classify",
+                "purchases.view",
+                "purchases.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -13386,6 +14098,8 @@
                 "stock.view",
                 "stock.edit",
                 "select.classify",
+                "purchases.view",
+                "purchases.edit",
                 "checks.view",
                 "checks.edit",
                 "receivables.view",
@@ -15435,6 +16149,14 @@
             ],
             "type": "string"
           },
+          "purchaseOrderId": {
+            "description": "The purchase order it received (PC12)",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "receivedOn": {
             "format": "date",
             "type": "string"
@@ -15453,6 +16175,7 @@
           "notes",
           "createdBy",
           "createdAt",
+          "purchaseOrderId",
           "lots"
         ],
         "type": "object"
@@ -15478,6 +16201,11 @@
           "productId": {
             "format": "int64",
             "minimum": 1,
+            "type": "integer"
+          },
+          "purchaseOrderLineId": {
+            "format": "int64",
+            "minimum": 0,
             "type": "integer"
           },
           "quantity": {
@@ -19524,6 +20252,7 @@
                 "inbox_order",
                 "delivery_settings",
                 "store_order",
+                "purchase_order",
                 "all"
               ],
               "type": "string"
@@ -19615,7 +20344,8 @@
                 "stock_transfer",
                 "inbox_order",
                 "delivery_settings",
-                "store_order"
+                "store_order",
+                "purchase_order"
               ],
               "type": "string"
             }
@@ -19687,6 +20417,7 @@
           "payment_terms.edit",
           "prices.edit",
           "products.view",
+          "purchases.view",
           "receivables.view",
           "sales.view",
           "site.edit",
@@ -27337,6 +28068,456 @@
         "x-permissions": [
           "products.view",
           "suppliers.view"
+        ]
+      }
+    },
+    "/purchases": {
+      "get": {
+        "operationId": "list-purchase-orders",
+        "parameters": [
+          {
+            "description": "pending = open + partial; empty = all",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "pending = open + partial; empty = all",
+              "enum": [
+                "pending",
+                "open",
+                "partial",
+                "received",
+                "closed",
+                "cancelled",
+                ""
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "supplierId",
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 100,
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseListOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Purchase orders: what is still to arrive first",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.view"
+        ]
+      },
+      "post": {
+        "operationId": "create-purchase-order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "PurchaseOrder from a supplier",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.edit"
+        ]
+      }
+    },
+    "/purchases/replenishment": {
+      "get": {
+        "description": "Sales per day (last `lookback` days) × `days`, plus confirmed sales not separated, minus the free balance and what was ordered and did not arrive.",
+        "operationId": "purchase-replenishment",
+        "parameters": [
+          {
+            "description": "Empty = the user's box, or the main one",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Empty = the user's box, or the main one",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Days of sales to cover",
+            "explode": false,
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "default": 2,
+              "description": "Days of sales to cover",
+              "format": "int32",
+              "maximum": 30,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Days of sales history to measure",
+            "explode": false,
+            "in": "query",
+            "name": "lookback",
+            "schema": {
+              "default": 14,
+              "description": "Days of sales history to measure",
+              "format": "int32",
+              "maximum": 90,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseReplenishmentOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "How much to order of each product in a box",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.view"
+        ]
+      }
+    },
+    "/purchases/{id}": {
+      "get": {
+        "operationId": "get-purchase-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "A purchase order with what arrived of each line",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.view",
+          "stock.edit"
+        ]
+      },
+      "put": {
+        "operationId": "update-purchase-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseUpdateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Change an order (only before anything arrives)",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.edit"
+        ]
+      }
+    },
+    "/purchases/{id}/close": {
+      "post": {
+        "operationId": "close-purchase-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseCloseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Close with what is missing, or cancel",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.edit"
+        ]
+      }
+    },
+    "/purchases/{id}/reopen": {
+      "post": {
+        "operationId": "reopen-purchase-order",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseVersionInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reopen an order closed with what was missing (not a cancelled one)",
+        "tags": [
+          "Purchases"
+        ],
+        "x-permissions": [
+          "purchases.edit"
         ]
       }
     },

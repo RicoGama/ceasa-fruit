@@ -7,7 +7,7 @@ import type { Permission } from '~/types'
 // A API manda os nomes das colunas do banco (phone, consignment_commission).
 // Coluna nova sem texto aqui aparece com o nome técnico: acrescente abaixo.
 
-export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register' | 'unit' | 'stock_transfer' | 'inbox_order' | 'delivery_settings' | 'store_order'
+export type AuditEntityType = 'party' | 'product' | 'user' | 'role' | 'company' | 'vehicle' | 'driver' | 'certificate' | 'payment_term' | 'stock_location' | 'check' | 'sale' | 'price_table' | 'cash_session' | 'lot' | 'stock_entry' | 'day_color' | 'fiscal_settings' | 'tax_group' | 'invoice' | 'web_order' | 'site_item' | 'card_acquirer' | 'cash_register' | 'unit' | 'stock_transfer' | 'inbox_order' | 'delivery_settings' | 'store_order' | 'purchase_order'
 
 export const auditEntityLabels: Record<AuditEntityType, string> = {
   party: 'Fornecedor / cliente',
@@ -31,6 +31,7 @@ export const auditEntityLabels: Record<AuditEntityType, string> = {
   cash_session: 'Caixa',
   lot: 'Lote',
   stock_entry: 'Entrada de mercadoria',
+  purchase_order: 'Pedido de compra',
   day_color: 'Cor do dia',
   fiscal_settings: 'Configuração fiscal',
   tax_group: 'Grupo fiscal',
@@ -62,6 +63,7 @@ export function auditEntityLink(type: AuditEntityType, id: number): string | und
     case 'cash_session': return `/app/finance/cash?caixa=${id}`
     case 'lot': return `/app/stock?lote=${id}`
     case 'stock_entry': return `/app/stock/entries/${id}`
+    case 'purchase_order': return `/app/purchases/${id}`
     case 'day_color': return '/app/settings/day-colors'
     case 'fiscal_settings': return '/app/settings/fiscal'
     case 'delivery_settings': return '/app/settings/delivery'
@@ -336,6 +338,11 @@ const fieldLabels: Record<string, string> = {
   entry_id: 'Entrada',
   document_number: 'Nota / romaneio',
   hold_reason: 'Em avaliação (motivo)',
+  expected_on: 'Entrega prevista',
+  closed_reason: 'Motivo do fechamento',
+  cancelled: 'Cancelado',
+  purchase_order_id: 'Pedido de compra',
+  purchase_order_line_id: 'Linha do pedido de compra',
   held_at: 'Em avaliação desde',
   held_by: 'Pôs em avaliação',
   priority_reason: 'Sai antes (motivo)',
@@ -431,6 +438,7 @@ const refKinds: Record<string, string> = {
   acquirer_id: 'card_acquirer',
   register_id: 'cash_register',
   entry_id: 'stock_entry',
+  purchase_order_id: 'purchase_order',
   tax_group_id: 'tax_group',
 }
 

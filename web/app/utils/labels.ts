@@ -387,6 +387,22 @@ export const lossReasonLabels = {
   other: 'Outro',
 } as const
 
+export const purchaseStatusLabels = {
+  open: 'A receber',
+  partial: 'Chegou parte',
+  received: 'Recebido',
+  closed: 'Fechado com pendência',
+  cancelled: 'Cancelado',
+} as const
+
+export const purchaseStatusColors = {
+  open: 'info',
+  partial: 'warning',
+  received: 'success',
+  closed: 'neutral',
+  cancelled: 'neutral',
+} as const
+
 export const lotEventLabels = {
   hold: 'Posto em avaliação',
   release: 'Liberado para venda',

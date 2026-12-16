@@ -62,6 +62,14 @@ const detailId = ref<number | null>(null)
           </div>
         </UPageCard>
 
+        <UAlert
+          v-if="entry.purchaseOrderId"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-clipboard-list"
+          :title="`Recebeu o pedido de compra PC${entry.purchaseOrderId}`"
+          :actions="[{ label: 'Ver o pedido', to: `/app/purchases/${entry.purchaseOrderId}`, color: 'neutral', variant: 'outline' }]"
+        />
         <UPageCard title="Lotes" description="Abra o lote para tirar as fotos do recebimento ou pôr em avaliação.">
           <ul class="divide-y divide-default">
             <li v-for="l in entry.lots" :key="l.id">

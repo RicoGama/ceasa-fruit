@@ -360,7 +360,7 @@ func (q *Queries) GetLocationUnit(ctx context.Context, id int64) (int64, error) 
 }
 
 const getLot = `-- name: GetLot :one
-SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, l.line, l.parent_lot_id, l.transferred_from_lot_id, l.hold_reason, l.held_at, l.held_by, l.priority_reason, l.priority_at, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
+SELECT l.id, l.entry_id, l.product_id, l.location_id, l.received_on, l.expires_on, l.quantity, l.balance, l.weight_kg, l.unit_cost, l.notes, l.version, l.created_at, l.updated_at, l.line, l.parent_lot_id, l.transferred_from_lot_id, l.hold_reason, l.held_at, l.held_by, l.priority_reason, l.priority_at, l.purchase_order_line_id, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade, pr.stock_unit,
        sl.name AS location_name, sl.unit_id, un.name AS unit_name, e.purchase_mode, e.consignment_commission, e.supplier_id,
        e.document_number, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name,
        hu.name AS held_by_name
@@ -397,6 +397,7 @@ type GetLotRow struct {
 	HeldBy                *int64
 	PriorityReason        *string
 	PriorityAt            *time.Time
+	PurchaseOrderLineID   *int64
 	ProductName           string
 	ProductVariety        *string
 	ProductGrade          *string
@@ -439,6 +440,7 @@ func (q *Queries) GetLot(ctx context.Context, id int64) (GetLotRow, error) {
 		&i.HeldBy,
 		&i.PriorityReason,
 		&i.PriorityAt,
+		&i.PurchaseOrderLineID,
 		&i.ProductName,
 		&i.ProductVariety,
 		&i.ProductGrade,
@@ -538,7 +540,7 @@ func (q *Queries) GetSelectLotOfRead(ctx context.Context, parentLotID *int64) (G
 }
 
 const getStockEntry = `-- name: GetStockEntry :one
-SELECT e.id, e.supplier_id, e.received_on, e.purchase_mode, e.consignment_commission, e.document_number, e.notes, e.created_by, e.created_at, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name, u.name AS created_by_name
+SELECT e.id, e.supplier_id, e.received_on, e.purchase_mode, e.consignment_commission, e.document_number, e.notes, e.created_by, e.created_at, e.purchase_order_id, p.trade_name AS supplier_trade_name, p.legal_name AS supplier_legal_name, u.name AS created_by_name
 FROM stock_entries e
 JOIN parties p ON p.id = e.supplier_id
 LEFT JOIN users u ON u.id = e.created_by
@@ -555,6 +557,7 @@ type GetStockEntryRow struct {
 	Notes                 *string
 	CreatedBy             *int64
 	CreatedAt             time.Time
+	PurchaseOrderID       *int64
 	SupplierTradeName     *string
 	SupplierLegalName     string
 	CreatedByName         *string
@@ -573,6 +576,7 @@ func (q *Queries) GetStockEntry(ctx context.Context, id int64) (GetStockEntryRow
 		&i.Notes,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.PurchaseOrderID,
 		&i.SupplierTradeName,
 		&i.SupplierLegalName,
 		&i.CreatedByName,

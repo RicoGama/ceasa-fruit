@@ -168,6 +168,8 @@ var notAudited = map[string]string{
 	"inbox_attachments":           "arquivos recebidos, nunca editados; a chegada fica na linha do tempo",
 	"inbox_mail_state":            "situação da leitura do pedidos@, muda a cada verificação",
 	"store_order_cells":           "as quantidades do mapa: o mapa todo é regravado junto com as linhas (que entram no histórico)",
+	"lot_events":                  "é o próprio histórico de qualidade do lote",
+	"lot_photos":                  "fotos, nunca editadas; incluir e tirar ficam em lot_events",
 }
 
 func TestEveryTableIsAudited(t *testing.T) {

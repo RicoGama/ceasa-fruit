@@ -1957,6 +1957,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchase orders: what is still to arrive first */
+        get: operations["list-purchase-orders"];
+        put?: never;
+        /** PurchaseOrder from a supplier */
+        post: operations["create-purchase-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/replenishment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much to order of each product in a box
+         * @description Sales per day (last `lookback` days) × `days`, plus confirmed sales not separated, minus the free balance and what was ordered and did not arrive.
+         */
+        get: operations["purchase-replenishment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A purchase order with what arrived of each line */
+        get: operations["get-purchase-order"];
+        /** Change an order (only before anything arrives) */
+        put: operations["update-purchase-order"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close with what is missing, or cancel */
+        post: operations["close-purchase-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchases/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen an order closed with what was missing (not a cancelled one) */
+        post: operations["reopen-purchase-order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/receipts/{id}/reverse": {
         parameters: {
             query?: never;
@@ -3296,7 +3386,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -4330,7 +4420,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
             /** Format: int64 */
             unitId: number | null;
@@ -4902,6 +4992,11 @@ export interface components {
              * @enum {string}
              */
             purchaseMode?: "direct" | "consignment";
+            /**
+             * Format: int64
+             * @description The purchase order these goods arrive for (same supplier and box)
+             */
+            purchaseOrderId?: number;
             /**
              * Format: date
              * @description Empty = today
@@ -7554,6 +7649,280 @@ export interface components {
             version: number;
             whatsapp?: string;
         };
+        PurchaseCloseInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseCloseInputBody.json
+             */
+            readonly $schema?: string;
+            /** @description true = cancel (nothing arrived and nothing will); false = close with what is missing */
+            cancel?: boolean;
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        PurchaseEntry: {
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            documentNumber: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lots: number;
+            /** Format: date */
+            receivedOn: string;
+        };
+        PurchaseLine: {
+            /** Format: int64 */
+            id: number;
+            notes: string | null;
+            /**
+             * @description Ordered − received (0 when it arrived in full or more)
+             * @example 12.5
+             */
+            pending: string;
+            product: components["schemas"]["PurchaseRef"];
+            /**
+             * @description Ordered, in stock units
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Sum of the lots received for this line
+             * @example 12.5
+             */
+            received: string;
+            stockUnit: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitCost: string;
+        };
+        PurchaseLineInput: {
+            notes?: string;
+            /** Format: int64 */
+            productId: number;
+            /**
+             * @description In stock units (boxes...)
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Agreed cost per stock unit (direct purchase)
+             * @example 1234.56
+             */
+            unitCost?: string;
+        };
+        PurchaseListOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseListOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PurchaseSummary"][];
+        };
+        PurchaseOrder: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseOrder.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            closedReason: string | null;
+            /** @example PC12 */
+            code: string;
+            /**
+             * @description Percentage (12.5 = 12.5%), dot as decimal separator, up to 4 places
+             * @example 12.5
+             */
+            consignmentCommission: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** @description Nothing received and not closed: lines can still change */
+            editable: boolean;
+            entries: components["schemas"]["PurchaseEntry"][];
+            /** Format: date */
+            expectedOn: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @description Expected date passed and not everything arrived */
+            late: boolean;
+            lines: components["schemas"]["PurchaseLine"][];
+            notes: string | null;
+            /** @enum {string} */
+            purchaseMode: "direct" | "consignment";
+            /** @enum {string} */
+            status: "open" | "partial" | "received" | "closed" | "cancelled";
+            supplier: components["schemas"]["PurchaseRef"];
+            /**
+             * @description Sum of quantity × agreed cost (lines without cost count zero)
+             * @example 1234.56
+             */
+            total: string;
+            /** @description The box that receives */
+            unit: components["schemas"]["PurchaseRef"];
+            /** Format: int32 */
+            version: number;
+        };
+        PurchaseOrderFields: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseOrderFields.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Consignment: empty = the supplier's
+             * @example 12.5
+             */
+            consignmentCommission?: string;
+            /**
+             * Format: date
+             * @description When the supplier delivers
+             */
+            expectedOn?: string;
+            lines: components["schemas"]["PurchaseLineInput"][];
+            notes?: string;
+            /**
+             * @description Empty = the supplier's default
+             * @enum {string}
+             */
+            purchaseMode?: "direct" | "consignment";
+            /** Format: int64 */
+            supplierId: number;
+            /**
+             * Format: int64
+             * @description Empty = the user's box, or the main one
+             */
+            unitId?: number;
+        };
+        PurchaseRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        PurchaseReplenishmentOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseReplenishmentOutputBody.json
+             */
+            readonly $schema?: string;
+            items: components["schemas"]["PurchaseSuggestion"][];
+            unit: components["schemas"]["PurchaseRef"];
+        };
+        PurchaseSuggestion: {
+            /**
+             * @description Free balance (without lots on hold)
+             * @example 12.5
+             */
+            free: string;
+            /**
+             * @description Ordered from suppliers and not arrived
+             * @example 12.5
+             */
+            ordered: string;
+            /**
+             * @description Sold ÷ lookback days
+             * @example 12.5
+             */
+            perDay: string;
+            product: components["schemas"]["PurchaseRef"];
+            /**
+             * @description In confirmed sales, not separated yet
+             * @example 12.5
+             */
+            reserved: string;
+            /**
+             * @description Left in sales during the lookback days
+             * @example 12.5
+             */
+            sold: string;
+            stockUnit: string;
+            /**
+             * @description Per day × days + reserved − free − ordered, rounded up to whole units; 0 = enough
+             * @example 12.5
+             */
+            suggested: string;
+            /** @description The preferred supplier of the product, or the one of the last entry */
+            supplier: components["schemas"]["PurchaseRef"];
+        };
+        PurchaseSummary: {
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date */
+            expectedOn: string | null;
+            /** Format: int64 */
+            id: number;
+            late: boolean;
+            /** Format: int32 */
+            lines: number;
+            /** Format: int32 */
+            pendingLines: number;
+            /** @enum {string} */
+            purchaseMode: "direct" | "consignment";
+            /** @enum {string} */
+            status: "open" | "partial" | "received" | "closed" | "cancelled";
+            supplier: components["schemas"]["PurchaseRef"];
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            unit: components["schemas"]["PurchaseRef"];
+        };
+        PurchaseUpdateInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseUpdateInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description Consignment: empty = the supplier's
+             * @example 12.5
+             */
+            consignmentCommission?: string;
+            /**
+             * Format: date
+             * @description When the supplier delivers
+             */
+            expectedOn?: string;
+            lines: components["schemas"]["PurchaseLineInput"][];
+            notes?: string;
+            /**
+             * @description Empty = the supplier's default
+             * @enum {string}
+             */
+            purchaseMode?: "direct" | "consignment";
+            /** Format: int64 */
+            supplierId: number;
+            /**
+             * Format: int64
+             * @description Empty = the user's box, or the main one
+             */
+            unitId?: number;
+            /** Format: int32 */
+            version: number;
+        };
+        PurchaseVersionInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PurchaseVersionInputBody.json
+             */
+            readonly $schema?: string;
+            /** Format: int32 */
+            version: number;
+        };
         PurchasesOutputBody: {
             /**
              * Format: uri
@@ -7946,7 +8315,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -7966,7 +8335,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -7989,7 +8358,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -8761,6 +9130,11 @@ export interface components {
             notes: string | null;
             /** @enum {string} */
             purchaseMode: "direct" | "consignment";
+            /**
+             * Format: int64
+             * @description The purchase order it received (PC12)
+             */
+            purchaseOrderId: number | null;
             /** Format: date */
             receivedOn: string;
             supplier: components["schemas"]["StockRef"];
@@ -8776,6 +9150,8 @@ export interface components {
             notes?: string;
             /** Format: int64 */
             productId: number;
+            /** Format: int64 */
+            purchaseOrderLineId?: number;
             /**
              * @description In stock units (boxes...)
              * @example 12.5
@@ -10217,7 +10593,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "all";
                 before?: number;
             };
             header?: never;
@@ -10254,7 +10630,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order";
                 entityId: number;
             };
             cookie?: never;
@@ -14812,6 +15188,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductSuppliersOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-purchase-orders": {
+        parameters: {
+            query?: {
+                /** @description pending = open + partial; empty = all */
+                status?: "pending" | "open" | "partial" | "received" | "closed" | "cancelled" | "";
+                unitId?: number;
+                supplierId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseListOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderFields"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "purchase-replenishment": {
+        parameters: {
+            query?: {
+                /** @description Empty = the user's box, or the main one */
+                unitId?: number;
+                /** @description Days of sales to cover */
+                days?: number;
+                /** @description Days of sales history to measure */
+                lookback?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReplenishmentOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "update-purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseUpdateInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "close-purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseCloseInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reopen-purchase-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseVersionInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
                 };
             };
             /** @description Error */

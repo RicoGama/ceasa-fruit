@@ -44,6 +44,7 @@ type Querier interface {
 	AuditPortalAccountNames(ctx context.Context, ids []int64) ([]AuditPortalAccountNamesRow, error)
 	AuditPriceTableNames(ctx context.Context, ids []int64) ([]AuditPriceTableNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
+	AuditPurchaseOrderNames(ctx context.Context, ids []int64) ([]AuditPurchaseOrderNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
 	AuditSaleNames(ctx context.Context, ids []int64) ([]AuditSaleNamesRow, error)
 	AuditSiteItemNames(ctx context.Context, ids []int64) ([]AuditSiteItemNamesRow, error)
@@ -85,6 +86,7 @@ type Querier interface {
 	ClearMainUnit(ctx context.Context, keepID int64) error
 	ClearShortageAck(ctx context.Context, id int64) (int64, error)
 	CloseCashSession(ctx context.Context, arg CloseCashSessionParams) (int64, error)
+	ClosePurchaseOrder(ctx context.Context, arg ClosePurchaseOrderParams) (int64, error)
 	CompleteIdempotencyKey(ctx context.Context, arg CompleteIdempotencyKeyParams) error
 	ConfirmStoreOrder(ctx context.Context, arg ConfirmStoreOrderParams) error
 	// Marca o token como usado e devolve o usuário, numa operação só: dois
@@ -159,6 +161,9 @@ type Querier interface {
 	// Cadastro de produtos e suas embalagens.
 	CreateProduct(ctx context.Context, arg CreateProductParams) (int64, error)
 	CreateProductPackaging(ctx context.Context, arg CreateProductPackagingParams) error
+	// Compras: pedidos aos fornecedores e a sugestão de reposição.
+	CreatePurchaseOrder(ctx context.Context, arg CreatePurchaseOrderParams) (int64, error)
+	CreatePurchaseOrderLine(ctx context.Context, arg CreatePurchaseOrderLineParams) error
 	CreateReceipt(ctx context.Context, arg CreateReceiptParams) (int64, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (int64, error)
 	CreateSale(ctx context.Context, arg CreateSaleParams) (int64, error)
@@ -234,6 +239,7 @@ type Querier interface {
 	DeletePriceTableItems(ctx context.Context, priceTableID int64) error
 	// Apaga as embalagens que saíram da lista (as que ficaram vêm em keep_ids).
 	DeleteProductPackagingsExcept(ctx context.Context, arg DeleteProductPackagingsExceptParams) error
+	DeletePurchaseOrderLines(ctx context.Context, orderID int64) error
 	// Só apaga papel sem nenhum usuário (nem desativado) e que não seja o admin.
 	DeleteRole(ctx context.Context, id int64) (int64, error)
 	DeleteSaleInstallments(ctx context.Context, saleID int64) error
@@ -341,6 +347,9 @@ type Querier interface {
 	GetProductForMap(ctx context.Context, id int64) (GetProductForMapRow, error)
 	// Faisão Select: classificação de parte de um lote ---------------------------------
 	GetProductSelect(ctx context.Context, id int64) (GetProductSelectRow, error)
+	// A linha do pedido que a entrada diz receber (com o pedido, travado antes).
+	GetPurchaseLineForEntry(ctx context.Context, id int64) (GetPurchaseLineForEntryRow, error)
+	GetPurchaseOrder(ctx context.Context, id int64) (GetPurchaseOrderRow, error)
 	GetReceiptForUpdate(ctx context.Context, id int64) (GetReceiptForUpdateRow, error)
 	GetReceivedCheckForReceipt(ctx context.Context, id int64) (GetReceivedCheckForReceiptRow, error)
 	GetRole(ctx context.Context, id int64) (GetRoleRow, error)
@@ -497,6 +506,12 @@ type Querier interface {
 	ListProductsForMatch(ctx context.Context) ([]ListProductsForMatchRow, error)
 	// Produtos ativos que ainda não estão no catálogo do site.
 	ListProductsOffSite(ctx context.Context) ([]ListProductsOffSiteRow, error)
+	ListPurchaseOrderEntries(ctx context.Context, orderID *int64) ([]ListPurchaseOrderEntriesRow, error)
+	// As linhas com o que já chegou (a soma dos lotes ligados a cada uma).
+	ListPurchaseOrderLines(ctx context.Context, orderID int64) ([]ListPurchaseOrderLinesRow, error)
+	// status: open (nada chegou), partial, received, closed, cancelled; "pending"
+	// = open + partial (o que ainda vai chegar); vazio = todos.
+	ListPurchaseOrders(ctx context.Context, arg ListPurchaseOrdersParams) ([]ListPurchaseOrdersRow, error)
 	// Contas a receber ---------------------------------------------------------------
 	// Parcelas das vendas não canceladas. due_state: open (em aberto), overdue
 	// (vencidas), paid (quitadas), vazio = todas.
@@ -588,6 +603,7 @@ type Querier interface {
 	// (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
 	// lotes do box da venda, e nunca os em avaliação.
 	LockProductLots(ctx context.Context, arg LockProductLotsParams) ([]LockProductLotsRow, error)
+	LockPurchaseOrder(ctx context.Context, id int64) (LockPurchaseOrderRow, error)
 	LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error)
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
 	// ao mesmo tempo não podem acabar com dois padrões).
@@ -629,6 +645,12 @@ type Querier interface {
 	// (o histórico mostra "ganhou X, perdeu Y", e não "apagou tudo e criou tudo").
 	RemoveRolePermissionsNotIn(ctx context.Context, arg RemoveRolePermissionsNotInParams) error
 	ReopenInboxOrder(ctx context.Context, arg ReopenInboxOrderParams) (int64, error)
+	ReopenPurchaseOrder(ctx context.Context, arg ReopenPurchaseOrderParams) (int64, error)
+	// Por produto ativo no box: o que saiu nos últimos dias (vendas menos
+	// devoluções), o saldo livre (sem lote em avaliação), o que está em pedidos
+	// de venda confirmados e o que já foi pedido aos fornecedores e não chegou.
+	// O fornecedor sugerido é o preferido no cadastro, senão o da última entrada.
+	Replenishment(ctx context.Context, arg ReplenishmentParams) ([]ReplenishmentRow, error)
 	RetireActiveCertificate(ctx context.Context) (int64, error)
 	// Cheque devolvido: desfaz os recebimentos feitos com ele (a parcela reabre).
 	ReverseCheckReceipts(ctx context.Context, arg ReverseCheckReceiptsParams) ([]ReverseCheckReceiptsRow, error)
@@ -646,6 +668,7 @@ type Querier interface {
 	SearchFinancialInstitutions(ctx context.Context, arg SearchFinancialInstitutionsParams) ([]SearchFinancialInstitutionsRow, error)
 	SetCheckStatus(ctx context.Context, arg SetCheckStatusParams) (int64, error)
 	SetCustomerGeo(ctx context.Context, arg SetCustomerGeoParams) error
+	SetEntryPurchaseOrder(ctx context.Context, arg SetEntryPurchaseOrderParams) error
 	SetInboxAssignment(ctx context.Context, arg SetInboxAssignmentParams) (int64, error)
 	SetInboxCustomer(ctx context.Context, arg SetInboxCustomerParams) (int64, error)
 	SetInboxMailChecked(ctx context.Context, arg SetInboxMailCheckedParams) error
@@ -657,6 +680,7 @@ type Querier interface {
 	SetInvoiceStatus(ctx context.Context, arg SetInvoiceStatusParams) (int64, error)
 	SetLotLocation(ctx context.Context, arg SetLotLocationParams) (int64, error)
 	SetLotPriority(ctx context.Context, arg SetLotPriorityParams) (int64, error)
+	SetLotPurchaseLine(ctx context.Context, arg SetLotPurchaseLineParams) error
 	SetNextInvoiceNumber(ctx context.Context, arg SetNextInvoiceNumberParams) error
 	SetNfceCsc(ctx context.Context, arg SetNfceCscParams) error
 	SetPortalPassword(ctx context.Context, arg SetPortalPasswordParams) error
@@ -726,6 +750,7 @@ type Querier interface {
 	// Só altera se a versão ainda for a que a tela leu (concorrência otimista).
 	UpdateProduct(ctx context.Context, arg UpdateProductParams) (int64, error)
 	UpdateProductPackaging(ctx context.Context, arg UpdateProductPackagingParams) (int64, error)
+	UpdatePurchaseOrder(ctx context.Context, arg UpdatePurchaseOrderParams) (int64, error)
 	// Papel do sistema (key = 'admin') nunca é alterado por aqui.
 	UpdateRole(ctx context.Context, arg UpdateRoleParams) (int64, error)
 	UpdateSale(ctx context.Context, arg UpdateSaleParams) (int64, error)

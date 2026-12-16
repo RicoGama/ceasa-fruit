@@ -127,6 +127,7 @@ type StockEntry struct {
 	Notes                 *string        `json:"notes"`
 	CreatedBy             *string        `json:"createdBy"`
 	CreatedAt             time.Time      `json:"createdAt"`
+	PurchaseOrderID       *int64         `json:"purchaseOrderId" doc:"The purchase order it received (PC12)"`
 	Lots                  []Lot          `json:"lots"`
 }
 
@@ -150,6 +151,9 @@ type StockEntryLineInput struct {
 	LocationID *int64             `json:"locationId,omitempty" minimum:"1" doc:"Empty = the default location"`
 	Notes      *string            `json:"notes,omitempty" maxLength:"300"`
 	HoldReason *string            `json:"holdReason,omitempty" maxLength:"300" doc:"The lot arrives on hold (under evaluation), out of sales until released"`
+	// Linha do pedido de compra que este lote recebe. Com o pedido e sem a
+	// linha, vale a linha do pedido com o mesmo produto (se houver).
+	PurchaseOrderLineID int64 `json:"purchaseOrderLineId,omitempty" minimum:"0"`
 }
 
 type entryInput struct {
@@ -161,6 +165,7 @@ type entryInput struct {
 		DocumentNumber        *string               `json:"documentNumber,omitempty" maxLength:"60"`
 		Notes                 *string               `json:"notes,omitempty" maxLength:"500"`
 		UnitID                int64                 `json:"unitId,omitempty" minimum:"0" doc:"The box receiving the goods (empty = the user's box, or the main one); lines without a location go to its default location"`
+		PurchaseOrderID       int64                 `json:"purchaseOrderId,omitempty" minimum:"0" doc:"The purchase order these goods arrive for (same supplier and box)"`
 		Lines                 []StockEntryLineInput `json:"lines" minItems:"1" maxItems:"100"`
 	}
 }
@@ -557,6 +562,40 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 		if err != nil {
 			return err
 		}
+		// Pedido de compra: mesmo fornecedor; o box e a modalidade vêm dele.
+		var po *db.LockPurchaseOrderRow
+		poLines := map[int64]int64{}   // produto → linha do pedido
+		poLineIDs := map[int64]int64{} // linha → produto
+		if b.PurchaseOrderID > 0 {
+			o, err := tx.LockPurchaseOrder(ctx, b.PurchaseOrderID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return fieldError("body.purchaseOrderId", "purchase order not found", b.PurchaseOrderID)
+			}
+			if err != nil {
+				return err
+			}
+			if o.ClosedAt != nil {
+				return fieldError("body.purchaseOrderId", "the purchase order is closed", b.PurchaseOrderID)
+			}
+			if o.SupplierID != sup.PartyID {
+				return fieldError("body.supplierId", "the purchase order is from another supplier", b.SupplierID)
+			}
+			if b.UnitID == 0 {
+				b.UnitID = o.UnitID
+			}
+			if b.PurchaseMode == "" {
+				b.PurchaseMode, b.ConsignmentCommission = o.PurchaseMode, o.ConsignmentCommission
+			}
+			lines, err := tx.ListPurchaseOrderLines(ctx, o.ID)
+			if err != nil {
+				return err
+			}
+			for _, l := range lines {
+				poLines[l.ProductID] = l.ID
+				poLineIDs[l.ID] = l.ProductID
+			}
+			po = &o
+		}
 		// Modalidade: a informada, senão a do fornecedor.
 		mode, commission := b.PurchaseMode, b.ConsignmentCommission
 		if mode == "" {
@@ -582,6 +621,9 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 		if err != nil {
 			return err
 		}
+		if po != nil && po.UnitID != unitID {
+			return fieldError("body.unitId", "the purchase order is for another box", b.UnitID)
+		}
 		var defaultLoc *int64
 		locs, err := tx.ListStockLocations(ctx, db.ListStockLocationsParams{UnitID: &unitID})
 		if err != nil {
@@ -601,6 +643,11 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 		})
 		if err != nil {
 			return err
+		}
+		if po != nil {
+			if err := tx.SetEntryPurchaseOrder(ctx, db.SetEntryPurchaseOrderParams{ID: entryID, PurchaseOrderID: &po.ID}); err != nil {
+				return err
+			}
 		}
 		for i, ln := range b.Lines {
 			loc := fmt.Sprintf("body.lines[%d].", i)
@@ -644,6 +691,21 @@ func (h *handler) createEntry(ctx context.Context, in *entryInput) (*entryOutput
 			}); err != nil {
 				return err
 			}
+			if ln.PurchaseOrderLineID > 0 || po != nil {
+				lineID := ln.PurchaseOrderLineID
+				if lineID > 0 {
+					if pid, ok := poLineIDs[lineID]; !ok || pid != p.ID {
+						return fieldError(loc+"purchaseOrderLineId", "this line is not of the purchase order or of this product", lineID)
+					}
+				} else {
+					lineID = poLines[p.ID] // produto fora do pedido: entra sem linha
+				}
+				if lineID > 0 {
+					if err := tx.SetLotPurchaseLine(ctx, db.SetLotPurchaseLineParams{ID: lotID, LineID: &lineID}); err != nil {
+						return err
+					}
+				}
+			}
 			if reason := trim(ln.HoldReason); reason != nil {
 				if err := holdLot(ctx, tx, lotID, *reason); err != nil {
 					return err
@@ -672,6 +734,7 @@ func loadEntry(ctx context.Context, tx postgres.Tx, id int64) (StockEntry, error
 		ID: e.ID, Supplier: StockRef{ID: e.SupplierID, Name: partyName(e.SupplierTradeName, e.SupplierLegalName)},
 		ReceivedOn: e.ReceivedOn.Format(time.DateOnly), PurchaseMode: e.PurchaseMode, ConsignmentCommission: e.ConsignmentCommission,
 		DocumentNumber: e.DocumentNumber, Notes: e.Notes, CreatedBy: e.CreatedByName, CreatedAt: e.CreatedAt, Lots: []Lot{},
+		PurchaseOrderID: e.PurchaseOrderID,
 	}
 	rows, err := tx.ListLots(ctx, db.ListLotsParams{EntryID: &id, MaxRows: 500})
 	if err != nil {

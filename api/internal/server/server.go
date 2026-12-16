@@ -50,6 +50,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/sale"
 	"github.com/RicoGama/ceasa-fruit/api/internal/secrets"
 	"github.com/RicoGama/ceasa-fruit/api/internal/site"
+	"github.com/RicoGama/ceasa-fruit/api/internal/purchase"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stock"
 	"github.com/RicoGama/ceasa-fruit/api/internal/stocklocation"
 	"github.com/RicoGama/ceasa-fruit/api/internal/storeorder"
@@ -287,6 +288,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	price.Register(authed, database)
 	receivable.Register(authed, database)
 	stock.Register(authed, database)
+	purchase.Register(authed, database)
 	fiscalSvc := d.Fiscal
 	if fiscalSvc == nil {
 		fiscalSvc = &fiscal.Service{DB: database, Box: d.Secrets, Logger: d.Logger}

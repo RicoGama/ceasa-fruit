@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PickedProduct } from '~/components/ProductPicker.vue'
 import type { ProductUnits } from '~/composables/useProductUnits'
+import type { PurchaseOrder } from '~/types'
 
 definePageMeta({ layout: 'dashboard', permission: 'stock.edit' })
 useHead({ title: 'Entrada de mercadoria · CEASA Fruit' })
@@ -23,7 +24,7 @@ const form = reactive({
   documentNumber: '',
   notes: '',
 })
-interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, weightAuto: boolean, unitCost: number | null, locationId: number | undefined, hold: boolean, holdReason: string }
+interface Line { key: number, product: PickedProduct | null, info: ProductUnits | null, quantity: number | null, weightKg: number | null, weightAuto: boolean, unitCost: number | null, locationId: number | undefined, hold: boolean, holdReason: string, poLineId?: number }
 let nextKey = 1
 
 const boxes = useUnits()
@@ -41,9 +42,37 @@ watch(unitId, () => { for (const l of lines.value) l.locationId = defaultLocatio
 const newLine = (): Line => ({ key: nextKey++, product: null, info: null, quantity: null, weightKg: null, weightAuto: true, unitCost: null, locationId: defaultLocation.value, hold: false, holdReason: '' })
 const lines = ref<Line[]>([newLine()])
 
+// Recebendo um pedido de compra (?pedido=ID): fornecedor, box, modalidade e o
+// que falta chegar de cada produto já vêm preenchidos.
+const purchase = ref<PurchaseOrder | null>(null)
+onMounted(async () => {
+  const pid = Number(useRoute().query.pedido)
+  if (!pid) return
+  const { data } = await api.GET('/purchases/{id}', { params: { path: { id: pid } } })
+  if (!data) return
+  purchase.value = data as PurchaseOrder
+  form.supplierId = data.supplier.id
+  unitId.value = data.unit.id
+  form.purchaseMode = data.purchaseMode
+  form.commission = data.consignmentCommission != null ? Number(data.consignmentCommission) : null
+  const pending = data.lines.filter(l => Number(l.pending) > 0)
+  const built: Line[] = []
+  for (const l of pending) {
+    const line = newLine()
+    line.product = { id: l.product.id, displayName: l.product.name }
+    line.info = await units.load(l.product.id)
+    line.quantity = Number(l.pending)
+    line.weightKg = estimatedWeight(line)
+    line.unitCost = l.unitCost != null ? Number(l.unitCost) : null
+    line.poLineId = l.id
+    built.push(line)
+  }
+  if (built.length) lines.value = built
+})
+
 // Fornecedor escolhido: a modalidade e a comissão vêm do cadastro dele.
 watch(() => form.supplierId, async (id) => {
-  if (!id) return
+  if (!id || purchase.value?.supplier.id === id) return
   const { data } = await api.GET('/suppliers/{id}', { params: { path: { id } } })
   if (!data) return
   form.purchaseMode = data.defaultPurchaseMode
@@ -124,6 +153,7 @@ async function save() {
       consignmentCommission: form.purchaseMode === 'consignment' ? String(form.commission) : undefined,
       documentNumber: form.documentNumber.trim() || undefined,
       notes: form.notes.trim() || undefined,
+      purchaseOrderId: purchase.value && purchase.value.supplier.id === form.supplierId ? purchase.value.id : undefined,
       lines: filled.map(l => ({
         productId: l.product!.id,
         quantity: String(l.quantity),
@@ -131,6 +161,7 @@ async function save() {
         unitCost: form.purchaseMode === 'direct' && l.unitCost != null ? l.unitCost.toFixed(2) : undefined,
         locationId: l.locationId,
         holdReason: l.hold ? (l.holdReason.trim() || 'Avaliação no recebimento') : undefined,
+        purchaseOrderLineId: purchase.value && purchase.value.supplier.id === form.supplierId ? l.poLineId : undefined,
       })),
     },
   })
@@ -156,10 +187,20 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && lines.value.some(l =
 
     <template #body>
       <form class="mx-auto w-full max-w-5xl space-y-5" @submit.prevent="save">
+        <UAlert
+          v-if="purchase"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-clipboard-list"
+          :title="`Recebendo o pedido ${purchase.code} de ${purchase.supplier.name}`"
+          description="Vieram as quantidades que faltam chegar. Corrija pelo que chegou de verdade; produto que não veio, tire a linha."
+          :actions="[{ label: 'Ver o pedido', to: `/app/purchases/${purchase.id}`, color: 'neutral', variant: 'outline' }]"
+          data-testid="entry-purchase"
+        />
         <UPageCard variant="subtle">
           <div class="grid grid-cols-6 gap-3">
             <UFormField label="Fornecedor" class="col-span-6 sm:col-span-4">
-              <PartySelect v-model="form.supplierId" source="suppliers" placeholder="Buscar fornecedor" data-testid="entry-supplier" />
+              <PartySelect v-model="form.supplierId" source="suppliers" :current="purchase ? purchase.supplier : null" placeholder="Buscar fornecedor" data-testid="entry-supplier" />
             </UFormField>
             <UFormField v-if="boxes.multi.value" label="Box que recebe" class="col-span-6 sm:col-span-2">
               <USelect v-model="unitId" :items="boxes.items()" class="w-full" data-testid="entry-unit" />

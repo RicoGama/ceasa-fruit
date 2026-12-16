@@ -558,6 +558,7 @@ type Lot struct {
 	HeldBy               *int64
 	PriorityReason       *string
 	PriorityAt           *time.Time
+	PurchaseOrderLineID  *int64
 }
 
 type LotEvent struct {
@@ -731,6 +732,33 @@ type ProductPackaging struct {
 	Name      string
 	Quantity  *quantity.Quantity
 	Position  int16
+}
+
+type PurchaseOrder struct {
+	ID                    int64
+	SupplierID            int64
+	UnitID                int64
+	ExpectedOn            *time.Time
+	PurchaseMode          string
+	ConsignmentCommission *money.Percent
+	Notes                 *string
+	ClosedAt              *time.Time
+	ClosedReason          *string
+	Cancelled             bool
+	CreatedBy             *int64
+	Version               int32
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type PurchaseOrderLine struct {
+	ID        int64
+	OrderID   int64
+	Position  int16
+	ProductID int64
+	Quantity  quantity.Quantity
+	UnitCost  *money.Money
+	Notes     *string
 }
 
 type Receipt struct {
@@ -915,6 +943,7 @@ type StockEntry struct {
 	Notes                 *string
 	CreatedBy             *int64
 	CreatedAt             time.Time
+	PurchaseOrderID       *int64
 }
 
 type StockLocation struct {

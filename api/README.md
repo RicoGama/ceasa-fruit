@@ -1018,6 +1018,25 @@ critérios e vira Select.
   reposição" fica na venda (`shortage_ack_*`); chegou mercadoria, o pedido sai
   da lista sozinho.
 
+## Compras (`internal/purchase`)
+
+- **Pedido de compra** (`purchase_orders` + linhas): fornecedor, box que
+  recebe, entrega prevista, modalidade (a do fornecedor, se não informar) e o
+  que se pede de cada produto, com o custo combinado. Código `PC12`.
+- **Receber**: a entrada de mercadoria com `purchaseOrderId` (mesmo fornecedor
+  e box). Cada lote aponta para a linha do pedido (`lots.purchase_order_line_id`;
+  sem a linha, vale a do mesmo produto) e o recebido da linha é a soma dos lotes.
+- **Situação**, calculada: aberto (nada chegou), parcial, recebido; "fechar com
+  o que faltou" (`close`) e cancelar (só antes de chegar algo). Alterar só antes
+  de chegar algo. Fechado com pendência pode reabrir; cancelado, não.
+- **Reposição** (`GET /purchases/replenishment`): por produto no box, vendas
+  por dia (movimentações de venda menos devoluções nos últimos `lookback`
+  dias) × `days` + vendido e não separado − saldo livre (sem lote em
+  avaliação) − pedido e não chegou, arredondado para cima. Fornecedor sugerido:
+  o preferido no cadastro, senão o da última entrada.
+- Permissões `purchases.view` / `purchases.edit` (gerente faz; conferente e
+  financeiro veem).
+
 ## Contas a receber e caixa (vendas, etapa 3)
 
 `internal/receivable` (migration `00024`).

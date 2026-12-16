@@ -57,6 +57,10 @@ const (
 	// Estoque: ver lotes e saldos; dar entrada, registrar perda, contar, trocar de local.
 	StockView Permission = "stock.view"
 	StockEdit Permission = "stock.edit"
+	// Compras: ver os pedidos aos fornecedores e a sugestão de reposição;
+	// fazer, alterar, fechar e cancelar pedidos.
+	PurchasesView Permission = "purchases.view"
+	PurchasesEdit Permission = "purchases.edit"
 	// SelectClassify: classificar (e desclassificar) caixas de um lote como
 	// Faisão Select, conferindo os critérios da ficha do produto.
 	SelectClassify Permission = "select.classify"
@@ -80,6 +84,7 @@ var All = []Permission{
 	PaymentTermsEdit,
 	StockLocationsEdit,
 	StockView, StockEdit, SelectClassify,
+	PurchasesView, PurchasesEdit,
 	ChecksView, ChecksEdit,
 	ReceivablesView, ReceivablesEdit, CashOperate, CreditOverride, CardFeesEdit,
 	InvoicesView, InvoicesEdit, FiscalEdit,
@@ -100,6 +105,7 @@ var Implies = map[Permission]Permission{
 	ReceivablesEdit: ReceivablesView,
 	StockEdit:       StockView,
 	SelectClassify:  StockView,
+	PurchasesEdit:   PurchasesView,
 	InvoicesEdit:    InvoicesView,
 }
 
