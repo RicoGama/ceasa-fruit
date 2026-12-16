@@ -7,8 +7,9 @@
 //
 // Entra só quem tem CPF/CNPJ válido; cadastros com o mesmo documento viram um
 // só. Ficam fora as contas à vista do balcão, os sem documento e as contas
-// internas (avaria, bonificação, acerto). Todos entram como clientes; o
-// fornecedor é marcado depois, na tela.
+// internas (avaria, bonificação, acerto). Todos entram como clientes; quem
+// parece fornecedor (fora do RJ, CNAE agrícola, nome de produtor) entra também
+// como fornecedor.
 //
 // Sem -apply, só mostra o que vai fazer e grava a lista de conferência (CSV).
 // Com -apply, grava tudo numa transação. Pode rodar de novo: quem já existe
@@ -118,7 +119,7 @@ func run(r1, r2 string, apply bool, reportPath string) error {
 		return nil
 	}
 
-	var created, filled, kept, termsCreated int
+	var created, filled, kept, termsCreated, suppliers int
 	err = dbx.InTx(ctx, func(tx postgres.Tx) error {
 		termIDs, n, err := ensureTerms(ctx, tx.Raw, plan)
 		if err != nil {
@@ -129,6 +130,16 @@ func run(r1, r2 string, apply bool, reportPath string) error {
 			c, f, err := upsert(ctx, tx.Raw, p, cityOf[i], termIDs[p.Prazo])
 			if err != nil {
 				return fmt.Errorf("%s %s: %w", p.Document, p.LegalName, err)
+			}
+			added, err := ensureSupplier(ctx, tx.Raw, p)
+			if err != nil {
+				return fmt.Errorf("%s %s (fornecedor): %w", p.Document, p.LegalName, err)
+			}
+			if added {
+				suppliers++
+				if !c {
+					f = true
+				}
 			}
 			switch {
 			case c:
@@ -144,9 +155,9 @@ func run(r1, r2 string, apply bool, reportPath string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\nGravado: %d clientes novos, %d completados, %d já estavam completos; %d condições de pagamento novas.\n",
-		created, filled, kept, termsCreated)
-	fmt.Println("Próximo passo: marcar os fornecedores (cadastro → \"também é fornecedor\") e conferir a lista.")
+	fmt.Printf("\nGravado: %d clientes novos, %d completados, %d já estavam completos; %d condições de pagamento novas; %d marcados como fornecedor.\n",
+		created, filled, kept, termsCreated, suppliers)
+	fmt.Println("Próximo passo: conferir a lista. Fornecedor marcado por engano se desmarca na tela do cadastro.")
 	return nil
 }
 
@@ -171,6 +182,20 @@ func printSummary(plan *legacy.PartyPlan, withCity int) {
 	fmt.Printf("  tipo (pelo nome): %d varejo, %d supermercado, %d atacado/distribuidora, %d restaurante\n",
 		types["retailer"], types["supermarket"], types["wholesaler"], types["restaurant"])
 	fmt.Printf("  redes (matriz e filiais, mesma raiz de CNPJ): %d\n", plan.Chains)
+	sup := 0
+	for _, n := range plan.Suppliers {
+		sup += n
+	}
+	fmt.Printf("Também fornecedores: %d\n", sup)
+	byKind := map[string]int{}
+	for k, n := range plan.Suppliers {
+		if strings.HasPrefix(k, "fora do RJ") {
+			k = "fora do RJ"
+		}
+		byKind[k] += n
+	}
+	fmt.Printf("  %d fora do RJ, %d CNAE agrícola, %d nome de produtor (sítio, fazenda, cooperativa...)\n",
+		byKind["fora do RJ"], byKind["CNAE agrícola"], byKind["nome de produtor"])
 	fmt.Printf("Ficam fora: %d\n", len(plan.Skipped))
 	keys := make([]string, 0, len(why))
 	for k := range why {
@@ -431,6 +456,26 @@ func upsert(ctx context.Context, tx pgx.Tx, p legacy.PartyPlanned, cityID *int32
 		return false, false, err
 	}
 	return false, filled || tag.RowsAffected() > 0, nil
+}
+
+// ensureSupplier acrescenta o papel de fornecedor a quem o plano marcou (o
+// cadastro continua cliente). Quem já é fornecedor fica como está. O prazo de
+// compra fica em branco: o relatório só tem o prazo de venda.
+func ensureSupplier(ctx context.Context, tx pgx.Tx, p legacy.PartyPlanned) (bool, error) {
+	if p.SupplierReason == "" {
+		return false, nil
+	}
+	status := "active"
+	if p.Inactive {
+		status = "inactive"
+	}
+	tag, err := tx.Exec(ctx, `INSERT INTO suppliers (party_id, supplier_type, status)
+		SELECT id, $2, $3 FROM parties WHERE document = $1
+		ON CONFLICT (party_id) DO NOTHING`, p.Document, p.SupplierType, status)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // --- Lista de conferência ------------------------------------------------------------

@@ -67,3 +67,22 @@ func TestPartyPlan(t *testing.T) {
 		t.Errorf("prazos: %v", p.Prazos)
 	}
 }
+
+func TestSupplierOf(t *testing.T) {
+	for _, c := range []struct {
+		pp           PartyPlanned
+		cnae, reason string
+		kind         string
+	}{
+		{PartyPlanned{LegalName: "SUPERMERCADO X", UF: "RJ", PersonType: "company"}, "47.12-1-00", "", ""},
+		{PartyPlanned{LegalName: "VICENTE BALLARDIN", UF: "RS", PersonType: "individual"}, "", "fora do RJ (RS)", "producer"},
+		{PartyPlanned{LegalName: "DISTRIBUIDORA DE FRUTAS UNIAO LTDA", UF: "SP", PersonType: "company"}, "46.33-8-01", "fora do RJ (SP)", "wholesaler"},
+		{PartyPlanned{LegalName: "JOAO DA ROCA", UF: "RJ", PersonType: "individual"}, "01.32-6-00", "CNAE agrícola", "producer"},
+		{PartyPlanned{LegalName: "COOPERATIVA SERRANA", UF: "RJ", PersonType: "company"}, "", "nome de produtor", "cooperative"},
+	} {
+		r, k := supplierOf(c.pp, c.cnae)
+		if r != c.reason || k != c.kind {
+			t.Errorf("%s: %q %q", c.pp.LegalName, r, k)
+		}
+	}
+}

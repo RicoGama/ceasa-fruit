@@ -141,8 +141,12 @@ type PartyPlanned struct {
 	Prazo        int
 	Inactive     bool
 	CustomerType string
-	Notes        string
-	Marcas       []string
+	// Fornecedor: o relatório não diz; marca quem tem sinal forte (fora do RJ,
+	// CNAE agrícola, nome de produtor). Vazio = só cliente.
+	SupplierReason string
+	SupplierType   string
+	Notes          string
+	Marcas         []string
 }
 
 // PartyPlan: o que o importador de clientes vai fazer.
@@ -153,6 +157,8 @@ type PartyPlan struct {
 	Total   int
 	Prazos  map[int]int
 	Chains  int // redes: grupos de CNPJs com a mesma raiz
+	// Suppliers: quantos foram marcados também como fornecedor, por motivo.
+	Suppliers map[string]int
 }
 
 var internalAccount = regexp.MustCompile(`\b(AVARIA|BONIFIC\w*|ACERTO|DEVOLU\w*|DESCONTO|COMISS\w*|QUEBRA|DOACAO|DOAÇÃO|PERDA)\b`)
@@ -160,7 +166,7 @@ var internalAccount = regexp.MustCompile(`\b(AVARIA|BONIFIC\w*|ACERTO|DEVOLU\w*|
 // BuildPartyPlan junta os dois relatórios (pela ordem, conferindo a marca) e
 // monta os clientes: só CPF/CNPJ válido, um cadastro por documento.
 func BuildPartyPlan(detail []DetailRow, terms []TermRow) *PartyPlan {
-	p := &PartyPlan{Total: len(detail), Prazos: map[int]int{}}
+	p := &PartyPlan{Total: len(detail), Prazos: map[int]int{}, Suppliers: map[string]int{}}
 	aligned := len(terms) == len(detail)
 	if !aligned && len(terms) > 0 {
 		p.Issues = append(p.Issues, Issue{Problem: fmt.Sprintf("os relatórios têm quantidades diferentes (%d × %d): a fantasia e o código vêm só do relatório de clientes", len(detail), len(terms))})
@@ -320,6 +326,12 @@ func BuildPartyPlan(detail []DetailRow, terms []TermRow) *PartyPlan {
 			notes = append(notes, "Outros telefones: "+strings.Join(extraPhones, ", ")+".")
 		}
 		pp.Notes = strings.Join(notes, " ")
+		pp.SupplierReason, pp.SupplierType = supplierOf(pp, d.CNAE)
+		if pp.SupplierReason != "" {
+			p.Suppliers[pp.SupplierReason]++
+			p.Issues = append(p.Issues, Issue{Code: doc, Name: pp.LegalName,
+				Problem: "marcado também como fornecedor (" + pp.SupplierReason + "): desmarcar na tela se for só cliente"})
+		}
 		p.Prazos[pp.Prazo]++
 		p.Parties = append(p.Parties, pp)
 	}
@@ -343,6 +355,39 @@ func BuildPartyPlan(detail []DetailRow, terms []TermRow) *PartyPlan {
 	}
 	sort.SliceStable(p.Issues, func(a, b int) bool { return p.Issues[a].Name < p.Issues[b].Name })
 	return p
+}
+
+var (
+	producerName = regexp.MustCompile(`\b(SITIO|SÍTIO|FAZENDA|CHACARA|CHÁCARA|PRODUTOR\w*|AGRICOLA|AGRÍCOLA|AGROPECUARIA|AGROPECUÁRIA|AGRO|COOPERATIVA|COOP)\b`)
+	coopName     = regexp.MustCompile(`\b(COOPERATIVA|COOP)\b`)
+	agroCNAE     = regexp.MustCompile(`^0[123]`)
+)
+
+// supplierOf: por que este cadastro parece fornecedor (vazio = não parece) e
+// o tipo. A empresa vende para o Rio e compra de fora: quem é de outro estado
+// quase sempre é fornecedor.
+func supplierOf(pp PartyPlanned, cnae string) (reason, kind string) {
+	name := strings.ToUpper(pp.LegalName + " " + pp.TradeName)
+	agro := agroCNAE.MatchString(cnae)
+	switch {
+	case agro:
+		reason = "CNAE agrícola"
+	case producerName.MatchString(name):
+		reason = "nome de produtor"
+	case pp.UF != "" && pp.UF != "RJ":
+		reason = "fora do RJ (" + pp.UF + ")"
+	default:
+		return "", ""
+	}
+	switch {
+	case coopName.MatchString(name):
+		kind = "cooperative"
+	case agro || pp.PersonType == "individual" || producerName.MatchString(name):
+		kind = "producer"
+	default:
+		kind = "wholesaler"
+	}
+	return reason, kind
 }
 
 func customerType(name string) string {

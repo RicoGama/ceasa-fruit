@@ -752,7 +752,12 @@ coluna = (x − margem) / largura média do caractere.
 - **Tipo** do cliente pelo nome (supermercado, restaurante, distribuidora);
   "INATIVO" no nome entra inativo. O código da coluna sem título (D, C, NF,
   V...) vai para as observações: ninguém sabe o que significa.
-- Todos entram como **clientes**; o fornecedor se marca depois na tela.
+- Todos entram como **clientes**. O relatório não diz quem é fornecedor, então
+  quem tem sinal forte entra **também como fornecedor** (`supplierOf`): fora do
+  RJ (a empresa vende para o Rio e compra de fora), CNAE agrícola (01–03) ou
+  nome de produtor (sítio, fazenda, agrícola, cooperativa...). O tipo sai do
+  nome (cooperativa, produtor ou atacadista) e o prazo de compra fica em branco.
+  Cada um aparece na lista de conferência; marcado por engano se desmarca na tela.
 - **Pode rodar de novo**: mesmo CPF/CNPJ não duplica; só completa o vazio.
 
 ## Nota fiscal (etapa 5a: base fiscal)
