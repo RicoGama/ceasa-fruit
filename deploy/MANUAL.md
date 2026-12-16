@@ -72,7 +72,8 @@ O mesmo pacote instala numa VPS na internet. A diferença é a opção
 - liga o **firewall**: ficam abertas só a porta do SSH, a 80 e a 443. A API
   e o banco já escutam só dentro da máquina.
 
-Antes: uma VPS com **Ubuntu Server 26.04 LTS** limpa (2 GB de memória
+Antes: uma VPS com **Ubuntu Server 26.04 LTS ou 24.04 LTS** limpa (no 24.04, a
+instalação traz o Node 24 da NodeSource, porque o do Ubuntu é antigo) (2 GB de memória
 bastam para demonstração; 4 GB ficam folgados) e, se o provedor tiver
 firewall próprio no painel, as portas **80 e 443 liberadas** lá também.
 
