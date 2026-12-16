@@ -11,6 +11,8 @@ StartLimitIntervalSec=0
 User=ceasa
 Group=ceasa
 EnvironmentFile=/etc/ceasa-fruit/ceasa.env
+# Só dentro da máquina: quem chega de fora passa pelo Caddy (HTTPS).
+Environment=HOST=127.0.0.1
 ExecStart=/opt/ceasa-fruit/current/bin/ceasa-api
 Restart=always
 RestartSec=2

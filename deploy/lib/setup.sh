@@ -28,22 +28,81 @@ enable_units() {
 
 # --- Caddy (HTTPS) --------------------------------------------------------------
 # SERVER_HOSTS="ceasa-fruit.local 192.168.0.50" vira os endereços do site.
+#
+# Rede do box (SERVER_PUBLIC=no): certificado próprio para todos os endereços.
+# VPS na internet (SERVER_PUBLIC=yes): nome de domínio ganha certificado do
+# Let's Encrypt (válido em qualquer navegador, renovado sozinho); IP puro não
+# pode ter esse certificado, então continua com o próprio.
+is_ip() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || $1 == *:* ]]; }
+
 render_caddy() {
-  local hosts=${SERVER_HOSTS:-localhost}
-  local https_sites http_sites h
-  https_sites=$(for h in $hosts localhost; do printf '%s ' "$h"; done | xargs -n1 | awk '!seen[$0]++' | paste -sd, | sed 's/,/, /g')
-  http_sites=$(for h in $hosts; do printf 'http://%s ' "$h"; done | xargs -n1 | awk '!seen[$0]++' | paste -sd, | sed 's/,/, /g')
-  [[ -n $http_sites ]] || http_sites="http://localhost"
-  sed -e "s|__HTTPS_SITES__|$https_sites|" \
-      -e "s|__HTTP_SITES__|$http_sites|" \
-      -e "s|__APP_ROOT__|$APP_ROOT|" \
-      "$CURRENT_LINK/deploy/caddy/Caddyfile.tmpl" >/etc/caddy/Caddyfile.new
+  local hosts=${SERVER_HOSTS:-localhost} public=${SERVER_PUBLIC:-no}
+  local h own=() acme=() global sites tmpl
+  for h in $hosts; do
+    if [[ $public == yes ]] && ! is_ip "$h" && [[ $h != localhost && $h != *.local ]]; then
+      acme+=("$h")
+    else
+      own+=("$h")
+    fi
+  done
+  # localhost sempre (certificado próprio): é por onde a instalação e o
+  # ceasa-status conferem que as telas abrem pelo HTTPS.
+  own+=(localhost)
+  join() { printf '%s\n' "$@" | awk 'NF && !seen[$0]++' | paste -sd, | sed 's/,/, /g'; }
+
+  if [[ $public == yes ]]; then
+    global=$'\tskip_install_trust'
+    [[ -n ${ALERT_EMAIL:-} ]] && global+=$'\n\temail '"$ALERT_EMAIL"
+  else
+    # Rede do box: sem domínio na internet, todo certificado é próprio.
+    global=$'\tlocal_certs\n\tskip_install_trust'
+  fi
+  sites=
+  if (( ${#acme[@]} )); then
+    sites+="$(join "${acme[@]}") {"$'\n\timport ceasa_app\n}\n\n'
+  fi
+  if (( ${#own[@]} )); then
+    sites+="$(join "${own[@]}") {"$'\n'
+    [[ $public == yes ]] && sites+=$'\ttls internal\n'
+    sites+=$'\timport ceasa_app\n}\n\n'
+    local http=(); for h in "${own[@]}"; do [[ $h == localhost && ${#own[@]} -gt 1 ]] && continue; http+=("http://$h"); done
+    (( ${#http[@]} )) || http=(http://localhost)
+    sites+="$(join "${http[@]}") {"$'\n\timport ceasa_cert\n}\n'
+  fi
+
+  install -d -m 0755 /etc/caddy/sites.d
+  [[ -e /etc/caddy/sites.d/00-leia-me.caddy ]] || cat >/etc/caddy/sites.d/00-leia-me.caddy <<'TXT'
+# Outros sites deste servidor (ex.: o site institucional na VPS), um arquivo
+# .caddy por site. A instalação do CEASA Fruit não mexe nesta pasta.
+# Depois de mudar: sudo systemctl reload caddy
+TXT
+  tmpl=$(<"$CURRENT_LINK/deploy/caddy/Caddyfile.tmpl")
+  tmpl=${tmpl//__GLOBAL_OPTIONS__/$global}
+  tmpl=${tmpl//__SITES__/$sites}
+  tmpl=${tmpl//__APP_ROOT__/$APP_ROOT}
+  printf '%s\n' "$tmpl" >/etc/caddy/Caddyfile.new
   if caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile >/dev/null 2>&1; then
     mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
   else
     caddy validate --config /etc/caddy/Caddyfile.new --adapter caddyfile || true
     die "Caddyfile inválido (veja acima); o anterior foi mantido"
   fi
+}
+
+# --- Firewall (só na VPS) ---------------------------------------------------------
+# Na internet, só SSH, HTTP e HTTPS ficam abertos. A porta do SSH vem da
+# configuração do próprio sshd, para não trancar quem está instalando.
+setup_firewall() {
+  [[ ${SERVER_PUBLIC:-no} == yes ]] || return 0
+  command -v ufw >/dev/null || apt-get install -y -qq ufw >/dev/null
+  local p ports
+  ports=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | sort -u)
+  [[ -n $ports ]] || ports=22
+  for p in $ports; do ufw allow "$p/tcp" >/dev/null; done
+  ufw allow 80/tcp >/dev/null
+  ufw allow 443/tcp >/dev/null
+  ufw --force enable >/dev/null
+  ok "firewall ligado: abertas só as portas $(echo $ports | tr ' ' ',') (SSH), 80 e 443"
 }
 
 # Copia o certificado raiz do Caddy para o endereço /certificado.

@@ -24,7 +24,7 @@ echo "==> API (Go) -> $name/bin"
 (
   cd api
   export CGO_ENABLED=0 GOOS=linux GOARCH=${GOARCH:-amd64}
-  for cmd in api seed set-password; do
+  for cmd in api seed set-password seed-demo; do
     go build -trimpath -ldflags "-s -w" -o "$out/bin/ceasa-$cmd" "./cmd/$cmd"
   done
 )

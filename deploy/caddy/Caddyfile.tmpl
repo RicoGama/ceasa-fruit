@@ -1,14 +1,14 @@
 # Gerado por ceasa-fruit (deploy/caddy/Caddyfile.tmpl). Não edite à mão:
 # é refeito a cada instalação/atualização. Os endereços vêm de SERVER_HOSTS
-# em /etc/ceasa-fruit/ops.env.
+# em /etc/ceasa-fruit/ops.env. Outros sites deste servidor (por exemplo, o
+# site institucional na VPS) ficam em /etc/caddy/sites.d/*.caddy, que a
+# instalação não toca.
 {
-	# HTTPS na rede do box com certificado próprio (não há domínio na
-	# internet). Os aparelhos instalam o certificado uma vez: /certificado
-	local_certs
-	skip_install_trust
+__GLOBAL_OPTIONS__
 }
 
-__HTTPS_SITES__ {
+# O sistema: front (Nuxt) na porta 3000, que repassa /api para a API.
+(ceasa_app) {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:3000
 
@@ -27,8 +27,9 @@ __HTTPS_SITES__ {
 	}
 }
 
-__HTTP_SITES__ {
-	# Certificado para instalar nos celulares e computadores do box.
+# Endereços com certificado próprio (rede do box, ou IP sem domínio): o
+# certificado para instalar nos aparelhos fica em http://<endereço>/certificado.
+(ceasa_cert) {
 	handle /certificado {
 		root * /var/lib/ceasa-fruit/www
 		rewrite * /ceasa-fruit-ca.crt
@@ -40,3 +41,6 @@ __HTTP_SITES__ {
 		redir https://{host}{uri} permanent
 	}
 }
+
+__SITES__
+import /etc/caddy/sites.d/*.caddy

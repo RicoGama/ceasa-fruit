@@ -62,6 +62,60 @@ sudo grep RESTIC_PASSWORD /etc/ceasa-fruit/ops.env
 A instalação pode rodar de novo quantas vezes precisar: ela não apaga dados,
 não troca senhas e mantém as configurações.
 
+### Numa VPS (demonstração, antes do servidor do box)
+
+O mesmo pacote instala numa VPS na internet. A diferença é a opção
+`--public`, que:
+
+- troca o certificado próprio pelo do **Let's Encrypt** nos endereços com
+  nome (gratuito, aceito por qualquer navegador, renovado sozinho);
+- liga o **firewall**: ficam abertas só a porta do SSH, a 80 e a 443. A API
+  e o banco já escutam só dentro da máquina.
+
+Antes: uma VPS com **Ubuntu Server 26.04 LTS** limpa (2 GB de memória
+bastam para demonstração; 4 GB ficam folgados) e, se o provedor tiver
+firewall próprio no painel, as portas **80 e 443 liberadas** lá também.
+
+```bash
+tar xzf ceasa-fruit-*.tar.gz
+```
+
+```bash
+sudo ./ceasa-fruit-*/deploy/install.sh --public --admin-email voce@empresa.com.br
+```
+
+**Sem domínio**, o sistema fica em dois endereços:
+
+| Endereço | HTTPS |
+|---|---|
+| `https://<IP>.sslip.io` (ex.: `https://203.0.113.10.sslip.io`) | certificado válido, sem aviso. O sslip.io é um serviço gratuito que responde qualquer `<IP>.sslip.io` com o próprio IP |
+| `https://<IP>` | abre com aviso de segurança: IP puro não recebe certificado público. Para tirar o aviso num aparelho, instale `http://<IP>/certificado` (seção 3) |
+
+Se o IP que a instalação detectou não for o público (alguns provedores usam
+IP interno), informe os endereços: `--hosts "203.0.113.10.sslip.io 203.0.113.10"`.
+
+**Quando houver domínio**: aponte o domínio (registro DNS tipo A) para o IP
+da VPS e rode a instalação de novo com ele na frente:
+
+```bash
+sudo /opt/ceasa-fruit/current/deploy/install.sh --public --hosts "sistema.empresa.com.br 203.0.113.10.sslip.io"
+```
+
+**Dados de exemplo** (5 fornecedores, 5 clientes e 50 produtos fictícios):
+
+```bash
+sudo ceasa-demo-data
+```
+
+Na demonstração, deixe a nota fiscal em **homologação** (o padrão) e use os
+dados de exemplo: os cadastros do sistema antigo têm dados reais de pessoas
+(LGPD). Nada da VPS precisa ir para o servidor do box: lá se instala do zero.
+
+**O site institucional na mesma VPS**: cada site ganha um arquivo em
+`/etc/caddy/sites.d/` (por exemplo `site.caddy`). A instalação e as
+atualizações do sistema refazem a configuração principal do Caddy, mas não
+mexem nessa pasta. Depois de mudar: `sudo systemctl reload caddy`.
+
 ## 3. Certificado nos aparelhos (uma vez por aparelho)
 
 O HTTPS usa um certificado próprio do servidor (a rede do box não tem domínio
@@ -354,6 +408,7 @@ que tem. Precisa que o servidor alcance `www.bcb.gov.br`.
 | `sudo ceasa-restore` | restaura um backup (veja o item 5) |
 | `sudo ceasa-update <pacote>` | atualiza o sistema (veja o item 6) |
 | `sudo ceasa-usb-setup` | prepara um HD externo |
+| `sudo ceasa-demo-data` | dados de exemplo (só na VPS de demonstração) |
 | `journalctl -u ceasa-api -f` | log da API, ao vivo |
 | `journalctl -t ceasa-fruit` | registro das rotinas (backup, avisos, atualizações) |
 

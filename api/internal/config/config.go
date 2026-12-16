@@ -14,6 +14,9 @@ import (
 // Config reúne tudo o que a API precisa para subir.
 // Campos com letra maiúscula são "exportados" (visíveis fora deste pacote).
 type Config struct {
+	// Host: em que endereço a API escuta. Vazio = todos (desenvolvimento); no
+	// servidor, 127.0.0.1: só o Caddy e o front chegam nela, nunca a internet.
+	Host        string
 	Port        string
 	DatabaseURL string
 	CORSOrigins []string
@@ -101,6 +104,7 @@ type OrdersMail struct {
 // Load monta uma Config a partir do ambiente, com padrões de desenvolvimento.
 func Load() Config {
 	return Config{
+		Host:           getEnv("HOST", ""),
 		Port:           getEnv("PORT", "8080"),
 		DatabaseURL:    getEnv("DATABASE_URL", "postgres://ceasa:ceasa@localhost:5432/ceasa?sslmode=disable"),
 		CORSOrigins:    strings.Split(getEnv("CORS_ORIGINS", "http://localhost:3000"), ","),

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Dados de exemplo para demonstração (5 fornecedores, 5 clientes e 50
+# produtos, todos fictícios). Pode rodar de novo: o que já existe não duplica.
+#
+# Só na VPS de demonstração (install.sh --public). No servidor do box, os
+# cadastros são os de verdade: lá ele se recusa, a não ser com --force.
+#   sudo ceasa-demo-data
+source /opt/ceasa-fruit/current/deploy/lib/common.sh
+require_root
+load_all_env
+
+if [[ ${SERVER_PUBLIC:-no} != yes && ${1:-} != --force ]]; then
+  die "este servidor não é a VPS de demonstração; os dados de exemplo se misturariam aos de verdade (use --force se tiver certeza)"
+fi
+sudo -u "$APP_USER" env "DATABASE_URL=$DATABASE_URL" "$CURRENT_LINK/bin/ceasa-seed-demo"

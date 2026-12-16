@@ -7,8 +7,11 @@
 # Opções:
 #   --admin-email E-MAIL   cria o primeiro administrador (só se não houver usuários)
 #   --alert-email E-MAIL   para onde vão os avisos (backup, disco, no-break...)
-#   --hosts "a b"          endereços do sistema na rede do box
-#                          (padrão: <nome-do-servidor>.local e o IP da máquina)
+#   --hosts "a b"          endereços do sistema (o primeiro é o principal)
+#                          (padrão: <nome-do-servidor>.local e o IP da máquina;
+#                          com --public: <IP>.sslip.io e o IP)
+#   --public               servidor na internet (VPS): HTTPS do Let's Encrypt
+#                          para nomes de domínio e firewall só com SSH, 80 e 443
 #   --ups                  configura o no-break ligado no USB do servidor
 #
 # Pode rodar de novo quantas vezes quiser: nada é apagado, senhas e
@@ -22,13 +25,14 @@ source "$RELEASE/deploy/lib/setup.sh"
 # shellcheck source=lib/notify.sh
 source "$RELEASE/deploy/lib/notify.sh"
 
-ADMIN_EMAIL='' ALERT='' HOSTS='' UPS=no
+ADMIN_EMAIL='' ALERT='' HOSTS='' UPS=no PUBLIC=
 while [[ $# -gt 0 ]]; do
   case $1 in
     --admin-email) ADMIN_EMAIL=$2; shift 2 ;;
     --alert-email) ALERT=$2; shift 2 ;;
     --hosts) HOSTS=$2; shift 2 ;;
     --ups) UPS=yes; shift ;;
+    --public) PUBLIC=yes; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) die "opção desconhecida: $1 (veja --help)" ;;
   esac
@@ -46,7 +50,7 @@ info "pacotes do sistema (Postgres, Caddy, Node, restic...)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-  postgresql caddy nodejs restic msmtp ca-certificates curl sudo \
+  postgresql caddy nodejs restic msmtp ca-certificates curl sudo ufw \
   avahi-daemon smartmontools nut unattended-upgrades tzdata util-linux parted e2fsprogs \
   poppler-utils >/dev/null
 ok "pacotes instalados"
@@ -81,9 +85,20 @@ ln -sfn "$target" "$CURRENT_LINK.tmp" && mv -T "$CURRENT_LINK.tmp" "$CURRENT_LIN
 ok "versão $APP_VERSION em $target"
 
 # --- 4. Configuração (criada só na primeira vez) -----------------------------------------
+# Instalação anterior: o modo (box ou VPS) e os endereços ficam como estavam,
+# a não ser que esta execução diga outros.
+HOSTS_GIVEN=$HOSTS
+[[ -z $PUBLIC && -f $OPS_ENV ]] && PUBLIC=$(sed -nE 's/^SERVER_PUBLIC=(.*)$/\1/p' "$OPS_ENV")
+PUBLIC=${PUBLIC:-no}
 if [[ -z $HOSTS ]]; then
   ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -1)
-  HOSTS="$(hostname).local ${ip:-}"
+  if [[ $PUBLIC == yes ]]; then
+    # Sem domínio: o sslip.io devolve o próprio IP para <IP>.sslip.io, e com
+    # um nome o Let's Encrypt emite certificado válido. O IP puro fica também.
+    HOSTS="${ip:+$ip.sslip.io }${ip:-}"
+  else
+    HOSTS="$(hostname).local ${ip:-}"
+  fi
 fi
 main_host=${HOSTS%% *}
 
@@ -135,6 +150,11 @@ ENV
   umask 022
 fi
 chown root:"$APP_USER" "$APP_ENV" && chmod 0640 "$APP_ENV"
+# Endereços novos (ex.: a VPS ganhou domínio): o endereço do sistema muda junto.
+if [[ -n $HOSTS_GIVEN ]]; then
+  set_env_value "$APP_ENV" APP_URL "https://$main_host"
+  set_env_value "$APP_ENV" CORS_ORIGINS "https://$main_host"
+fi
 # Instalações anteriores ao certificado digital: cria a chave uma vez.
 if ! grep -qE '^SECRETS_KEY=.{32,}' "$APP_ENV"; then
   info "criando a chave do certificado digital (SECRETS_KEY)"
@@ -147,8 +167,11 @@ if [[ ! -f $OPS_ENV ]]; then
   cat >"$OPS_ENV" <<ENV
 # Backup, avisos e no-break. Só o administrador do servidor lê este arquivo.
 
-# Endereços do sistema na rede do box (o primeiro é o principal).
+# Endereços do sistema (o primeiro é o principal).
 SERVER_HOSTS="$HOSTS"
+
+# yes = servidor na internet (VPS): Let's Encrypt e firewall (install.sh --public).
+SERVER_PUBLIC=$PUBLIC
 
 # Quem recebe os avisos (backup que falhou, disco cheio, falta de luz...).
 ALERT_EMAIL=$ALERT
@@ -192,6 +215,8 @@ fi
 chmod 0600 "$OPS_ENV"
 [[ -n $ALERT ]] && set_env_value "$OPS_ENV" ALERT_EMAIL "$ALERT"
 [[ $UPS == yes ]] && set_env_value "$OPS_ENV" UPS_ENABLED yes
+set_env_value "$OPS_ENV" SERVER_PUBLIC "$PUBLIC"
+[[ -n $HOSTS_GIVEN ]] && set_env_value "$OPS_ENV" SERVER_HOSTS "\"$HOSTS\""
 load_all_env
 
 # --- 5. PostgreSQL -------------------------------------------------------------------------
@@ -210,6 +235,7 @@ install_commands
 install_units "$CURRENT_LINK"
 render_msmtp
 render_nut
+setup_firewall
 
 # --- 7. Sistema no ar ---------------------------------------------------------------------------
 info "subindo o sistema"
@@ -223,7 +249,12 @@ if ! wait_for_app 120; then
   journalctl -u ceasa-api -u ceasa-web -n 30 --no-pager >&2 || true
   die "o sistema não respondeu (logs acima)"
 fi
-publish_root_cert
+# Certificado próprio só existe para endereços sem domínio.
+own_cert=no
+for h in $SERVER_HOSTS; do
+  if [[ $SERVER_PUBLIC != yes ]] || is_ip "$h"; then own_cert=yes; fi
+done
+[[ $own_cert == yes ]] && publish_root_cert
 ok "sistema no ar"
 
 # --- 8. Primeiro administrador ---------------------------------------------------------------------
@@ -248,7 +279,19 @@ ${_G}${_B}CEASA Fruit $APP_VERSION instalado.${_N}
 
   Endereço:      https://$main_host
   Outros:        $(for h in $SERVER_HOSTS; do printf 'https://%s ' "$h"; done)
-  Certificado:   http://$main_host/certificado  (instale uma vez em cada aparelho)
+DONE
+if [[ $SERVER_PUBLIC == yes ]]; then
+  for h in $SERVER_HOSTS; do
+    if is_ip "$h"; then
+      echo "  Pelo IP:       https://$h abre com aviso de segurança (IP não tem certificado público);"
+      echo "                 para tirar o aviso, instale http://$h/certificado no aparelho"
+    fi
+  done
+  echo "  Firewall:      abertas só SSH, 80 e 443 (sudo ufw status)"
+else
+  echo "  Certificado:   http://$main_host/certificado  (instale uma vez em cada aparelho)"
+fi
+cat <<DONE
   Situação:      sudo ceasa-status
 DONE
 if [[ -n $admin_msg ]]; then
