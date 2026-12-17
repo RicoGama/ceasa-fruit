@@ -3197,6 +3197,7 @@
           "permissions": {
             "items": {
               "enum": [
+                "dashboard.view",
                 "suppliers.view",
                 "suppliers.edit",
                 "customers.view",
@@ -4226,6 +4227,689 @@
           "selectPrice",
           "selectLastPrice",
           "selectLastDate"
+        ],
+        "type": "object"
+      },
+      "DashAttention": {
+        "additionalProperties": false,
+        "properties": {
+          "inboxNew": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lotsExpiring": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lotsHeld": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "purchasesLate": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shortages": {
+            "description": "Confirmed orders the free stock does not cover (not yet acknowledged)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "transfersArriving": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "webPending": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inboxNew",
+          "webPending",
+          "shortages",
+          "lotsHeld",
+          "lotsExpiring",
+          "purchasesLate",
+          "transfersArriving"
+        ],
+        "type": "object"
+      },
+      "DashCustomer": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "count",
+          "total"
+        ],
+        "type": "object"
+      },
+      "DashDay": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "count",
+          "total"
+        ],
+        "type": "object"
+      },
+      "DashLossReason": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "damaged",
+              "overripe",
+              "rotten",
+              "temperature",
+              "other"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "total",
+          "count"
+        ],
+        "type": "object"
+      },
+      "DashLosses": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DashLossReason"
+            },
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/DashMoney2"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "kg",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "DashMoney2": {
+        "additionalProperties": false,
+        "properties": {
+          "previous": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "value": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "previous"
+        ],
+        "type": "object"
+      },
+      "DashOpenOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "assignedName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "who": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "status",
+          "receivedAt",
+          "subject",
+          "who",
+          "assignedName"
+        ],
+        "type": "object"
+      },
+      "DashPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "month": {
+            "examples": [
+              "2026-12"
+            ],
+            "type": "string"
+          },
+          "prevFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "prevTo": {
+            "description": "Same number of days of the previous month, for a fair comparison",
+            "format": "date",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day counted (today, in the current month)",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "from",
+          "to",
+          "prevFrom",
+          "prevTo"
+        ],
+        "type": "object"
+      },
+      "DashProduct": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "hasWeight": {
+            "description": "False: no average weight, so it counts 0 kg",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lossesKg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "lossesQty": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "lossesValue": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purchasesKg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "purchasesKgPrev": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "purchasesQty": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "purchasesValue": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "salesKg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "salesKgPrev": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "salesQty": {
+            "description": "In the stock unit",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "salesValue": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "stockKg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockLots": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stockQty": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "stockUnit": {
+            "type": "string"
+          },
+          "variety": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "variety",
+          "category",
+          "stockUnit",
+          "hasWeight",
+          "salesValue",
+          "salesQty",
+          "salesKg",
+          "salesKgPrev",
+          "purchasesValue",
+          "purchasesQty",
+          "purchasesKg",
+          "purchasesKgPrev",
+          "lossesQty",
+          "lossesKg",
+          "lossesValue",
+          "stockQty",
+          "stockKg",
+          "stockLots"
+        ],
+        "type": "object"
+      },
+      "DashPurchases": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/DashMoney2"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "kg"
+        ],
+        "type": "object"
+      },
+      "DashQuotes": {
+        "additionalProperties": false,
+        "properties": {
+          "converted": {
+            "description": "Arrived in the period and became a sale",
+            "format": "int64",
+            "type": "integer"
+          },
+          "discarded": {
+            "description": "Discarded in the period (lost)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "description": "New or in progress, now",
+            "format": "int64",
+            "type": "integer"
+          },
+          "received": {
+            "description": "Arrived in the period",
+            "format": "int64",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Nobody picked them up yet",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "waiting",
+          "received",
+          "converted",
+          "discarded"
+        ],
+        "type": "object"
+      },
+      "DashSales": {
+        "additionalProperties": false,
+        "properties": {
+          "averageTicket": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "countPrevious": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "customers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "$ref": "#/components/schemas/DashMoney2"
+          }
+        },
+        "required": [
+          "count",
+          "countPrevious",
+          "total",
+          "customers",
+          "averageTicket"
+        ],
+        "type": "object"
+      },
+      "DashStock": {
+        "additionalProperties": false,
+        "properties": {
+          "expiring": {
+            "description": "Expire within 2 days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "fresh": {
+            "description": "Lots up to 2 days old",
+            "format": "int64",
+            "type": "integer"
+          },
+          "held": {
+            "description": "On hold (under evaluation)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kg": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "lots": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "middle": {
+            "description": "3 to 5 days old",
+            "format": "int64",
+            "type": "integer"
+          },
+          "old": {
+            "description": "More than 5 days old: should go first",
+            "format": "int64",
+            "type": "integer"
+          },
+          "priority": {
+            "description": "Marked to go first",
+            "format": "int64",
+            "type": "integer"
+          },
+          "value": {
+            "description": "Balance × unit cost (consignment lots have no cost)",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lots",
+          "value",
+          "kg",
+          "fresh",
+          "middle",
+          "old",
+          "held",
+          "priority",
+          "expiring"
+        ],
+        "type": "object"
+      },
+      "Dashboard": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Dashboard.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "attention": {
+            "$ref": "#/components/schemas/DashAttention"
+          },
+          "losses": {
+            "$ref": "#/components/schemas/DashLosses"
+          },
+          "openOrders": {
+            "items": {
+              "$ref": "#/components/schemas/DashOpenOrder"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/DashPeriod"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/DashProduct"
+            },
+            "type": "array"
+          },
+          "productsWithoutWeight": {
+            "description": "Products in the table without average weight (their kg is 0)",
+            "format": "int64",
+            "type": "integer"
+          },
+          "purchases": {
+            "$ref": "#/components/schemas/DashPurchases"
+          },
+          "quotes": {
+            "$ref": "#/components/schemas/DashQuotes"
+          },
+          "sales": {
+            "$ref": "#/components/schemas/DashSales"
+          },
+          "salesByDay": {
+            "items": {
+              "$ref": "#/components/schemas/DashDay"
+            },
+            "type": "array"
+          },
+          "stock": {
+            "$ref": "#/components/schemas/DashStock"
+          },
+          "topCustomers": {
+            "items": {
+              "$ref": "#/components/schemas/DashCustomer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "quotes",
+          "sales",
+          "purchases",
+          "losses",
+          "stock",
+          "products",
+          "salesByDay",
+          "topCustomers",
+          "attention",
+          "openOrders",
+          "productsWithoutWeight"
         ],
         "type": "object"
       },
@@ -6872,9 +7556,7 @@
             "description": "Order of the products on the site",
             "enum": [
               "manual",
-              "name",
-              "price_asc",
-              "price_desc"
+              "name"
             ],
             "type": "string"
           },
@@ -13922,6 +14604,7 @@
             "description": "For the admin role, the whole catalog",
             "items": {
               "enum": [
+                "dashboard.view",
                 "suppliers.view",
                 "suppliers.edit",
                 "customers.view",
@@ -14016,6 +14699,7 @@
           "permissions": {
             "items": {
               "enum": [
+                "dashboard.view",
                 "suppliers.view",
                 "suppliers.edit",
                 "customers.view",
@@ -14117,6 +14801,7 @@
           "permissions": {
             "items": {
               "enum": [
+                "dashboard.view",
                 "suppliers.view",
                 "suppliers.edit",
                 "customers.view",
@@ -16018,9 +16703,7 @@
           "sortMode": {
             "enum": [
               "manual",
-              "name",
-              "price_asc",
-              "price_desc"
+              "name"
             ],
             "type": "string"
           }
@@ -23266,6 +23949,70 @@
         ],
         "x-permissions": [
           "customers.edit"
+        ]
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "description": "Month to date compared with the same days of the previous month. Dates are Rio days; kg uses the product average weight.",
+        "operationId": "get-dashboard",
+        "parameters": [
+          {
+            "description": "YYYY-MM; empty = current month",
+            "explode": false,
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "description": "YYYY-MM; empty = current month",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Box; 0 = all boxes",
+            "explode": false,
+            "in": "query",
+            "name": "unitId",
+            "schema": {
+              "description": "Box; 0 = all boxes",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Manager dashboard: quotes, sales, purchases, losses and stock",
+        "tags": [
+          "Dashboard"
+        ],
+        "x-permissions": [
+          "dashboard.view"
         ]
       }
     },

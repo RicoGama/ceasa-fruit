@@ -42,6 +42,11 @@ export const permissionGroups = [
     label: 'Comercial',
     resources: [
       {
+        label: 'Painel do gestor',
+        description: 'A Visão geral com os números da empresa: cotações, vendas, compras, perdas e estoque por lote, por mês e por box.',
+        actions: [{ permission: 'dashboard.view', label: 'Ver' }],
+      },
+      {
         label: 'Vendas e pedidos',
         description: 'Vender no balcão, anotar pedidos, separar, entregar e cancelar. O desconto máximo fica no próprio papel.',
         actions: [

@@ -209,6 +209,27 @@ type Querier interface {
 	// canceladas, menos a venda que está sendo alterada) e quanto está vencido
 	// (também sem essa venda).
 	CustomerCredit(ctx context.Context, arg CustomerCreditParams) (CustomerCreditRow, error)
+	// O que pede ação agora.
+	DashboardAttention(ctx context.Context, arg DashboardAttentionParams) (DashboardAttentionRow, error)
+	DashboardLossReasons(ctx context.Context, arg DashboardLossReasonsParams) ([]DashboardLossReasonsRow, error)
+	DashboardLosses(ctx context.Context, arg DashboardLossesParams) (DashboardLossesRow, error)
+	DashboardOpenInbox(ctx context.Context) ([]DashboardOpenInboxRow, error)
+	// Por produto: vendas, compras e perdas no período e no anterior, e o
+	// estoque de agora. As linhas que tiveram algum movimento.
+	DashboardProducts(ctx context.Context, arg DashboardProductsParams) ([]DashboardProductsRow, error)
+	// Compras = entradas de fornecedor (não conta lote que veio de outro box nem
+	// caixa classificada como Select, que já tinham entrado).
+	DashboardPurchases(ctx context.Context, arg DashboardPurchasesParams) (DashboardPurchasesRow, error)
+	// Caixa de pedidos (todo pedido que chega: e-mail, site, telefone...).
+	DashboardQuotes(ctx context.Context, arg DashboardQuotesParams) (DashboardQuotesRow, error)
+	// Painel do gestor. Datas no dia do Rio. "kg" = quantidade na unidade de
+	// estoque × peso médio do produto (produto vendido por kg: 1). Produto sem
+	// peso médio não entra nos totais em kg (entra nos valores em R$).
+	DashboardSales(ctx context.Context, arg DashboardSalesParams) (DashboardSalesRow, error)
+	DashboardSalesByDay(ctx context.Context, arg DashboardSalesByDayParams) ([]DashboardSalesByDayRow, error)
+	// Estoque agora: lotes com saldo, por idade (dias desde a entrada).
+	DashboardStock(ctx context.Context, arg DashboardStockParams) (DashboardStockRow, error)
+	DashboardTopCustomers(ctx context.Context, arg DashboardTopCustomersParams) ([]DashboardTopCustomersRow, error)
 	DeactivateCustomer(ctx context.Context, partyID int64) (int64, error)
 	DeactivateDriver(ctx context.Context, id int64) (int64, error)
 	DeactivatePaymentTerm(ctx context.Context, id int64) (int64, error)

@@ -68,6 +68,9 @@ const (
 	InvoicesView Permission = "invoices.view"
 	InvoicesEdit Permission = "invoices.edit"
 	FiscalEdit   Permission = "fiscal.edit"
+	// DashboardView: o painel do gestor (Visão geral) com os totais de
+	// venda, compra, perda e estoque.
+	DashboardView Permission = "dashboard.view"
 	// Site institucional: o catálogo que aparece no site (enviado para a VPS).
 	SiteEdit   Permission = "site.edit"
 	QueuesView Permission = "queues.view" // painel da fila de tarefas
@@ -76,6 +79,7 @@ const (
 
 // All é o catálogo completo, na ordem em que aparece na tela.
 var All = []Permission{
+	DashboardView,
 	SuppliersView, SuppliersEdit,
 	CustomersView, CustomersEdit,
 	SalesView, SalesEdit, PricesEdit,

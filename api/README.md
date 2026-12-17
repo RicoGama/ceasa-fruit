@@ -1407,3 +1407,30 @@ situação, endereço com o município do IBGE, telefone e e-mail públicos.
 - **Testes** (`internal/server/cnpj_test.go`) usam servidores falsos no formato
   documentado de cada serviço; os serviços de verdade não estavam acessíveis
   do ambiente de desenvolvimento.
+
+## Painel do gestor (`internal/dashboard`)
+
+`GET /dashboard?month=YYYY-MM&unitId=N` (permissão `dashboard.view`, do
+gerente) alimenta a Visão geral. Tudo é calculado na hora
+(`internal/db/queries/dashboard.sql`), no dia do Rio:
+
+- **Período:** o mês até hoje, comparado com os mesmos dias do mês anterior;
+  mês passado inteiro contra o anterior inteiro (`dashboard.PeriodOf`).
+- **Pedidos:** a caixa de pedidos (abertos, sem ninguém atendendo, chegados,
+  viraram venda, descartados).
+- **Vendas:** sem as canceladas; total, quantidade, ticket médio, clientes e
+  os 5 que mais compraram.
+- **Compras:** entradas de fornecedor (`lots` com `entry_id`, sem lote que
+  veio de outro box nem caixa Select), quantidade × custo.
+- **Perdas:** movimentos `loss` dos lotes, ao custo, por motivo.
+- **Estoque:** lotes com saldo por idade (até 2 dias, 3 a 5, mais de 5), em
+  avaliação, "sai antes" e vencendo em 2 dias.
+- **Por fruta:** vendas, compras e perdas do período e o estoque de agora.
+  Os kg usam o peso médio do produto (`nominal_weight_kg`; vendido por kg =
+  1); produto sem peso médio conta 0 kg e aparece marcado.
+- **Pede ação:** pedidos novos na caixa, pedidos da área do cliente, pedidos
+  com falta, lotes em avaliação ou vencendo, compras atrasadas e
+  transferências chegando.
+
+`unitId` filtra vendas, compras, perdas, estoque e transferências pelo box;
+a caixa de pedidos é da empresa toda.

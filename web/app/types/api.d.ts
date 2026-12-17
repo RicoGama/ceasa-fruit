@@ -733,6 +733,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Manager dashboard: quotes, sales, purchases, losses and stock
+         * @description Month to date compared with the same days of the previous month. Dates are Rio days; kg uses the product average weight.
+         */
+        get: operations["get-dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/delivery/quote": {
         parameters: {
             query?: never;
@@ -4425,7 +4445,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
             /** Format: int64 */
             unitId: number | null;
@@ -4774,6 +4794,307 @@ export interface components {
             /** Format: date-time */
             updatedAt: string | null;
             updatedBy: string | null;
+        };
+        DashAttention: {
+            /** Format: int64 */
+            inboxNew: number;
+            /** Format: int64 */
+            lotsExpiring: number;
+            /** Format: int64 */
+            lotsHeld: number;
+            /** Format: int64 */
+            purchasesLate: number;
+            /**
+             * Format: int64
+             * @description Confirmed orders the free stock does not cover (not yet acknowledged)
+             */
+            shortages: number;
+            /** Format: int64 */
+            transfersArriving: number;
+            /** Format: int64 */
+            webPending: number;
+        };
+        DashCustomer: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            id: number | null;
+            name: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        DashDay: {
+            /** Format: int64 */
+            count: number;
+            /** Format: date */
+            day: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        DashLossReason: {
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            reason: "damaged" | "overripe" | "rotten" | "temperature" | "other";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+        };
+        DashLosses: {
+            /** Format: int64 */
+            count: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            kg: string;
+            reasons: components["schemas"]["DashLossReason"][];
+            total: components["schemas"]["DashMoney2"];
+        };
+        DashMoney2: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            previous: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            value: string;
+        };
+        DashOpenOrder: {
+            assignedName: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            receivedAt: string;
+            source: string;
+            status: string;
+            subject: string | null;
+            who: string;
+        };
+        DashPeriod: {
+            /** Format: date */
+            from: string;
+            /** @example 2026-12 */
+            month: string;
+            /** Format: date */
+            prevFrom: string;
+            /**
+             * Format: date
+             * @description Same number of days of the previous month, for a fair comparison
+             */
+            prevTo: string;
+            /**
+             * Format: date
+             * @description Last day counted (today, in the current month)
+             */
+            to: string;
+        };
+        DashProduct: {
+            category: string;
+            /** @description False: no average weight, so it counts 0 kg */
+            hasWeight: boolean;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            lossesKg: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            lossesQty: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            lossesValue: string;
+            name: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            purchasesKg: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            purchasesKgPrev: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            purchasesQty: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            purchasesValue: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            salesKg: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            salesKgPrev: string;
+            /**
+             * @description In the stock unit
+             * @example 12.5
+             */
+            salesQty: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            salesValue: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            stockKg: string;
+            /** Format: int64 */
+            stockLots: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            stockQty: string;
+            stockUnit: string;
+            variety: string | null;
+        };
+        DashPurchases: {
+            /** Format: int64 */
+            entries: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            kg: string;
+            total: components["schemas"]["DashMoney2"];
+        };
+        DashQuotes: {
+            /**
+             * Format: int64
+             * @description Arrived in the period and became a sale
+             */
+            converted: number;
+            /**
+             * Format: int64
+             * @description Discarded in the period (lost)
+             */
+            discarded: number;
+            /**
+             * Format: int64
+             * @description New or in progress, now
+             */
+            open: number;
+            /**
+             * Format: int64
+             * @description Arrived in the period
+             */
+            received: number;
+            /**
+             * Format: int64
+             * @description Nobody picked them up yet
+             */
+            waiting: number;
+        };
+        DashSales: {
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            averageTicket: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            countPrevious: number;
+            /** Format: int64 */
+            customers: number;
+            total: components["schemas"]["DashMoney2"];
+        };
+        DashStock: {
+            /**
+             * Format: int64
+             * @description Expire within 2 days
+             */
+            expiring: number;
+            /**
+             * Format: int64
+             * @description Lots up to 2 days old
+             */
+            fresh: number;
+            /**
+             * Format: int64
+             * @description On hold (under evaluation)
+             */
+            held: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            kg: string;
+            /** Format: int64 */
+            lots: number;
+            /**
+             * Format: int64
+             * @description 3 to 5 days old
+             */
+            middle: number;
+            /**
+             * Format: int64
+             * @description More than 5 days old: should go first
+             */
+            old: number;
+            /**
+             * Format: int64
+             * @description Marked to go first
+             */
+            priority: number;
+            /**
+             * @description Balance × unit cost (consignment lots have no cost)
+             * @example 1234.56
+             */
+            value: string;
+        };
+        Dashboard: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Dashboard.json
+             */
+            readonly $schema?: string;
+            attention: components["schemas"]["DashAttention"];
+            losses: components["schemas"]["DashLosses"];
+            openOrders: components["schemas"]["DashOpenOrder"][];
+            period: components["schemas"]["DashPeriod"];
+            products: components["schemas"]["DashProduct"][];
+            /**
+             * Format: int64
+             * @description Products in the table without average weight (their kg is 0)
+             */
+            productsWithoutWeight: number;
+            purchases: components["schemas"]["DashPurchases"];
+            quotes: components["schemas"]["DashQuotes"];
+            sales: components["schemas"]["DashSales"];
+            salesByDay: components["schemas"]["DashDay"][];
+            stock: components["schemas"]["DashStock"];
+            topCustomers: components["schemas"]["DashCustomer"][];
         };
         DayColor: {
             /** @example #dc2626 */
@@ -5753,7 +6074,7 @@ export interface components {
              * @description Order of the products on the site
              * @enum {string}
              */
-            sortMode: "manual" | "name" | "price_asc" | "price_desc";
+            sortMode: "manual" | "name";
             sync: components["schemas"]["SiteSync"];
         };
         LateChargeRules: {
@@ -8328,7 +8649,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -8348,7 +8669,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -8371,7 +8692,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between
@@ -9084,7 +9405,7 @@ export interface components {
              */
             readonly $schema?: string;
             /** @enum {string} */
-            sortMode: "manual" | "name" | "price_asc" | "price_desc";
+            sortMode: "manual" | "name";
         };
         StatusInputBody: {
             /**
@@ -12306,6 +12627,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapaStoresOutputBody"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-dashboard": {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM; empty = current month */
+                month?: string;
+                /** @description Box; 0 = all boxes */
+                unitId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
                 };
             };
             /** @description Error */
