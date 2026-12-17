@@ -153,7 +153,7 @@ func (q *Queries) CreateWebOrderItem(ctx context.Context, arg CreateWebOrderItem
 }
 
 const getWebOrder = `-- name: GetWebOrder :one
-SELECT o.id, o.customer_id, o.account_id, o.status, o.delivery_mode, o.desired_date, o.notes, o.sale_id, o.reject_reason, o.decided_at, o.decided_by, o.version, o.created_at, o.updated_at, o.customer_store_id, coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, a.email AS account_email,
+SELECT o.id, o.customer_id, o.account_id, o.status, o.delivery_mode, o.desired_date, o.notes, o.sale_id, o.reject_reason, o.decided_at, o.decided_by, o.version, o.created_at, o.updated_at, o.customer_store_id, o.portal_quote_id, o.portal_pushed_status, coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, a.email AS account_email,
        s.number AS sale_number, u.name AS decided_by_name, cs.name AS store_name, cs.code AS store_code,
        coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s2 ON s2.id = i.sale_id
                  WHERE s2.customer_id = o.customer_id AND s2.status <> 'cancelled' AND i.paid_at IS NULL
@@ -173,29 +173,31 @@ type GetWebOrderParams struct {
 }
 
 type GetWebOrderRow struct {
-	ID              int64
-	CustomerID      int64
-	AccountID       *int64
-	Status          string
-	DeliveryMode    string
-	DesiredDate     time.Time
-	Notes           *string
-	SaleID          *int64
-	RejectReason    *string
-	DecidedAt       *time.Time
-	DecidedBy       *int64
-	Version         int32
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	CustomerStoreID *int64
-	CustomerName    string
-	AccountName     *string
-	AccountEmail    *string
-	SaleNumber      *int64
-	DecidedByName   *string
-	StoreName       *string
-	StoreCode       *string
-	CustomerOverdue money.Money
+	ID                 int64
+	CustomerID         int64
+	AccountID          *int64
+	Status             string
+	DeliveryMode       string
+	DesiredDate        time.Time
+	Notes              *string
+	SaleID             *int64
+	RejectReason       *string
+	DecidedAt          *time.Time
+	DecidedBy          *int64
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	CustomerStoreID    *int64
+	PortalQuoteID      *string
+	PortalPushedStatus *string
+	CustomerName       string
+	AccountName        *string
+	AccountEmail       *string
+	SaleNumber         *int64
+	DecidedByName      *string
+	StoreName          *string
+	StoreCode          *string
+	CustomerOverdue    money.Money
 }
 
 func (q *Queries) GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWebOrderRow, error) {
@@ -217,6 +219,8 @@ func (q *Queries) GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWe
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CustomerStoreID,
+		&i.PortalQuoteID,
+		&i.PortalPushedStatus,
 		&i.CustomerName,
 		&i.AccountName,
 		&i.AccountEmail,

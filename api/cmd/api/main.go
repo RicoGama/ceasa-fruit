@@ -26,6 +26,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/idempotency"
 	"github.com/RicoGama/ceasa-fruit/api/internal/inbox"
 	"github.com/RicoGama/ceasa-fruit/api/internal/mail"
+	"github.com/RicoGama/ceasa-fruit/api/internal/portalsync"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
 	"github.com/RicoGama/ceasa-fruit/api/internal/realtime"
@@ -154,9 +155,19 @@ func run(logger *slog.Logger) error {
 
 	// Site institucional (VPS): o box envia o catálogo quando muda.
 	var sitePusher *site.Pusher
+	portalURL := "" // vazio = a área do cliente fica no próprio box
 	if cfg.SiteURL != "" && cfg.SiteToken != "" {
 		sitePusher = &site.Pusher{DB: database, URL: cfg.SiteURL, Token: cfg.SiteToken, Logger: logger}
 		go sitePusher.Run(ctx)
+		// Área do cliente no site: contas, preços de cada cliente, pedidos e as
+		// cotações vão e voltam pela mesma ligação (sempre o box chamando).
+		portalURL = cfg.SiteURL + "/area"
+		var emails auth.EmailQueue
+		if q != nil {
+			emails = q
+		}
+		portalSync := &portalsync.Syncer{DB: database, URL: cfg.SiteURL, Token: cfg.SiteToken, Emails: emails, PortalURL: portalURL, Logger: logger}
+		go portalSync.Run(ctx)
 		// Envia na hora quando muda algo que aparece no site (mesmos avisos do
 		// tempo real das telas). Se a inscrição cair (fila cheia), inscreve de novo.
 		go func() {
@@ -164,9 +175,11 @@ func run(logger *slog.Logger) error {
 				events, cancel := hub.Subscribe()
 				for ev := range events {
 					sitePusher.Notify(ev.Topic)
+					portalSync.Notify(ev.Topic)
 				}
 				cancel()
 				sitePusher.Notify("resync")
+				portalSync.Notify("resync")
 				select {
 				case <-ctx.Done():
 				case <-time.After(time.Second):
@@ -196,6 +209,7 @@ func run(logger *slog.Logger) error {
 			TrustedProxies:    cfg.TrustedProxies,
 			CookieSecure:      cfg.CookieSecure,
 			AppURL:            cfg.AppURL,
+			PortalURL:         portalURL,
 			Queue:             q,
 			QueueUI:           queueUI,
 			Realtime:          hub,

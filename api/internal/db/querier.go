@@ -236,6 +236,7 @@ type Querier interface {
 	// Limpeza do histórico antigo (FLEET_RETENTION_DAYS).
 	DeleteOldVehiclePositions(ctx context.Context, before time.Time) (int64, error)
 	DeletePartyContact(ctx context.Context, id int64) error
+	DeletePortalSyncHash(ctx context.Context, customerID int64) error
 	DeletePriceTableItems(ctx context.Context, priceTableID int64) error
 	// Apaga as embalagens que saíram da lista (as que ficaram vêm em keep_ids).
 	DeleteProductPackagingsExcept(ctx context.Context, arg DeleteProductPackagingsExceptParams) error
@@ -341,6 +342,8 @@ type Querier interface {
 	GetPortalPurchase(ctx context.Context, arg GetPortalPurchaseParams) (GetPortalPurchaseRow, error)
 	// A sessão só vale com a conta ativa, com senha criada e o cliente não inativo.
 	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
+	GetPortalSync(ctx context.Context) (PortalSync, error)
+	GetPortalSyncCustomer(ctx context.Context, id int64) (GetPortalSyncCustomerRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
 	GetProduct(ctx context.Context, id int64) (Product, error)
 	GetProductByCode(ctx context.Context, code interface{}) (GetProductByCodeRow, error)
@@ -388,6 +391,7 @@ type Querier interface {
 	GetUserWithRole(ctx context.Context, id int64) (GetUserWithRoleRow, error)
 	GetVehicle(ctx context.Context, id int64) (GetVehicleRow, error)
 	GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWebOrderRow, error)
+	GetWebOrderByPortalQuote(ctx context.Context, portalQuoteID *string) (GetWebOrderByPortalQuoteRow, error)
 	// Qualidade do lote: avaliação, prioridade, fotos e a fila de pedidos com falta.
 	HoldLot(ctx context.Context, arg HoldLotParams) (int64, error)
 	// O selo no menu: os novos (ninguém pegou) e os que a pessoa está atendendo.
@@ -409,7 +413,7 @@ type Querier interface {
 	// Só o que aparece no site (item visível e produto ativo), na ordem do site.
 	// select_available: tem caixa Select livre (lotes Select − pedidos Select
 	// confirmados); só conta para produto elegível.
-	ListActiveSiteItems(ctx context.Context, today time.Time) ([]ListActiveSiteItemsRow, error)
+	ListActiveSiteItems(ctx context.Context) ([]ListActiveSiteItemsRow, error)
 	// Histórico geral (tela do administrador), com filtros.
 	ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLog, error)
 	// Histórico de alterações (migration 00013).
@@ -490,6 +494,15 @@ type Querier interface {
 	ListPortalAccounts(ctx context.Context, customerID int64) ([]ListPortalAccountsRow, error)
 	// Minhas compras (sempre do cliente da conta logada) ------------------------------
 	ListPortalPurchases(ctx context.Context, arg ListPortalPurchasesParams) ([]ListPortalPurchasesRow, error)
+	// Área do cliente no site (VPS): o que o box envia e o que já foi enviado.
+	// Todas as contas (a VPS precisa saber também das desativadas, para tirar o
+	// acesso), com "pode entrar" = conta e cliente ativos.
+	ListPortalSyncAccounts(ctx context.Context) ([]ListPortalSyncAccountsRow, error)
+	// Clientes com alguma conta ativa (os que têm dados na VPS).
+	ListPortalSyncCustomers(ctx context.Context) ([]int64, error)
+	ListPortalSyncHashes(ctx context.Context) ([]ListPortalSyncHashesRow, error)
+	// Links de criar ou trocar a senha ainda válidos (vai só o hash).
+	ListPortalSyncTokens(ctx context.Context) ([]ListPortalSyncTokensRow, error)
 	ListPricePackagings(ctx context.Context, productIds []int64) ([]ListPricePackagingsRow, error)
 	// Preço do dia ----------------------------------------------------------------
 	// Produtos ativos para a grade do preço do dia.
@@ -582,6 +595,8 @@ type Querier interface {
 	ListWebOrderItems(ctx context.Context, orderID int64) ([]ListWebOrderItemsRow, error)
 	// Lista (box: todos; portal: só os do cliente).
 	ListWebOrders(ctx context.Context, arg ListWebOrdersParams) ([]ListWebOrdersRow, error)
+	// Cotações vindas da VPS cuja situação mudou no box e a VPS ainda não sabe.
+	ListWebOrdersToPush(ctx context.Context) ([]ListWebOrdersToPushRow, error)
 	LocationHasStock(ctx context.Context, locationID int64) (bool, error)
 	// Trava as linhas dos administradores ativos até o fim da transação.
 	// Quem chegar depois ESPERA, e só então enxerga o que mudou. Ordenado por id
@@ -616,6 +631,7 @@ type Querier interface {
 	// As notas rejeitadas (ou rascunhos com número) do intervalo ficam inutilizadas.
 	MarkInvoicesInutilized(ctx context.Context, arg MarkInvoicesInutilizedParams) error
 	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
+	MarkWebOrderPushed(ctx context.Context, arg MarkWebOrderPushedParams) error
 	NextInvoiceEventSeq(ctx context.Context, arg NextInvoiceEventSeqParams) (int32, error)
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
@@ -658,6 +674,10 @@ type Querier interface {
 	// A nota normal tinha sido autorizada: volta para ela.
 	RevertInvoiceContingency(ctx context.Context, id int64) (int64, error)
 	SaveFleetSync(ctx context.Context, arg SaveFleetSyncParams) error
+	SavePortalSyncAccounts(ctx context.Context, accountsHash *string) error
+	SavePortalSyncError(ctx context.Context, error *string) error
+	SavePortalSyncHash(ctx context.Context, arg SavePortalSyncHashParams) error
+	SavePortalSyncSuccess(ctx context.Context) error
 	SaveSiteSyncError(ctx context.Context, lastError *string) error
 	SaveSiteSyncSuccess(ctx context.Context, lastHash *string) error
 	// Municípios do IBGE (tabela de referência, sem organização).
@@ -697,6 +717,8 @@ type Querier interface {
 	SetUserUnit(ctx context.Context, arg SetUserUnitParams) error
 	SetVehicleTraccarDevice(ctx context.Context, arg SetVehicleTraccarDeviceParams) error
 	SetVehicleTraccarLastUpdate(ctx context.Context, arg SetVehicleTraccarLastUpdateParams) error
+	// A cotação já nasce com a situação que a VPS conhece (aguardando).
+	SetWebOrderPortalQuote(ctx context.Context, arg SetWebOrderPortalQuoteParams) error
 	// Marca que caiu (só se ainda não estava marcado e o recebimento vale).
 	SettleCardSettlement(ctx context.Context, arg SettleCardSettlementParams) (int64, error)
 	// A nota na fila passa para contingência: novo XML (outra chave), e a

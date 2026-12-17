@@ -9,17 +9,21 @@ import (
 
 // Options: as dependências do portal.
 type Options struct {
-	DB           postgres.DB
-	Emails       auth.EmailQueue
-	AppURL       string
+	DB     postgres.DB
+	Emails auth.EmailQueue
+	AppURL string
+	// PortalURL: onde fica a área do cliente (os links dos e-mails). Vazio =
+	// no próprio box (AppURL + "/portal").
+	PortalURL    string
 	CookieSecure bool
 }
 
 type handler struct {
-	db      postgres.DB
-	emails  auth.EmailQueue
-	appURL  string
-	cookies cookies
+	db        postgres.DB
+	emails    auth.EmailQueue
+	appURL    string
+	portalURL string
+	cookies   cookies
 }
 
 // Register adiciona as rotas:
@@ -29,7 +33,11 @@ type handler struct {
 // e devolve o grupo das rotas do cliente logado, para outros pacotes
 // pendurarem as telas do portal (produtos, compras...).
 func Register(api huma.API, public, staff huma.API, opts Options) huma.API {
-	h := &handler{db: opts.DB, emails: opts.Emails, appURL: opts.AppURL, cookies: cookies{secure: opts.CookieSecure}}
+	portalURL := opts.PortalURL
+	if portalURL == "" {
+		portalURL = opts.AppURL + "/portal"
+	}
+	h := &handler{db: opts.DB, emails: opts.Emails, appURL: opts.AppURL, portalURL: portalURL, cookies: cookies{secure: opts.CookieSecure}}
 	portal := huma.NewGroup(api)
 	portal.UseMiddleware(Require(api))
 	portal.UseSimpleModifier(requireSecurity)

@@ -25,12 +25,11 @@ const offSite = computed(() => data.value?.products ?? [])
 const sync = computed(() => data.value?.sync ?? null)
 
 // --- Ordem no site -----------------------------------------------------------------------
-// Manual: as setas. Nome e preço: o site segue sozinho (o preço do dia da
-// unidade de estoque; sem preço publicado hoje, vai para o fim).
+// Manual: as setas. Nome: o site segue sozinho. (Pelo preço não há: o site
+// público não pode deixar adivinhar preço, por causa da concorrência.)
 type SortMode = keyof typeof siteSortLabels
 const sortMode = computed(() => (data.value?.sortMode ?? 'manual') as SortMode)
 const sortOptions = toOptions(siteSortLabels)
-const byPrice = computed(() => sortMode.value === 'price_asc' || sortMode.value === 'price_desc')
 const savingSort = ref(false)
 async function setSort(mode: SortMode) {
   if (mode === sortMode.value) return
@@ -280,8 +279,7 @@ async function toggleActive(i: SiteItem) {
             </UFormField>
           </div>
           <p v-if="sortMode !== 'manual'" class="text-xs text-muted">
-            O site segue essa ordem sozinho<template v-if="byPrice">
-              e se reorganiza quando o preço do dia muda. Vale o preço da unidade de estoque; produto sem preço publicado hoje vai para o fim</template>.
+            O site segue essa ordem sozinho.
             Para escolher a ordem à mão, volte para “Manual”.
           </p>
           <ul class="divide-y divide-default">
@@ -313,10 +311,6 @@ async function toggleActive(i: SiteItem) {
                   <UBadge v-if="i.line" :label="`Linha ${siteLineLabels[i.line]}`" color="warning" variant="subtle" size="sm" />
                   <UBadge v-if="!i.active" label="Fora do site" color="neutral" variant="subtle" size="sm" class="no-underline" />
                   <UBadge v-else-if="!i.productActive" label="Produto inativo" color="neutral" variant="subtle" size="sm" class="no-underline" />
-                  <template v-if="byPrice">
-                    <span v-if="i.todayPrice" class="text-sm font-normal text-muted tabular-nums">{{ formatMoney(i.todayPrice) }} hoje</span>
-                    <UBadge v-else label="Sem preço hoje" color="neutral" variant="outline" size="sm" />
-                  </template>
                 </p>
                 <p v-if="i.name" class="text-xs text-dimmed">
                   Produto: {{ i.productName }}

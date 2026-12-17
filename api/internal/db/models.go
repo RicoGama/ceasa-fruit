@@ -682,6 +682,20 @@ type PortalSession struct {
 	ExpiresAt   time.Time
 }
 
+type PortalSync struct {
+	ID            bool
+	AccountsHash  *string
+	LastSuccessAt *time.Time
+	LastError     *string
+	LastErrorAt   *time.Time
+}
+
+type PortalSyncCustomer struct {
+	CustomerID int64
+	Hash       string
+	PushedAt   time.Time
+}
+
 type PriceTable struct {
 	ID                int64
 	Name              string
@@ -1161,21 +1175,23 @@ type VehiclePosition struct {
 }
 
 type WebOrder struct {
-	ID              int64
-	CustomerID      int64
-	AccountID       *int64
-	Status          string
-	DeliveryMode    string
-	DesiredDate     time.Time
-	Notes           *string
-	SaleID          *int64
-	RejectReason    *string
-	DecidedAt       *time.Time
-	DecidedBy       *int64
-	Version         int32
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	CustomerStoreID *int64
+	ID                 int64
+	CustomerID         int64
+	AccountID          *int64
+	Status             string
+	DeliveryMode       string
+	DesiredDate        time.Time
+	Notes              *string
+	SaleID             *int64
+	RejectReason       *string
+	DecidedAt          *time.Time
+	DecidedBy          *int64
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	CustomerStoreID    *int64
+	PortalQuoteID      *string
+	PortalPushedStatus *string
 }
 
 type WebOrderItem struct {

@@ -86,7 +86,7 @@ type OffSiteProduct struct {
 
 type itemsOutput struct {
 	Body struct {
-		SortMode string           `json:"sortMode" enum:"manual,name,price_asc,price_desc" doc:"Order of the products on the site"`
+		SortMode string           `json:"sortMode" enum:"manual,name" doc:"Order of the products on the site"`
 		Items    []SiteItem       `json:"items"`
 		Products []OffSiteProduct `json:"products" doc:"Active products not on the site yet"`
 		Sync     SiteSync         `json:"sync"`
@@ -125,7 +125,7 @@ type bulkOutput struct {
 
 type sortInput struct {
 	Body struct {
-		SortMode string `json:"sortMode" enum:"manual,name,price_asc,price_desc"`
+		SortMode string `json:"sortMode" enum:"manual,name"`
 	}
 }
 
@@ -398,7 +398,7 @@ type CatalogItem struct {
 }
 
 func buildCatalog(ctx context.Context, tx postgres.Tx) (Catalog, error) {
-	rows, err := tx.ListActiveSiteItems(ctx, price.Today())
+	rows, err := tx.ListActiveSiteItems(ctx)
 	if err != nil {
 		return Catalog{}, err
 	}

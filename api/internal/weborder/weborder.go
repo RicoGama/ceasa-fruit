@@ -101,17 +101,21 @@ type Options struct {
 	DB     postgres.DB
 	Emails auth.EmailQueue
 	AppURL string
+	// PortalURL: a área do cliente no site (VPS), para os links dos e-mails
+	// das cotações que vieram de lá. Vazio = só a do box.
+	PortalURL string
 }
 
 type handler struct {
-	db     postgres.DB
-	emails auth.EmailQueue
-	appURL string
+	db        postgres.DB
+	emails    auth.EmailQueue
+	appURL    string
+	portalURL string
 }
 
 // Register: rotas do cliente (grupo do portal) e do box (grupo interno).
 func Register(portalAPI, staff huma.API, opts Options) {
-	h := &handler{db: opts.DB, emails: opts.Emails, appURL: opts.AppURL}
+	h := &handler{db: opts.DB, emails: opts.Emails, appURL: opts.AppURL, portalURL: opts.PortalURL}
 	tags := []string{"Web orders"}
 
 	huma.Register(portalAPI, huma.Operation{
@@ -185,65 +189,11 @@ func (h *handler) create(ctx context.Context, in *createInput) (*orderOutput, er
 	}
 	var out WebOrder
 	err := h.db.InTx(ctx, func(tx postgres.Tx) error {
-		tableID, err := tx.GetPortalPriceTableID(ctx, s.CustomerID)
-		if err != nil {
-			return err
-		}
-		// O preço de cada item é o que o cliente vê agora (a tabela dele aplicada).
-		catalog, err := price.Catalog(ctx, tx, tableID, today, nil)
-		if err != nil {
-			return err
-		}
-		// Forma de comprar por linha: "select/12/stock".
-		forms := map[string]price.CatalogForm{}
-		for _, p := range catalog {
-			for _, f := range p.Forms {
-				forms[fmt.Sprintf("%s/%d/%s", price.LineConventional, p.ID, price.Key(f.UnitKind, f.PackagingID))] = f
-			}
-			for _, f := range p.SelectForms {
-				forms[fmt.Sprintf("%s/%d/%s", price.LineSelect, p.ID, price.Key(f.UnitKind, f.PackagingID))] = f
-			}
-		}
-		var storeID *int64
-		if b.StoreID > 0 {
-			st, err := tx.GetCustomerStore(ctx, db.GetCustomerStoreParams{ID: b.StoreID, CustomerID: s.CustomerID})
-			if errors.Is(err, pgx.ErrNoRows) || (err == nil && !st.Active) {
-				return fieldError("body.storeId", "store not found", b.StoreID)
-			}
-			if err != nil {
-				return err
-			}
-			storeID = &st.ID
-		}
-		id, err := tx.CreateWebOrder(ctx, db.CreateWebOrderParams{
-			CustomerID: s.CustomerID, AccountID: &s.AccountID, DeliveryMode: b.DeliveryMode, DesiredDate: desired, Notes: notes,
-			CustomerStoreID: storeID,
+		id, err := Create(ctx, tx, s.CustomerID, &s.AccountID, CreateFields{
+			DeliveryMode: b.DeliveryMode, DesiredDate: desired, Notes: notes, StoreID: b.StoreID, Items: b.Items,
 		})
 		if err != nil {
 			return err
-		}
-		for i, it := range b.Items {
-			loc := fmt.Sprintf("body.items[%d].", i)
-			if !it.Quantity.IsPositive() {
-				return fieldError(loc+"quantity", "quantity must be positive", it.Quantity)
-			}
-			line := it.Line
-			if line == "" {
-				line = price.LineConventional
-			}
-			f, ok := forms[fmt.Sprintf("%s/%d/%s", line, it.ProductID, price.Key(it.UnitKind, it.PackagingID))]
-			if !ok {
-				if line == price.LineSelect {
-					return fieldError(loc+"line", "this product is not Faisão Select eligible", it.ProductID)
-				}
-				return fieldError(loc+"productId", "product not available for orders", it.ProductID)
-			}
-			if err := tx.CreateWebOrderItem(ctx, db.CreateWebOrderItemParams{
-				OrderID: id, Position: int16(i + 1), ProductID: it.ProductID, Line: line, UnitKind: it.UnitKind, PackagingID: it.PackagingID,
-				UnitLabel: f.UnitLabel, Quantity: it.Quantity, QuotedPrice: f.Price,
-			}); err != nil {
-				return err
-			}
 		}
 		out, err = load(ctx, tx, id)
 		return err
@@ -393,7 +343,7 @@ func (h *handler) reject(ctx context.Context, in *rejectInput) (*orderOutput, er
 		if out, err = load(ctx, tx, in.ID); err != nil {
 			return err
 		}
-		return notify(ctx, tx, h.emails, h.appURL, out)
+		return notify(ctx, tx, h.emails, h.appURL, h.portalURL, out)
 	})
 	if err != nil {
 		return nil, err
@@ -404,7 +354,7 @@ func (h *handler) reject(ctx context.Context, in *rejectInput) (*orderOutput, er
 // Accept liga a venda recém-criada ao pedido (chamado por POST /sales com
 // webOrderId, na mesma transação): o pedido tem de estar aguardando e ser
 // do mesmo cliente da venda. Avisa o cliente por e-mail.
-func Accept(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL string, orderID int64, customerID *int64, saleID int64) error {
+func Accept(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL, portalURL string, orderID int64, customerID *int64, saleID int64) error {
 	o, err := tx.LockWebOrder(ctx, orderID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fieldError("body.webOrderId", "web order not found", orderID)
@@ -425,11 +375,11 @@ func Accept(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL 
 	if err != nil {
 		return err
 	}
-	return notify(ctx, tx, emails, appURL, out)
+	return notify(ctx, tx, emails, appURL, portalURL, out)
 }
 
 // notify: e-mail para quem fez o pedido (se o envio de e-mail estiver ligado).
-func notify(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL string, o WebOrder) error {
+func notify(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL, portalURL string, o WebOrder) error {
 	if emails == nil {
 		return nil
 	}
@@ -453,6 +403,13 @@ func notify(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, appURL 
 	if o.Status == "accepted" {
 		template = "portal_order_accepted"
 		link = fmt.Sprintf("%s/portal/compras/%d", appURL, *o.SaleID)
+	}
+	// Cotação que veio da área do cliente no site: o link é para lá.
+	if row.PortalQuoteID != nil && portalURL != "" {
+		link = portalURL + "/cotacoes/" + *row.PortalQuoteID
+		if o.Status == "accepted" {
+			link = fmt.Sprintf("%s/pedidos/%d", portalURL, *o.SaleID)
+		}
 	}
 	msg, err := mail.Render(template, *row.AccountEmail, deref(row.AccountName), map[string]any{
 		"Name": deref(row.AccountName), "Company": company, "Order": o.ID, "Sale": sale, "Reason": deref(o.RejectReason), "URL": link,
@@ -541,4 +498,81 @@ func deref(s *string) string {
 
 func fieldError(location, msg string, v any) error {
 	return huma.Error422UnprocessableEntity("validation failed", &huma.ErrorDetail{Location: location, Message: msg, Value: v})
+}
+
+// CreateFields: o que o cliente manda numa cotação (pela área do cliente no
+// box ou pela VPS).
+type CreateFields struct {
+	DeliveryMode string
+	DesiredDate  time.Time
+	Notes        *string
+	StoreID      int64
+	Items        []WebOrderItemInput
+}
+
+// Create grava o pedido do site do cliente: cada item precisa ser uma forma de
+// comprar do catálogo dele, e o preço é o que ele vê hoje (a tabela dele).
+func Create(ctx context.Context, tx postgres.Tx, customerID int64, accountID *int64, f CreateFields) (int64, error) {
+	today := price.Today()
+	tableID, err := tx.GetPortalPriceTableID(ctx, customerID)
+	if err != nil {
+		return 0, err
+	}
+	// O preço de cada item é o que o cliente vê agora (a tabela dele aplicada).
+	catalog, err := price.Catalog(ctx, tx, tableID, today, nil)
+	if err != nil {
+		return 0, err
+	}
+	// Forma de comprar por linha: "select/12/stock".
+	forms := map[string]price.CatalogForm{}
+	for _, p := range catalog {
+		for _, pf := range p.Forms {
+			forms[fmt.Sprintf("%s/%d/%s", price.LineConventional, p.ID, price.Key(pf.UnitKind, pf.PackagingID))] = pf
+		}
+		for _, pf := range p.SelectForms {
+			forms[fmt.Sprintf("%s/%d/%s", price.LineSelect, p.ID, price.Key(pf.UnitKind, pf.PackagingID))] = pf
+		}
+	}
+	var storeID *int64
+	if f.StoreID > 0 {
+		st, err := tx.GetCustomerStore(ctx, db.GetCustomerStoreParams{ID: f.StoreID, CustomerID: customerID})
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !st.Active) {
+			return 0, fieldError("body.storeId", "store not found", f.StoreID)
+		}
+		if err != nil {
+			return 0, err
+		}
+		storeID = &st.ID
+	}
+	id, err := tx.CreateWebOrder(ctx, db.CreateWebOrderParams{
+		CustomerID: customerID, AccountID: accountID, DeliveryMode: f.DeliveryMode, DesiredDate: f.DesiredDate, Notes: f.Notes,
+		CustomerStoreID: storeID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	for i, it := range f.Items {
+		loc := fmt.Sprintf("body.items[%d].", i)
+		if !it.Quantity.IsPositive() {
+			return 0, fieldError(loc+"quantity", "quantity must be positive", it.Quantity)
+		}
+		line := it.Line
+		if line == "" {
+			line = price.LineConventional
+		}
+		form, ok := forms[fmt.Sprintf("%s/%d/%s", line, it.ProductID, price.Key(it.UnitKind, it.PackagingID))]
+		if !ok {
+			if line == price.LineSelect {
+				return 0, fieldError(loc+"line", "this product is not Faisão Select eligible", it.ProductID)
+			}
+			return 0, fieldError(loc+"productId", "product not available for orders", it.ProductID)
+		}
+		if err := tx.CreateWebOrderItem(ctx, db.CreateWebOrderItemParams{
+			OrderID: id, Position: int16(i + 1), ProductID: it.ProductID, Line: line, UnitKind: it.UnitKind, PackagingID: it.PackagingID,
+			UnitLabel: form.UnitLabel, Quantity: it.Quantity, QuotedPrice: form.Price,
+		}); err != nil {
+			return 0, err
+		}
+	}
+	return id, nil
 }

@@ -29,8 +29,6 @@ export const siteCategoryLabels = {
 export const siteSortLabels = {
   manual: 'Manual (setas)',
   name: 'Nome (A a Z)',
-  price_asc: 'Preço do dia: menor primeiro',
-  price_desc: 'Preço do dia: maior primeiro',
 } as const
 
 export const siteLineLabels = {

@@ -213,6 +213,9 @@ func buildMe(ctx context.Context, tx postgres.Tx, accountID int64, name, email s
 	return me, err
 }
 
+// CompanyName: o nome da empresa que a área do cliente mostra.
+func CompanyName(ctx context.Context, tx postgres.Tx) (string, error) { return companyName(ctx, tx) }
+
 // companyName: nome fantasia da empresa (ou a razão social).
 func companyName(ctx context.Context, tx postgres.Tx) (string, error) {
 	c, err := tx.GetCompany(ctx)
@@ -272,7 +275,15 @@ func (h *handler) reset(ctx context.Context, in *resetInput) (*struct{}, error) 
 
 // sendLink cria o link de uso único e põe o e-mail na fila (na mesma transação).
 func (h *handler) sendLink(ctx context.Context, tx postgres.Tx, accountID int64, name, email, kind string) error {
-	if h.emails == nil {
+	return SendLink(ctx, tx, h.emails, h.portalURL, accountID, name, email, kind)
+}
+
+// SendLink: o e-mail de convite (criar a senha) ou de "esqueci a senha", com
+// o link de uso único para a área do cliente em portalURL (no site, quando a
+// área do cliente fica na VPS; senão, no box). O token entra no banco; com a
+// área no site, o envio à VPS leva o hash dele.
+func SendLink(ctx context.Context, tx postgres.Tx, emails auth.EmailQueue, portalURL string, accountID int64, name, email, kind string) error {
+	if emails == nil {
 		return huma.Error503ServiceUnavailable("email sending is not configured")
 	}
 	ttl, template := resetTTL, "portal_reset"
@@ -291,13 +302,13 @@ func (h *handler) sendLink(ctx context.Context, tx postgres.Tx, accountID int64,
 	}
 	msg, err := mail.Render(template, email, name, map[string]any{
 		"Name": name, "Email": email, "Company": company,
-		"ResetURL":         h.appURL + "/portal/criar-senha?token=" + token,
-		"LoginURL":         h.appURL + "/portal",
+		"ResetURL":         portalURL + "/criar-senha?token=" + token,
+		"LoginURL":         portalURL,
 		"ExpiresInDays":    int(ttl.Hours() / 24),
 		"ExpiresInMinutes": int(ttl.Minutes()),
 	})
 	if err != nil {
 		return err
 	}
-	return h.emails.EnqueueEmail(ctx, tx.Raw, msg)
+	return emails.EnqueueEmail(ctx, tx.Raw, msg)
 }

@@ -66,31 +66,39 @@ func (h *handler) products(ctx context.Context, in *productsInput) (*productsOut
 	out := &productsOutput{}
 	out.Body.Date = today.Format(time.DateOnly)
 	out.Body.Items = []PortalProduct{}
-	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		tableID, err := tx.GetPortalPriceTableID(ctx, s.CustomerID)
-		if err != nil {
-			return err
-		}
-		items, err := price.Catalog(ctx, tx, tableID, today, search)
-		for _, p := range items {
-			pp := PortalProduct{ID: p.ID, Name: p.Name, Category: p.Category, Available: p.Available, Prices: []PortalPriceOffer{}}
-			for _, f := range p.Forms {
-				pp.Prices = append(pp.Prices, PortalPriceOffer{UnitKind: f.UnitKind, PackagingID: f.PackagingID, UnitLabel: f.UnitLabel, Price: f.Price})
-			}
-			if p.SelectEligible {
-				pp.Select = &PortalSelect{Available: p.SelectAvailable, Prices: []PortalPriceOffer{}}
-				for _, f := range p.SelectForms {
-					pp.Select.Prices = append(pp.Select.Prices, PortalPriceOffer{UnitKind: f.UnitKind, PackagingID: f.PackagingID, UnitLabel: f.UnitLabel, Price: f.Price})
-				}
-			}
-			out.Body.Items = append(out.Body.Items, pp)
-		}
+	err := h.db.InReadTx(ctx, func(tx postgres.Tx) (err error) {
+		out.Body.Items, err = CatalogFor(ctx, tx, s.CustomerID, today, search)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// CatalogFor: os produtos com o preço do dia para o cliente (a tabela dele
+// aplicada). Usado pela área do cliente no box e pelo envio à VPS.
+func CatalogFor(ctx context.Context, tx postgres.Tx, customerID int64, today time.Time, search *string) ([]PortalProduct, error) {
+	out := []PortalProduct{}
+	tableID, err := tx.GetPortalPriceTableID(ctx, customerID)
+	if err != nil {
+		return nil, err
+	}
+	items, err := price.Catalog(ctx, tx, tableID, today, search)
+	for _, p := range items {
+		pp := PortalProduct{ID: p.ID, Name: p.Name, Category: p.Category, Available: p.Available, Prices: []PortalPriceOffer{}}
+		for _, f := range p.Forms {
+			pp.Prices = append(pp.Prices, PortalPriceOffer{UnitKind: f.UnitKind, PackagingID: f.PackagingID, UnitLabel: f.UnitLabel, Price: f.Price})
+		}
+		if p.SelectEligible {
+			pp.Select = &PortalSelect{Available: p.SelectAvailable, Prices: []PortalPriceOffer{}}
+			for _, f := range p.SelectForms {
+				pp.Select.Prices = append(pp.Select.Prices, PortalPriceOffer{UnitKind: f.UnitKind, PackagingID: f.PackagingID, UnitLabel: f.UnitLabel, Price: f.Price})
+			}
+		}
+		out = append(out, pp)
+	}
+	return out, err
 }
 
 // ---------------------------------------------------------------------------
@@ -207,11 +215,25 @@ func (h *handler) purchases(ctx context.Context, in *purchasesInput) (*purchases
 func (h *handler) purchase(ctx context.Context, in *purchaseInput) (*purchaseOutput, error) {
 	s, _ := FromContext(ctx)
 	var out PortalPurchaseDetail
-	err := h.db.InReadTx(ctx, func(tx postgres.Tx) error {
-		r, err := tx.GetPortalPurchase(ctx, db.GetPortalPurchaseParams{ID: in.ID, CustomerID: &s.CustomerID})
+	err := h.db.InReadTx(ctx, func(tx postgres.Tx) (err error) {
+		out, err = LoadPurchase(ctx, tx, s.CustomerID, in.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return huma.Error404NotFound("purchase not found")
 		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &purchaseOutput{Body: out}, nil
+}
+
+// LoadPurchase: a compra do cliente com itens e parcelas (de outro cliente:
+// pgx.ErrNoRows).
+func LoadPurchase(ctx context.Context, tx postgres.Tx, customerID, saleID int64) (PortalPurchaseDetail, error) {
+	var out PortalPurchaseDetail
+	err := func() error {
+		r, err := tx.GetPortalPurchase(ctx, db.GetPortalPurchaseParams{ID: saleID, CustomerID: &customerID})
 		if err != nil {
 			return err
 		}
@@ -255,11 +277,8 @@ func (h *handler) purchase(ctx context.Context, in *purchaseInput) (*purchaseOut
 			out.Installments = append(out.Installments, pi)
 		}
 		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &purchaseOutput{Body: out}, nil
+	}()
+	return out, err
 }
 
 func date(t *time.Time) *string {

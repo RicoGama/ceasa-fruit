@@ -86,6 +86,9 @@ type Deps struct {
 	TrustedProxies []string
 	CookieSecure   bool // true em produção (HTTPS)
 	AppURL         string
+	// PortalURL: a área do cliente no site (VPS), quando ela fica lá (SITE_URL
+	// + "/area"). Vazio = no próprio box.
+	PortalURL string
 	// Queue é a fila de jobs (e-mails etc.).
 	Queue *queue.Queue
 	// QueueUI é o painel do River (como o Horizon do Laravel), servido em
@@ -249,7 +252,7 @@ func build(d Deps) (http.Handler, huma.API) {
 	user.Register(authed, user.Options{DB: database, Emails: emails, AppURL: d.AppURL})
 	// Área do cliente: login separado; o grupo devolvido exige o cliente logado.
 	portalAPI := portal.Register(api, public, authed, portal.Options{
-		DB: database, Emails: emails, AppURL: d.AppURL, CookieSecure: d.CookieSecure,
+		DB: database, Emails: emails, AppURL: d.AppURL, PortalURL: d.PortalURL, CookieSecure: d.CookieSecure,
 	})
 	city.RegisterPortal(portalAPI, database)
 	role.Register(authed, database)
@@ -279,12 +282,12 @@ func build(d Deps) (http.Handler, huma.API) {
 	pallet.Register(authed, database)
 	check.Register(authed, database)
 	sale.Register(authed, database, func(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int64, saleID int64) error {
-		return weborder.Accept(ctx, tx, emails, d.AppURL, orderID, customerID, saleID)
+		return weborder.Accept(ctx, tx, emails, d.AppURL, d.PortalURL, orderID, customerID, saleID)
 	}, inbox.Convert)
 	inbox.Register(authed, inbox.Options{DB: database, Mail: d.InboxMail})
 	delivery.Register(authed, delivery.Options{DB: database, Routing: d.Routing})
 	storeorder.Register(authed, database)
-	weborder.Register(portalAPI, authed, weborder.Options{DB: database, Emails: emails, AppURL: d.AppURL})
+	weborder.Register(portalAPI, authed, weborder.Options{DB: database, Emails: emails, AppURL: d.AppURL, PortalURL: d.PortalURL})
 	price.Register(authed, database)
 	receivable.Register(authed, database)
 	stock.Register(authed, database)
