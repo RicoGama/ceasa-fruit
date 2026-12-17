@@ -534,13 +534,23 @@ recebe conexões da internet para isso: é ele que **envia** o catálogo.
   `POST /site/push` (envia já; 409 se não configurado, 502 com o motivo se o
   site não respondeu).
 - **Ordem no site** (`site_sync.sort_mode`, `PUT /site/sort`): `manual` (as
-  setas, `position`), `name` (A a Z, ordem do português) ou `price_asc` /
-  `price_desc` (preço do dia da unidade de estoque; sem preço publicado hoje
-  vai para o fim). A ordem entra no hash do catálogo, então publicar o preço
-  do dia reordena o site na rodada seguinte do `Pusher`. Opções novas: um
-  valor a mais no CHECK e um `CASE` a mais no `ORDER BY` de `ListSiteItems` e
-  `ListActiveSiteItems`.
+  setas, `position`) ou `name` (A a Z, ordem do português). Não há ordem por
+  preço: o site público não mostra preço (concorrência); o preço de cada
+  cliente aparece só dentro da área do cliente.
 - Sem `SITE_URL`/`SITE_TOKEN` o cadastro funciona normalmente; só não envia.
+
+## Área do cliente no site (`internal/portalsync`)
+
+Com `SITE_URL` e `SITE_TOKEN` configurados, a área do cliente passa a morar no
+site (VPS), com login próprio; o `/portal` do box fica sem uso e os e-mails
+(convite, senha, pedido confirmado/recusado) apontam para `SITE_URL/area`.
+O `Syncer` roda a cada 20 s (e quando o realtime avisa) e faz, nesta ordem:
+busca o inbox do site (cotações viram `web_orders` com `portal_quote_id`
+único, então buscar duas vezes não duplica; cancelamentos; "esqueci a senha"
+vira o e-mail com o link), envia as contas, envia os dados de cada cliente
+que mudaram (hash em `portal_sync_customers`) e envia a situação das cotações
+que mudaram (`web_orders.portal_pushed_status`). O estado aparece em
+`portal_sync`. Detalhes do lado do site: [site/README.md](../site/README.md).
 
 ## Área do cliente (portal), parte 1: acesso
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Cabeçalho com o menu, "Minha cotação" e a Área do cliente (sempre à
 // vista, em qualquer tela), e o rodapé.
-const portalUrl = useRuntimeConfig().public.portalUrl
 const year = new Date().getFullYear()
 const menuOpen = ref(false)
 const route = useRoute()
@@ -43,15 +42,15 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
             </ClientOnly>
           </NuxtLink>
           <!-- Área do cliente: sempre à vista (no celular, só o ícone). -->
-          <a
-            :href="portalUrl"
+          <NuxtLink
+            to="/area"
             class="flex h-10 items-center gap-2 border border-site-green px-3 text-sm font-semibold text-site-green transition-colors hover:bg-site-green hover:text-white sm:h-11 sm:px-4"
             aria-label="Área do cliente"
             data-testid="site-portal"
           >
             <UIcon name="i-lucide-user-round" class="size-4" />
             <span class="hidden sm:inline">Área do cliente</span>
-          </a>
+          </NuxtLink>
           <button type="button" class="grid size-10 place-items-center rounded-md lg:hidden" :aria-expanded="menuOpen" aria-label="Abrir o menu" @click="menuOpen = !menuOpen">
             <UIcon :name="menuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
           </button>
@@ -94,7 +93,7 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
           <ul class="mt-4 space-y-3 text-sm text-site-ink/80">
             <li><SiteLink to="/supermercados" class="hover:text-site-red">Fornecimento para supermercados</SiteLink></li>
             <li><SiteLink to="/cotacao" class="hover:text-site-red">Preparar uma cotação</SiteLink></li>
-            <li><a :href="portalUrl" class="hover:text-site-red">Área do cliente</a></li>
+            <li><NuxtLink to="/area" class="hover:text-site-red">Área do cliente</NuxtLink></li>
             <li><SiteLink>Instagram</SiteLink></li>
           </ul>
         </div>

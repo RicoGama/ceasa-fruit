@@ -240,19 +240,15 @@ func TestIntegrationSiteCatalog(t *testing.T) {
 	if got := names(); got != "Alface,Maçã Gala Extra,Manga,Ovos vermelhos,Pera,Uva" {
 		t.Fatalf("by name: %s", got)
 	}
-	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "price_asc"}, &sorted)
-	if got := names(); !strings.HasPrefix(got, "Pera,Manga,Uva,") || sorted.Items[0].TodayPrice == nil || sorted.Items[3].TodayPrice != nil {
-		t.Fatalf("by price asc: %s", got)
-	}
+	// Ordem por preço não existe mais: o site público não mostra preço.
+	admin.expect(http.StatusUnprocessableEntity, "PUT", "/site/sort", map[string]any{"sortMode": "price_asc"}, nil)
 	if err := pusher.PushOnce(ctx, false); err != nil {
 		t.Fatal(err)
 	}
-	if vps.catalog.Items[0].Name != "Pera" || vps.catalog.Items[2].Name != "Uva" {
-		t.Fatalf("site not sorted by price: %+v", vps.catalog.Items)
-	}
-	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "price_desc"}, &sorted)
-	if got := names(); !strings.HasPrefix(got, "Uva,Manga,Pera,") {
-		t.Fatalf("by price desc: %s", got)
+	for _, it := range vps.catalog.Items {
+		if strings.Contains(fmt.Sprintf("%+v", it), "price") {
+			t.Fatalf("public catalog carries a price: %+v", it)
+		}
 	}
 	admin.expect(http.StatusUnprocessableEntity, "PUT", "/site/sort", map[string]any{"sortMode": "random"}, nil)
 	admin.expect(http.StatusOK, "PUT", "/site/sort", map[string]any{"sortMode": "manual"}, &sorted)

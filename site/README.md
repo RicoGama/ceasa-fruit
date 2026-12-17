@@ -40,12 +40,42 @@ revisar e baixar (.txt). O
 envio da solicitação para o comercial é a próxima etapa (o box vai buscar as
 solicitações na VPS, sem abrir porta no box).
 
+## Área do cliente (`/area`)
+
+A área do cliente mora aqui, com login próprio, e não depende do box estar
+no ar. O box é sempre quem abre a conexão (nenhuma porta aberta no box):
+
+| O quê | Direção | Rota no site |
+| --- | --- | --- |
+| Contas de acesso (nome, e-mail, cliente, ativa, links de senha como hash sha256) | box → site | `PUT /api/sync/accounts` |
+| Dados de cada cliente: cadastro, lojas, **preços do dia já com a tabela dele**, pedidos dos últimos 90 dias, total em aberto | box → site | `PUT /api/sync/customers/{id}`, `DELETE` ao desativar |
+| Cotações enviadas, cancelamentos e pedidos de "esqueci a senha" | box busca | `GET /api/sync/inbox`, `POST /api/sync/inbox/ack` |
+| Situação da cotação (virou o pedido nº X, ou recusada com o motivo) | box → site | `PUT /api/sync/quotes/{id}` |
+
+Todas exigem `Authorization: Bearer NUXT_SITE_TOKEN`. O box confere a cada
+20 s (e na hora, quando algo muda) e reenvia tudo a cada 30 min.
+
+- **Senha só aqui.** O box cria o link do convite/troca de senha e manda o
+  e-mail com `SITE_URL/area/criar-senha?token=…`; o site recebe só o hash do
+  token, aceita uma vez e guarda a senha com scrypt. Sessão em cookie httpOnly
+  (`faisao_area`, 30 dias). Login limitado a 8 erros em 15 min por e-mail e IP.
+- **Preço só dentro da área.** O catálogo público (`/api/catalog`) não leva
+  preço; o preço de cada cliente fica em `.data/site/area/customers/{id}`.
+- **Box fora do ar:** o cliente vê os dados da última atualização (aviso
+  "atualizado às …" depois de 30 min) e as cotações ficam guardadas aqui até
+  o box buscar.
+- **Onde fica:** `.data/site/area/` (contas, clientes, cotações, senhas,
+  sessões). Faça backup dessa pasta junto com a VPS.
+- Páginas: `/area/entrar`, `/area/criar-senha`, `/area/esqueci-senha`,
+  `/area` (catálogo + Minha cotação), `/area/cotacao`, `/area/cotacoes`,
+  `/area/pedidos`, `/area/dados`. Só no navegador (`ssr: false`), fora dos
+  buscadores.
+
 ## Configuração
 
 | Variável                 | Para quê                                                      |
 | ------------------------ | ------------------------------------------------------------- |
 | `NUXT_SITE_TOKEN`        | Segredo combinado com o box (o mesmo `SITE_TOKEN` do box). Sem ele o site recusa todo envio. |
-| `NUXT_PUBLIC_PORTAL_URL` | Endereço da área do cliente (link "Área do cliente"). Padrão `https://cliente.irmaosfaisao.com.br`. |
 
 No box, em `/etc/ceasa-fruit/ceasa.env`:
 

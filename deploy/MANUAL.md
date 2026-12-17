@@ -334,7 +334,10 @@ O site fica numa VPS e recebe o catálogo do box. Para ligar, preencha
 `SITE_URL` (ex.: `https://irmaosfaisao.com.br`) e `SITE_TOKEN` (o mesmo
 segredo configurado no site) em `/etc/ceasa-fruit/ceasa.env` e reinicie a API
 (`sudo systemctl restart ceasa-api`). A tela **Administração → Catálogo do
-site** mostra se o site está em dia. Detalhes: [site/README.md](../site/README.md).
+site** mostra se o site está em dia. Com isso ligado, a **área do cliente**
+também passa a funcionar no site (`SITE_URL/area`), com login próprio: os
+convites e e-mails de senha já saem com o link do site, e o cliente acessa
+mesmo que a internet do box caia (vê a última atualização). Detalhes: [site/README.md](../site/README.md).
 
 ## 9. Certificado digital
 
