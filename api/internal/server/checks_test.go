@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 )
 
 type checkResp struct {
@@ -27,7 +29,9 @@ type checkResp struct {
 	} `json:"movements"`
 }
 
-func day(offset int) string { return time.Now().AddDate(0, 0, offset).Format(time.DateOnly) }
+// day: a data de hoje (+offset) no Rio, como o sistema conta (price.Today):
+// perto da meia-noite UTC o dia do servidor e o do Rio são diferentes.
+func day(offset int) string { return price.Today().AddDate(0, 0, offset).Format(time.DateOnly) }
 
 func TestIntegrationChecks(t *testing.T) {
 	env := setupIntegrationEnv(t)

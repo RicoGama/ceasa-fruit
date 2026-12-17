@@ -91,17 +91,18 @@ func (q *Queries) CountPendingWebOrders(ctx context.Context) (int64, error) {
 
 const createWebOrder = `-- name: CreateWebOrder :one
 
-INSERT INTO web_orders (customer_id, account_id, delivery_mode, desired_date, notes)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO web_orders (customer_id, account_id, delivery_mode, desired_date, notes, customer_store_id)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id
 `
 
 type CreateWebOrderParams struct {
-	CustomerID   int64
-	AccountID    *int64
-	DeliveryMode string
-	DesiredDate  time.Time
-	Notes        *string
+	CustomerID      int64
+	AccountID       *int64
+	DeliveryMode    string
+	DesiredDate     time.Time
+	Notes           *string
+	CustomerStoreID *int64
 }
 
 // Pedidos do site (área do cliente, parte 3).
@@ -112,6 +113,7 @@ func (q *Queries) CreateWebOrder(ctx context.Context, arg CreateWebOrderParams) 
 		arg.DeliveryMode,
 		arg.DesiredDate,
 		arg.Notes,
+		arg.CustomerStoreID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -151,8 +153,8 @@ func (q *Queries) CreateWebOrderItem(ctx context.Context, arg CreateWebOrderItem
 }
 
 const getWebOrder = `-- name: GetWebOrder :one
-SELECT o.id, o.customer_id, o.account_id, o.status, o.delivery_mode, o.desired_date, o.notes, o.sale_id, o.reject_reason, o.decided_at, o.decided_by, o.version, o.created_at, o.updated_at, coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, a.email AS account_email,
-       s.number AS sale_number, u.name AS decided_by_name,
+SELECT o.id, o.customer_id, o.account_id, o.status, o.delivery_mode, o.desired_date, o.notes, o.sale_id, o.reject_reason, o.decided_at, o.decided_by, o.version, o.created_at, o.updated_at, o.customer_store_id, coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, a.email AS account_email,
+       s.number AS sale_number, u.name AS decided_by_name, cs.name AS store_name, cs.code AS store_code,
        coalesce((SELECT sum(i.amount - i.paid_amount) FROM sale_installments i JOIN sales s2 ON s2.id = i.sale_id
                  WHERE s2.customer_id = o.customer_id AND s2.status <> 'cancelled' AND i.paid_at IS NULL
                    AND i.due_date < $1::date), 0)::money_amount AS customer_overdue
@@ -161,6 +163,7 @@ JOIN parties p ON p.id = o.customer_id
 LEFT JOIN portal_accounts a ON a.id = o.account_id
 LEFT JOIN sales s ON s.id = o.sale_id
 LEFT JOIN users u ON u.id = o.decided_by
+LEFT JOIN customer_stores cs ON cs.id = o.customer_store_id
 WHERE o.id = $2
 `
 
@@ -184,11 +187,14 @@ type GetWebOrderRow struct {
 	Version         int32
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	CustomerStoreID *int64
 	CustomerName    string
 	AccountName     *string
 	AccountEmail    *string
 	SaleNumber      *int64
 	DecidedByName   *string
+	StoreName       *string
+	StoreCode       *string
 	CustomerOverdue money.Money
 }
 
@@ -210,11 +216,14 @@ func (q *Queries) GetWebOrder(ctx context.Context, arg GetWebOrderParams) (GetWe
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.CustomerStoreID,
 		&i.CustomerName,
 		&i.AccountName,
 		&i.AccountEmail,
 		&i.SaleNumber,
 		&i.DecidedByName,
+		&i.StoreName,
+		&i.StoreCode,
 		&i.CustomerOverdue,
 	)
 	return i, err
@@ -279,6 +288,7 @@ func (q *Queries) ListWebOrderItems(ctx context.Context, orderID int64) ([]ListW
 const listWebOrders = `-- name: ListWebOrders :many
 SELECT o.id, o.customer_id, o.status, o.delivery_mode, o.desired_date, o.created_at, o.decided_at, o.sale_id,
        coalesce(p.trade_name, p.legal_name)::text AS customer_name, a.name AS account_name, s.number AS sale_number,
+       o.customer_store_id, cs.name AS store_name, cs.code AS store_code,
        (SELECT count(*) FROM web_order_items i WHERE i.order_id = o.id)::int AS item_count,
        (SELECT count(*) FROM web_order_items i WHERE i.order_id = o.id AND i.quoted_price IS NULL)::int AS unpriced_count,
        coalesce((SELECT sum(round(i.quantity * i.quoted_price, 2)) FROM web_order_items i WHERE i.order_id = o.id), 0)::money_amount AS estimated_total,
@@ -289,6 +299,7 @@ FROM web_orders o
 JOIN parties p ON p.id = o.customer_id
 LEFT JOIN portal_accounts a ON a.id = o.account_id
 LEFT JOIN sales s ON s.id = o.sale_id
+LEFT JOIN customer_stores cs ON cs.id = o.customer_store_id
 WHERE ($2::bigint IS NULL OR o.customer_id = $2)
   AND ($3::text IS NULL OR o.status = $3)
 ORDER BY (o.status = 'pending') DESC, o.created_at DESC
@@ -314,6 +325,9 @@ type ListWebOrdersRow struct {
 	CustomerName    string
 	AccountName     *string
 	SaleNumber      *int64
+	CustomerStoreID *int64
+	StoreName       *string
+	StoreCode       *string
 	ItemCount       int32
 	UnpricedCount   int32
 	EstimatedTotal  money.Money
@@ -347,6 +361,9 @@ func (q *Queries) ListWebOrders(ctx context.Context, arg ListWebOrdersParams) ([
 			&i.CustomerName,
 			&i.AccountName,
 			&i.SaleNumber,
+			&i.CustomerStoreID,
+			&i.StoreName,
+			&i.StoreCode,
 			&i.ItemCount,
 			&i.UnpricedCount,
 			&i.EstimatedTotal,

@@ -649,7 +649,7 @@ func TestIntegrationSefaz(t *testing.T) {
 	}
 
 	// --- 8. Guarda dos XML: exportação e nada se apaga ------------------------------------
-	today := time.Now().Format(time.DateOnly)
+	today := day(0)
 	stz, zipped := admin.raw("GET", "/fiscal/xml-export?from="+today+"&to="+today, nil)
 	if stz != http.StatusOK || !strings.HasPrefix(zipped, "PK") {
 		t.Fatalf("export: %d", stz)

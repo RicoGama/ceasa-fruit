@@ -63,7 +63,7 @@ func TestIntegrationBoxAnswers(t *testing.T) {
 
 	// --- 9.2: parcela vencida bloqueia a venda a prazo (o gerente libera) ----------------
 	boleto, _ := sale(seller, http.StatusCreated, "boleto", true) // 500,00 em 17 dias
-	exec("UPDATE sale_installments SET due_date = current_date - 10 WHERE sale_id = $1", boleto.ID)
+	exec("UPDATE sale_installments SET due_date = (now() AT TIME ZONE 'America/Sao_Paulo')::date - 10 WHERE sale_id = $1", boleto.ID)
 	if _, out := sale(seller, http.StatusUnprocessableEntity, "boleto", true); !strings.Contains(out, "overdue installments (500.00)") {
 		t.Fatalf("blocked: %s", out)
 	}

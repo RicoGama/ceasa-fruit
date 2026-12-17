@@ -4334,6 +4334,11 @@ export interface components {
             desiredDate?: string;
             items: components["schemas"]["WebOrderItemInput"][];
             notes?: string;
+            /**
+             * Format: int64
+             * @description Which of the customer's stores it is for (chains)
+             */
+            storeId?: number;
         };
         CreateInputBody5: {
             /**
@@ -6989,6 +6994,8 @@ export interface components {
             /** @description Name of the company (the box) shown on the portal */
             company: string;
             customer: components["schemas"]["PortalCustomerRef"];
+            /** @description The customer's stores (chains): the quote says which one it is for */
+            stores: components["schemas"]["PortalStore"][];
         };
         PortalPriceOffer: {
             /** Format: int64 */
@@ -7183,6 +7190,12 @@ export interface components {
             /** @description Has Select boxes not promised to other orders */
             available: boolean;
             prices: components["schemas"]["PortalPriceOffer"][];
+        };
+        PortalStore: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         Preview: {
             /**
@@ -10475,6 +10488,8 @@ export interface components {
             saleNumber: number | null;
             /** @enum {string} */
             status: "pending" | "accepted" | "rejected" | "cancelled";
+            /** @description The customer's store it is for (chains with several stores) */
+            store: components["schemas"]["WebOrderStore"];
             /**
              * Format: int32
              * @description Items with the price to be confirmed
@@ -10525,6 +10540,12 @@ export interface components {
             quantity: string;
             /** @enum {string} */
             unitKind: "stock" | "kg" | "packaging";
+        };
+        WebOrderStore: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         WebOrdersOutputBody: {
             /**

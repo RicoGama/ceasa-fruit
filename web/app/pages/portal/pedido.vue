@@ -1,12 +1,18 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'portal' })
-useHead({ title: 'Seu pedido · Área do cliente' })
+useHead({ title: 'Minha cotação · Área do cliente' })
 
-// Fechar o pedido: confere os itens, escolhe retirar ou receber, a data e
-// manda. O box confirma (com os preços e o pagamento) ou responde o motivo.
+// Enviar a cotação: confere os itens, a loja (rede com várias lojas),
+// retirar ou receber, a data, e manda ao comercial. O box confirma (com os
+// preços e o pagamento) e ela vira pedido, ou responde o motivo.
 const api = useApi()
 const toast = useToast()
 const cart = usePortalCartStore()
+const portal = usePortalStore()
+const storeModel = computed({
+  get: () => cart.store?.id,
+  set: (v: number | undefined) => { cart.storeId = v ?? null },
+})
 const today = new Date().toLocaleDateString('sv-SE')
 const form = reactive({ deliveryMode: 'pickup' as 'pickup' | 'delivery', desiredDate: today, notes: '' })
 const sending = ref(false)
@@ -26,13 +32,14 @@ async function send() {
   const { data, error } = await api.POST('/portal/orders', {
     body: {
       deliveryMode: form.deliveryMode, desiredDate: form.desiredDate, notes: form.notes.trim() || undefined,
+      storeId: cart.store?.id ?? undefined,
       items: cart.items.map(i => ({ productId: i.productId, line: i.line ?? 'conventional', unitKind: i.unitKind, packagingId: i.packagingId ?? undefined, quantity: String(i.quantity) })),
     },
   })
   sending.value = false
   if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
   cart.clear()
-  toast.add({ title: `Pedido nº ${data!.id} enviado`, description: 'Você recebe um e-mail quando ele for confirmado.', color: 'success' })
+  toast.add({ title: `Cotação nº ${data!.id} enviada`, description: 'Você recebe um e-mail quando o comercial responder.', color: 'success' })
   await navigateTo(`/portal/pedidos/${data!.id}`)
 }
 </script>
@@ -40,12 +47,12 @@ async function send() {
 <template>
   <div class="mx-auto max-w-2xl space-y-5">
     <h1 class="text-2xl font-bold text-highlighted">
-      Seu pedido
+      Minha cotação
     </h1>
 
     <div v-if="!cart.count" class="rounded-xl border border-dashed border-default p-8 text-center text-muted">
-      <p>Nenhum produto no pedido.</p>
-      <UButton label="Ver produtos" to="/portal/produtos" class="mt-3" />
+      <p>Nenhum produto na cotação.</p>
+      <UButton label="Ver o catálogo" to="/portal/produtos" class="mt-3" />
     </div>
 
     <template v-else>
@@ -86,6 +93,10 @@ async function send() {
         </p>
       </UPageCard>
 
+      <UPageCard v-if="portal.me?.stores.length" variant="subtle" title="Loja compradora">
+        <USelect v-model="storeModel" :items="portal.me.stores.map(s => ({ label: s.name, value: s.id }))" class="w-full sm:w-64" data-testid="portal-order-store" />
+      </UPageCard>
+
       <UPageCard variant="subtle" title="Entrega">
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField label="Como prefere">
@@ -113,12 +124,12 @@ async function send() {
         color="info"
         variant="subtle"
         icon="i-lucide-info"
-        title="O pedido ainda vai ser confirmado"
-        description="Os preços, o estoque e a forma de pagamento são confirmados pelo box. Você recebe um e-mail com a resposta."
+        title="A cotação vai para o comercial"
+        description="Os preços, o estoque e a forma de pagamento são confirmados pelo comercial; confirmada, ela vira pedido. Você recebe um e-mail com a resposta."
       />
       <div class="flex flex-wrap justify-end gap-2 pb-4">
-        <UButton label="Continuar comprando" color="neutral" variant="ghost" to="/portal/produtos" />
-        <UButton label="Enviar pedido" icon="i-lucide-send" size="lg" :loading="sending" data-testid="portal-order-send" @click="send" />
+        <UButton label="Continuar no catálogo" color="neutral" variant="ghost" to="/portal/produtos" />
+        <UButton label="Enviar cotação" icon="i-lucide-send" size="lg" :loading="sending" data-testid="portal-order-send" @click="send" />
       </div>
     </template>
   </div>

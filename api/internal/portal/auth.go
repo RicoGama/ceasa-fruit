@@ -21,6 +21,14 @@ type PortalMe struct {
 	PortalAccount PortalAccountRef  `json:"account"`
 	Customer      PortalCustomerRef `json:"customer"`
 	Company       string            `json:"company" doc:"Name of the company (the box) shown on the portal"`
+	Stores        []PortalStore     `json:"stores" doc:"The customer's stores (chains): the quote says which one it is for"`
+}
+
+// PortalStore: uma loja do cliente (rede com várias lojas).
+type PortalStore struct {
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
 }
 
 // PortalAccountRef: quem entrou.
@@ -191,9 +199,17 @@ func buildMe(ctx context.Context, tx postgres.Tx, accountID int64, name, email s
 	me := PortalMe{
 		PortalAccount: PortalAccountRef{ID: accountID, Name: name, Email: email},
 		Customer:      PortalCustomerRef{ID: customerID, Name: customer, TradeName: trade},
+		Stores:        []PortalStore{},
 	}
 	company, err := companyName(ctx, tx)
+	if err != nil {
+		return me, err
+	}
 	me.Company = company
+	stores, err := tx.ListCustomerStores(ctx, db.ListCustomerStoresParams{CustomerID: customerID})
+	for _, st := range stores {
+		me.Stores = append(me.Stores, PortalStore{ID: st.ID, Code: st.Code, Name: st.Name})
+	}
 	return me, err
 }
 

@@ -12,7 +12,7 @@ const { data: o, refresh } = await useAsyncData(`portal-order-${id}`, async () =
   const { data } = await api.GET('/portal/orders/{id}', { params: { path: { id } } })
   return (data ?? null) as WebOrder | null
 })
-useHead({ title: () => `Pedido nº ${id} · Área do cliente` })
+useHead({ title: () => `Cotação nº ${id} · Área do cliente` })
 // Aguardando: confere de vez em quando se o box já respondeu.
 let poll: ReturnType<typeof setInterval> | undefined
 onMounted(() => { poll = setInterval(() => { if (o.value?.status === 'pending' && document.visibilityState === 'visible') refresh() }, 30_000) })
@@ -31,29 +31,31 @@ async function cancel() {
   cancelOpen.value = false
   if (error) return void toast.add({ title: apiErrorSummary(error), color: 'error' })
   o.value = data as WebOrder
-  toast.add({ title: 'Pedido cancelado', color: 'success' })
+  toast.add({ title: 'Cotação cancelada', color: 'success' })
 }
 </script>
 
 <template>
   <div class="mx-auto max-w-2xl space-y-5">
-    <UButton label="Meus pedidos" icon="i-lucide-arrow-left" to="/portal/pedidos" color="neutral" variant="ghost" size="sm" class="-ml-2" />
+    <UButton label="Minhas cotações" icon="i-lucide-arrow-left" to="/portal/pedidos" color="neutral" variant="ghost" size="sm" class="-ml-2" />
     <UAlert v-if="!o" color="error" variant="subtle" title="Pedido não encontrado" />
     <template v-else>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-highlighted">
-            Pedido nº {{ o.id }}
+            Cotação nº {{ o.id }}
           </h1>
           <p class="text-sm text-muted">
-            Enviado {{ formatDateTime(o.createdAt) }} · {{ deliveryModeLabels[o.deliveryMode] }} {{ day(o.desiredDate) }}
+            Enviada {{ formatDateTime(o.createdAt) }}<template v-if="o.store">
+              · Loja {{ o.store.name }}
+            </template> · {{ deliveryModeLabels[o.deliveryMode] }} {{ day(o.desiredDate) }}
           </p>
         </div>
         <UBadge :label="webOrderStatusLabels[o.status]" :color="webOrderStatusColors[o.status]" variant="subtle" size="lg" data-testid="portal-order-status" />
       </div>
 
-      <UAlert v-if="o.status === 'pending'" color="warning" variant="subtle" icon="i-lucide-clock" title="Aguardando o box confirmar" description="Os preços, o estoque e o pagamento são confirmados pelo box. Você recebe um e-mail com a resposta." />
-      <UAlert v-if="o.cashOnly" color="warning" variant="subtle" icon="i-lucide-wallet" title="Pagamento à vista" description="Há parcelas vencidas na sua conta: este pedido só pode ser pago à vista." />
+      <UAlert v-if="o.status === 'pending'" color="warning" variant="subtle" icon="i-lucide-clock" title="Aguardando o comercial" description="Os preços, o estoque e o pagamento são confirmados pelo comercial; confirmada, a cotação vira pedido. Você recebe um e-mail com a resposta." />
+      <UAlert v-if="o.cashOnly" color="warning" variant="subtle" icon="i-lucide-wallet" title="Pagamento à vista" description="Há parcelas vencidas na sua conta: esta cotação só pode ser paga à vista." />
       <UAlert v-if="o.status === 'rejected'" color="error" variant="subtle" icon="i-lucide-circle-x" title="Não pôde ser atendido" :description="o.rejectReason ?? undefined" data-testid="portal-order-reason" />
       <UAlert v-if="o.status === 'accepted'" color="success" variant="subtle" icon="i-lucide-circle-check" :title="`Confirmado: virou a compra nº ${o.saleNumber}`" description="Os preços e o pagamento combinados estão na compra.">
         <template #actions>
@@ -87,13 +89,13 @@ async function cancel() {
       </UPageCard>
 
       <div v-if="o.status === 'pending'" class="flex justify-end">
-        <UButton label="Cancelar pedido" color="error" variant="ghost" icon="i-lucide-x" data-testid="portal-order-cancel" @click="cancelOpen = true" />
+        <UButton label="Cancelar cotação" color="error" variant="ghost" icon="i-lucide-x" data-testid="portal-order-cancel" @click="cancelOpen = true" />
       </div>
-      <UModal v-model:open="cancelOpen" title="Cancelar o pedido?" description="O box deixa de ver este pedido.">
+      <UModal v-model:open="cancelOpen" title="Cancelar a cotação?" description="O comercial deixa de ver esta cotação.">
         <template #footer>
           <div class="flex w-full justify-end gap-2">
             <UButton label="Voltar" color="neutral" variant="ghost" @click="cancelOpen = false" />
-            <UButton label="Cancelar pedido" color="error" :loading="cancelling" data-testid="portal-order-cancel-confirm" @click="cancel" />
+            <UButton label="Cancelar cotação" color="error" :loading="cancelling" data-testid="portal-order-cancel-confirm" @click="cancel" />
           </div>
         </template>
       </UModal>

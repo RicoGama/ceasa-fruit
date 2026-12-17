@@ -50,8 +50,16 @@ type WebOrder struct {
 	CashOnly        bool           `json:"cashOnly" doc:"The customer has overdue installments: the order is paid in cash (answer 5.7)"`
 	CustomerOverdue *money.Money   `json:"customerOverdue,omitempty" doc:"Staff only: how much the customer has overdue"`
 	Items           []WebOrderItem `json:"items,omitempty"`
+	Store           *WebOrderStore `json:"store" doc:"The customer's store it is for (chains with several stores)"`
 	CreatedAt       time.Time      `json:"createdAt"`
 	Version         int32          `json:"version"`
+}
+
+// WebOrderStore: a loja do cliente para a qual vai o pedido.
+type WebOrderStore struct {
+	ID   int64  `json:"id"`
+	Code string `json:"code"`
+	Name string `json:"name"`
 }
 
 // WebOrderItem: um item pedido.
@@ -150,6 +158,7 @@ type createInput struct {
 		DeliveryMode string              `json:"deliveryMode" enum:"pickup,delivery"`
 		DesiredDate  string              `json:"desiredDate,omitempty" format:"date" doc:"Empty = today"`
 		Notes        *string             `json:"notes,omitempty" maxLength:"500"`
+		StoreID      int64               `json:"storeId,omitempty" minimum:"0" doc:"Which of the customer's stores it is for (chains)"`
 		Items        []WebOrderItemInput `json:"items" minItems:"1" maxItems:"100"`
 	}
 }
@@ -195,8 +204,20 @@ func (h *handler) create(ctx context.Context, in *createInput) (*orderOutput, er
 				forms[fmt.Sprintf("%s/%d/%s", price.LineSelect, p.ID, price.Key(f.UnitKind, f.PackagingID))] = f
 			}
 		}
+		var storeID *int64
+		if b.StoreID > 0 {
+			st, err := tx.GetCustomerStore(ctx, db.GetCustomerStoreParams{ID: b.StoreID, CustomerID: s.CustomerID})
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil && !st.Active) {
+				return fieldError("body.storeId", "store not found", b.StoreID)
+			}
+			if err != nil {
+				return err
+			}
+			storeID = &st.ID
+		}
 		id, err := tx.CreateWebOrder(ctx, db.CreateWebOrderParams{
 			CustomerID: s.CustomerID, AccountID: &s.AccountID, DeliveryMode: b.DeliveryMode, DesiredDate: desired, Notes: notes,
+			CustomerStoreID: storeID,
 		})
 		if err != nil {
 			return err
@@ -317,7 +338,7 @@ func (h *handler) list(ctx context.Context, customerID *int64, status *string, s
 				ID: r.ID, CustomerID: r.CustomerID, CustomerName: r.CustomerName, AccountName: r.AccountName, Status: r.Status,
 				DeliveryMode: r.DeliveryMode, DesiredDate: r.DesiredDate.Format(time.DateOnly), DecidedAt: r.DecidedAt,
 				SaleID: r.SaleID, SaleNumber: r.SaleNumber, ItemCount: r.ItemCount, UnpricedCount: r.UnpricedCount,
-				EstimatedTotal: r.EstimatedTotal, CreatedAt: r.CreatedAt,
+				EstimatedTotal: r.EstimatedTotal, CreatedAt: r.CreatedAt, Store: storeRef(r.CustomerStoreID, r.StoreCode, r.StoreName),
 			})
 			setOverdue(&out.Body.Items[len(out.Body.Items)-1], r.CustomerOverdue, staff)
 		}
@@ -458,7 +479,7 @@ func load(ctx context.Context, tx postgres.Tx, id int64) (WebOrder, error) {
 		ID: r.ID, CustomerID: r.CustomerID, CustomerName: r.CustomerName, AccountName: r.AccountName, Status: r.Status,
 		DeliveryMode: r.DeliveryMode, DesiredDate: r.DesiredDate.Format(time.DateOnly), Notes: r.Notes, RejectReason: r.RejectReason,
 		DecidedAt: r.DecidedAt, DecidedBy: r.DecidedByName, SaleID: r.SaleID, SaleNumber: r.SaleNumber, CreatedAt: r.CreatedAt,
-		Version: r.Version, Items: []WebOrderItem{},
+		Version: r.Version, Items: []WebOrderItem{}, Store: storeRef(r.CustomerStoreID, r.StoreCode, r.StoreName),
 	}
 	setOverdue(&o, r.CustomerOverdue, true)
 	items, err := tx.ListWebOrderItems(ctx, id)
@@ -495,6 +516,13 @@ func setOverdue(o *WebOrder, overdue money.Money, staff bool) {
 	if staff {
 		o.CustomerOverdue = &overdue
 	}
+}
+
+func storeRef(id *int64, code, name *string) *WebOrderStore {
+	if id == nil {
+		return nil
+	}
+	return &WebOrderStore{ID: *id, Code: deref(code), Name: deref(name)}
 }
 
 func actor(ctx context.Context) *int64 {

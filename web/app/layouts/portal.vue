@@ -1,76 +1,128 @@
 <script setup lang="ts">
 import type { NavigationMenuItem, DropdownMenuItem } from '@nuxt/ui'
 
-// Layout da área do cliente: cabeçalho simples com a marca, o menu e quem
-// está logado. Pensado primeiro para o celular.
+// Layout da área do cliente: menu lateral (no celular, um menu que abre) com
+// o cartão do cliente, o catálogo, as cotações e os pedidos, e quem está
+// logado embaixo. O conteúdo de cada página vem no painel ao lado.
 const brand = useRuntimeConfig().public.brand
 const portal = usePortalStore()
 const cart = usePortalCartStore()
 const route = useRoute()
+const open = ref(false)
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const customerName = computed(() => portal.me?.customer.tradeName || portal.me?.customer.name || '')
+const initials = computed(() => customerName.value.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join(''))
 
 const links = computed<NavigationMenuItem[]>(() => [
-  { label: 'Início', icon: 'i-lucide-house', to: '/portal', exact: true },
-  { label: 'Produtos', icon: 'i-lucide-tags', to: '/portal/produtos' },
-  { label: 'Meus pedidos', icon: 'i-lucide-clipboard-list', to: '/portal/pedidos' },
-  { label: 'Minhas compras', icon: 'i-lucide-receipt', to: '/portal/compras' },
-  { label: 'Meus dados', icon: 'i-lucide-id-card', to: '/portal/meus-dados' },
+  { label: 'Catálogo', icon: 'i-lucide-shopping-basket', to: '/portal/produtos', trailingIcon: 'i-lucide-chevron-right' },
+  { label: 'Minhas cotações', icon: 'i-lucide-clipboard-list', to: '/portal/pedidos' },
+  { label: 'Meus pedidos', icon: 'i-lucide-truck', to: '/portal/compras' },
 ])
 const menu = computed<DropdownMenuItem[][]>(() => [
   [{ label: portal.me?.account.email ?? '', type: 'label' }],
   [{ label: 'Meus dados', icon: 'i-lucide-id-card', to: '/portal/meus-dados' }],
   [{ label: 'Sair', icon: 'i-lucide-log-out', color: 'error', onSelect: () => portal.logout() }],
 ])
+const menuUi = {
+  link: 'px-2.5 py-2.5 text-sm font-semibold rounded-xl',
+  linkLeadingIcon: 'size-5',
+}
+
+// Título da página no topo (o caminho dentro da área do cliente).
+const pageTitle = computed(() => {
+  const p = route.path
+  if (p.startsWith('/portal/produtos')) return 'Catálogo'
+  if (p === '/portal/pedido') return 'Minha cotação'
+  if (p.startsWith('/portal/pedidos')) return 'Minhas cotações'
+  if (p.startsWith('/portal/compras')) return 'Meus pedidos'
+  if (p.startsWith('/portal/meus-dados')) return 'Meus dados'
+  return 'Início'
+})
+// No catálogo em tela larga a cotação já aparece ao lado: a barra de baixo é para o resto.
+const showCartBar = computed(() => cart.count && route.path !== '/portal/pedido')
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-default">
-    <header class="sticky top-0 z-20 border-b border-default bg-default/95 backdrop-blur">
-      <div class="mx-auto flex h-16 w-full max-w-5xl items-center gap-3 px-4">
-        <NuxtLink to="/portal" class="flex min-w-0 items-center gap-2">
-          <img :src="brand.logo" :alt="brand.name" class="h-10 w-auto">
-          <span class="hidden truncate text-sm text-muted sm:inline">Área do cliente</span>
+  <UDashboardGroup unit="rem" class="bg-canvas">
+    <UDashboardSidebar
+      id="portal"
+      v-model:open="open"
+      :default-size="17"
+      class="bg-default"
+      :ui="{ header: 'h-auto flex-col items-stretch gap-4 py-5', footer: 'border-t border-default py-3' }"
+    >
+      <template #header>
+        <NuxtLink to="/portal/produtos" class="flex justify-center rounded-xl px-1 dark:bg-white dark:py-1.5">
+          <img :src="brand.logo" :alt="brand.name" class="h-14 w-auto object-contain">
         </NuxtLink>
-        <div class="ml-auto flex min-w-0 items-center gap-2">
-          <UDropdownMenu :items="menu" :content="{ align: 'end' }">
-            <UButton color="neutral" variant="ghost" trailing-icon="i-lucide-chevron-down" class="min-w-0" data-testid="portal-user-menu">
-              <span class="flex min-w-0 flex-col items-end text-right leading-tight">
-                <span class="max-w-[11rem] truncate text-sm font-medium text-highlighted sm:max-w-xs">{{ portal.me?.account.name }}</span>
-                <span class="max-w-[11rem] truncate text-xs text-muted sm:max-w-xs">{{ customerName }}</span>
-              </span>
-            </UButton>
-          </UDropdownMenu>
+        <div class="flex items-center gap-3 rounded-xl border border-default bg-canvas/60 p-3" data-testid="portal-customer-card">
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-brand-800 dark:text-brand-200">
+            <UIcon name="i-lucide-shopping-basket" class="size-5" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-bold text-highlighted">{{ customerName }}</span>
+            <span class="block truncate text-xs text-muted">{{ cart.store ? `Loja ${cart.store.name}` : `Cliente da ${portal.me?.company ?? brand.name}` }}</span>
+          </span>
         </div>
-      </div>
-      <div class="mx-auto w-full max-w-5xl overflow-x-auto px-2">
-        <UNavigationMenu :items="links" highlight class="min-w-max" />
-      </div>
-    </header>
+      </template>
 
-    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-      <slot />
-    </main>
+      <template #default>
+        <p class="px-2.5 pt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-dimmed">
+          Área do cliente
+        </p>
+        <UNavigationMenu :items="links" orientation="vertical" :ui="menuUi" data-testid="portal-nav" />
+      </template>
 
-    <!-- Pedido em montagem: barra fixa embaixo -->
-    <div v-if="cart.count && route.path !== '/portal/pedido'" class="sticky bottom-0 z-20 border-t border-default bg-default/95 backdrop-blur" data-testid="portal-cart-bar">
-      <div class="mx-auto flex w-full max-w-5xl items-center gap-3 px-4 py-3">
-        <div class="min-w-0 flex-1 text-sm">
-          <p class="font-medium text-highlighted">
-            Seu pedido: {{ cart.count === 1 ? '1 item' : `${cart.count} itens` }}
-          </p>
-          <p class="truncate text-muted">
-            {{ money(cart.estimated) }}<template v-if="cart.unpriced">
-              + {{ cart.unpriced }} a confirmar
-            </template>
-          </p>
+      <template #footer>
+        <UDropdownMenu :items="menu" :content="{ align: 'start', side: 'top' }" :ui="{ content: 'w-(--reka-dropdown-menu-trigger-width)' }">
+          <button type="button" class="flex w-full items-center gap-3 rounded-xl p-2 text-left hover:bg-elevated/60" data-testid="portal-user-menu">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-inverted">{{ initials }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-semibold text-highlighted">{{ portal.me?.account.name }}</span>
+              <span class="block truncate text-xs text-muted">Comprador · {{ customerName }}</span>
+            </span>
+            <UIcon name="i-lucide-chevrons-up-down" class="size-4 shrink-0 text-dimmed" />
+          </button>
+        </UDropdownMenu>
+      </template>
+    </UDashboardSidebar>
+
+    <UDashboardPanel id="portal-main">
+      <template #header>
+        <UDashboardNavbar :ui="{ root: 'bg-default/80 backdrop-blur' }">
+          <template #title>
+            <span class="flex items-center gap-2 text-sm">
+              <span class="hidden text-muted sm:inline">Área do cliente</span>
+              <UIcon name="i-lucide-chevron-right" class="hidden size-4 text-dimmed sm:inline" />
+              <span class="font-semibold text-highlighted">{{ pageTitle }}</span>
+            </span>
+          </template>
+        </UDashboardNavbar>
+      </template>
+
+      <template #body>
+        <div class="mx-auto w-full max-w-7xl">
+          <slot />
         </div>
-        <UButton label="Ver pedido" icon="i-lucide-shopping-basket" to="/portal/pedido" data-testid="portal-cart-open" />
-      </div>
-    </div>
+      </template>
 
-    <footer class="py-6 text-center text-xs text-muted">
-      {{ portal.me?.company ?? brand.name }} · Área do cliente
-    </footer>
-  </div>
+      <template #footer>
+        <div v-if="showCartBar" class="border-t border-default bg-default/95 backdrop-blur" :class="{ 'lg:hidden': route.path.startsWith('/portal/produtos') }" data-testid="portal-cart-bar">
+          <div class="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-3">
+            <div class="min-w-0 flex-1 text-sm">
+              <p class="font-medium text-highlighted">
+                Minha cotação: {{ cart.count === 1 ? '1 item' : `${cart.count} itens` }}
+              </p>
+              <p class="truncate text-muted">
+                {{ money(cart.estimated) }}<template v-if="cart.unpriced">
+                  + {{ cart.unpriced }} a confirmar
+                </template>
+              </p>
+            </div>
+            <UButton label="Ver cotação" icon="i-lucide-shopping-basket" to="/portal/pedido" data-testid="portal-cart-open" />
+          </div>
+        </div>
+      </template>
+    </UDashboardPanel>
+  </UDashboardGroup>
 </template>

@@ -58,5 +58,30 @@ export const usePortalCartStore = defineStore('portalCart', () => {
   function clear() {
     items.value = []
   }
-  return { items, count, estimated, unpriced, quantityOf, set, clear }
+
+  // Loja compradora (rede com várias lojas): para qual loja vai a cotação.
+  // Guardada no aparelho, como os itens.
+  const storeId = ref<number | null>(null)
+  const storeKey = computed(() => storageKey.value ? `${storageKey.value}-store` : '')
+  watch(storeKey, (k) => {
+    if (!import.meta.client || !k) return
+    try {
+      storeId.value = Number(localStorage.getItem(k)) || null
+    }
+    catch { storeId.value = null }
+  }, { immediate: true })
+  watch(storeId, (v) => {
+    if (!import.meta.client || !storeKey.value) return
+    try {
+      if (v) localStorage.setItem(storeKey.value, String(v))
+      else localStorage.removeItem(storeKey.value)
+    }
+    catch { /* sem armazenamento: vale só nesta aba */ }
+  })
+  // Só vale uma loja que ainda é do cliente; com lojas e nenhuma escolhida, a primeira.
+  const store = computed(() => {
+    const stores = portal.me?.stores ?? []
+    return stores.find(s => s.id === storeId.value) ?? stores[0] ?? null
+  })
+  return { items, count, estimated, unpriced, quantityOf, set, clear, storeId, store }
 })

@@ -2974,6 +2974,12 @@
           "notes": {
             "maxLength": 500,
             "type": "string"
+          },
+          "storeId": {
+            "description": "Which of the customer's stores it is for (chains)",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -10368,12 +10374,20 @@
           },
           "customer": {
             "$ref": "#/components/schemas/PortalCustomerRef"
+          },
+          "stores": {
+            "description": "The customer's stores (chains): the quote says which one it is for",
+            "items": {
+              "$ref": "#/components/schemas/PortalStore"
+            },
+            "type": "array"
           }
         },
         "required": [
           "account",
           "customer",
-          "company"
+          "company",
+          "stores"
         ],
         "type": "object"
       },
@@ -10918,6 +10932,27 @@
         "required": [
           "available",
           "prices"
+        ],
+        "type": "object"
+      },
+      "PortalStore": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
         ],
         "type": "object"
       },
@@ -19891,6 +19926,10 @@
             ],
             "type": "string"
           },
+          "store": {
+            "$ref": "#/components/schemas/WebOrderStore",
+            "description": "The customer's store it is for (chains with several stores)"
+          },
           "unpricedCount": {
             "description": "Items with the price to be confirmed",
             "format": "int32",
@@ -19919,6 +19958,7 @@
           "unpricedCount",
           "estimatedTotal",
           "cashOnly",
+          "store",
           "createdAt",
           "version"
         ],
@@ -20031,6 +20071,27 @@
           "productId",
           "unitKind",
           "quantity"
+        ],
+        "type": "object"
+      },
+      "WebOrderStore": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
         ],
         "type": "object"
       },

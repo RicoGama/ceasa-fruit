@@ -56,7 +56,7 @@ const wo = props.webOrder
 if (wo) {
   Object.assign(form, {
     channel: 'website', customerId: wo.customerId, deliveryMode: wo.deliveryMode, deliveryDate: wo.desiredDate,
-    notes: wo.notes ?? '', deliverNow: false,
+    notes: [wo.store ? `Loja ${wo.store.name} (${wo.store.code})` : '', wo.notes ?? ''].filter(Boolean).join(' · '), deliverNow: false,
   })
   rows.value = (wo.items ?? []).map(it => ({
     ...emptyRow(),

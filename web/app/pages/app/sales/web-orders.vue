@@ -93,7 +93,7 @@ async function reject() {
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="truncate font-medium text-highlighted">
-                    {{ o.customerName }}
+                    {{ o.customerName }}<span v-if="o.store" class="font-normal text-muted"> · Loja {{ o.store.name }}</span>
                   </p>
                   <p class="truncate text-xs text-muted">
                     {{ o.itemCount === 1 ? '1 item' : `${o.itemCount} itens` }} · {{ deliveryModeLabels[o.deliveryMode] }} {{ day(o.desiredDate) }}<template v-if="o.accountName">
@@ -121,6 +121,9 @@ async function reject() {
               <div>
                 <p class="text-lg font-bold text-highlighted">
                   {{ order.customerName }}
+                </p>
+                <p v-if="order.store" class="text-sm font-medium text-highlighted" data-testid="web-order-store">
+                  Para a loja {{ order.store.name }} (código {{ order.store.code }})
                 </p>
                 <p class="text-sm text-muted">
                   Enviado {{ formatDateTime(order.createdAt) }}<template v-if="order.accountName">

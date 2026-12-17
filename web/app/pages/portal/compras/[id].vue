@@ -13,7 +13,7 @@ const { data: p, error } = await useAsyncData(`portal-purchase-${id}`, async () 
   if (error) throw createError({ statusCode: 404 })
   return data as Detail
 })
-useHead({ title: () => p.value ? `Compra nº ${p.value.number} · Área do cliente` : 'Compra' })
+useHead({ title: () => p.value ? `Pedido nº ${p.value.number} · Área do cliente` : 'Pedido' })
 
 const money = (s: string) => Number(s).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const qty = (s: string) => Number(s).toLocaleString('pt-BR', { maximumFractionDigits: 3 })
@@ -32,7 +32,7 @@ const instColors = { open: 'primary', overdue: 'error', paid: 'success', cancell
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold text-highlighted">
-            Compra nº {{ p.number }}
+            Pedido nº {{ p.number }}
           </h1>
           <p class="text-sm text-muted">
             {{ formatDateTime(p.soldAt) }} · {{ deliveryModeLabels[p.deliveryMode] }}<template v-if="p.deliveryDate">

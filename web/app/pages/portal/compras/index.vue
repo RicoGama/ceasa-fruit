@@ -26,7 +26,7 @@ const day = (s: string) => formatDate(`${s}T12:00:00`)
 <template>
   <div class="space-y-4">
     <h1 class="text-2xl font-bold text-highlighted">
-      Minhas compras
+      Meus pedidos
     </h1>
 
     <div class="grid grid-cols-2 gap-3 sm:max-w-md">
