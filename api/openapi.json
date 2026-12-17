@@ -3245,6 +3245,7 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "portal_signups.approve",
                 "sales.view",
                 "sales.edit",
                 "prices.edit",
@@ -14715,6 +14716,7 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "portal_signups.approve",
                 "sales.view",
                 "sales.edit",
                 "prices.edit",
@@ -14810,6 +14812,7 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "portal_signups.approve",
                 "sales.view",
                 "sales.edit",
                 "prices.edit",
@@ -14912,6 +14915,7 @@
                 "suppliers.edit",
                 "customers.view",
                 "customers.edit",
+                "portal_signups.approve",
                 "sales.view",
                 "sales.edit",
                 "prices.edit",
@@ -27875,7 +27879,7 @@
           "Portal signups"
         ],
         "x-permissions": [
-          "customers.edit"
+          "portal_signups.approve"
         ]
       }
     },
@@ -27936,7 +27940,7 @@
           "Portal signups"
         ],
         "x-permissions": [
-          "customers.edit"
+          "portal_signups.approve"
         ]
       }
     },

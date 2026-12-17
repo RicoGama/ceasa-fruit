@@ -30,6 +30,11 @@ export const permissionGroups = [
         ],
       },
       {
+        label: 'Pedidos de acesso do site',
+        description: 'Quem pede cadastro na área do cliente pelo site. Ver a fila: quem vê clientes. Aprovar libera os preços para quem pediu (e cria o cliente, se for novo); recusar manda um aviso genérico.',
+        actions: [{ permission: 'portal_signups.approve', label: 'Aprovar e recusar' }],
+      },
+      {
         label: 'Produtos',
         actions: [
           { permission: 'products.view', label: 'Ver' },
@@ -222,6 +227,7 @@ export const permissionImplies: Partial<Record<Permission, Permission>> = {
   'invoices.edit': 'invoices.view',
   'suppliers.edit': 'suppliers.view',
   'customers.edit': 'customers.view',
+  'portal_signups.approve': 'customers.view',
   'products.edit': 'products.view',
   'fleet.edit': 'fleet.view',
 }

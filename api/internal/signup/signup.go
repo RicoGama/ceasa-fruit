@@ -172,7 +172,7 @@ type Options struct {
 	PortalURL string // onde fica a área do cliente (o site, ou o /portal do box)
 }
 
-// Register adiciona as rotas (ver: customers.view; decidir: customers.edit).
+// Register adiciona as rotas (ver: customers.view; decidir: portal_signups.approve).
 func Register(api huma.API, opts Options) {
 	h := &handler{opts: opts}
 	tags := []string{"Portal signups"}
@@ -189,11 +189,11 @@ func Register(api huma.API, opts Options) {
 		Summary:     "Approve: create the customer (if new) and the access, and send the invite",
 		Description: "Known customer: the access is created for it. New CPF/CNPJ: the customer is created from the request (reusing the person when it is already a supplier).",
 		Tags:        tags,
-	}, auth.CustomersEdit), h.approve)
+	}, auth.PortalSignupsApprove), h.approve)
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "reject-portal-signup", Method: http.MethodPost, Path: "/portal-signups/{id}/reject",
 		Summary: "Reject: nothing is created; the requester gets a generic notice", Tags: tags,
-	}, auth.CustomersEdit), h.reject)
+	}, auth.PortalSignupsApprove), h.reject)
 }
 
 type handler struct{ opts Options }

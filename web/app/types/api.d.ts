@@ -4532,7 +4532,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "portal_signups.approve" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             role: components["schemas"]["RoleName"];
             /** Format: int64 */
             unitId: number | null;
@@ -8761,7 +8761,7 @@ export interface components {
             maxDiscountPercent: string;
             name: string;
             /** @description For the admin role, the whole catalog */
-            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "portal_signups.approve" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /** Format: date-time */
             updatedAt: string;
             /** Format: int32 */
@@ -8781,7 +8781,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "portal_signups.approve" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
         };
         RoleName: {
             /** Format: int64 */
@@ -8804,7 +8804,7 @@ export interface components {
              */
             maxDiscountPercent?: string;
             name: string;
-            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
+            permissions: ("dashboard.view" | "suppliers.view" | "suppliers.edit" | "customers.view" | "customers.edit" | "portal_signups.approve" | "sales.view" | "sales.edit" | "prices.edit" | "products.view" | "products.edit" | "fleet.view" | "fleet.edit" | "payment_terms.edit" | "stock_locations.edit" | "stock.view" | "stock.edit" | "select.classify" | "purchases.view" | "purchases.edit" | "checks.view" | "checks.edit" | "receivables.view" | "receivables.edit" | "cash.operate" | "credit.override" | "card_fees.edit" | "invoices.view" | "invoices.edit" | "fiscal.edit" | "site.edit" | "users.manage" | "company.edit" | "certificate.manage" | "queues.view" | "audit.view")[];
             /**
              * Format: int32
              * @description The version read; 409 if someone saved in between

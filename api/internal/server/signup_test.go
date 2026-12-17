@@ -160,4 +160,18 @@ func TestIntegrationPortalSignups(t *testing.T) {
 	checker.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "c@test.com", "password": "senha-conf-123"}, nil)
 	checker.expect(http.StatusOK, "GET", "/portal-signups", nil, nil)
 	checker.expect(http.StatusForbidden, "POST", fmt.Sprintf("/portal-signups/%d/reject", novo.ID), map[string]any{"version": 1, "reason": "teste"}, nil)
+
+	// Vendedor edita clientes, mas aprovar pedido de acesso é outra permissão.
+	admin.expect(http.StatusCreated, "POST", "/users", map[string]any{
+		"name": "Vendedor", "email": "v@test.com", "roleId": roleID(t, env.pool, "seller"), "password": "senha-vend-123",
+	}, nil)
+	seller := newClient(t, env.srv.URL)
+	seller.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "v@test.com", "password": "senha-vend-123"}, nil)
+	seller.expect(http.StatusForbidden, "POST", fmt.Sprintf("/portal-signups/%d/reject", novo.ID), map[string]any{"version": 1, "reason": "teste"}, nil)
+
+	// O gerente recebe a permissão por padrão.
+	var mgr int
+	if err := env.pool.QueryRow(ctx, "SELECT count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.key = 'manager' AND rp.permission = 'portal_signups.approve'").Scan(&mgr); err != nil || mgr != 1 {
+		t.Fatalf("manager permission: %d %v", mgr, err)
+	}
 }

@@ -68,6 +68,9 @@ const (
 	InvoicesView Permission = "invoices.view"
 	InvoicesEdit Permission = "invoices.edit"
 	FiscalEdit   Permission = "fiscal.edit"
+	// PortalSignupsApprove: aprovar ou recusar os pedidos de acesso à área do
+	// cliente feitos no site (o acesso mostra os preços de cada cliente).
+	PortalSignupsApprove Permission = "portal_signups.approve"
 	// DashboardView: o painel do gestor (Visão geral) com os totais de
 	// venda, compra, perda e estoque.
 	DashboardView Permission = "dashboard.view"
@@ -81,7 +84,7 @@ const (
 var All = []Permission{
 	DashboardView,
 	SuppliersView, SuppliersEdit,
-	CustomersView, CustomersEdit,
+	CustomersView, CustomersEdit, PortalSignupsApprove,
 	SalesView, SalesEdit, PricesEdit,
 	ProductsView, ProductsEdit,
 	FleetView, FleetEdit,
@@ -99,18 +102,19 @@ var All = []Permission{
 // Implies: quem tem a permissão da esquerda também precisa da da direita
 // (não faz sentido editar fornecedor sem poder vê-lo).
 var Implies = map[Permission]Permission{
-	SuppliersEdit:   SuppliersView,
-	CustomersEdit:   CustomersView,
-	ProductsEdit:    ProductsView,
-	FleetEdit:       FleetView,
-	ChecksEdit:      ChecksView,
-	SalesEdit:       SalesView,
-	PricesEdit:      SalesView,
-	ReceivablesEdit: ReceivablesView,
-	StockEdit:       StockView,
-	SelectClassify:  StockView,
-	PurchasesEdit:   PurchasesView,
-	InvoicesEdit:    InvoicesView,
+	SuppliersEdit:        SuppliersView,
+	CustomersEdit:        CustomersView,
+	PortalSignupsApprove: CustomersView,
+	ProductsEdit:         ProductsView,
+	FleetEdit:            FleetView,
+	ChecksEdit:           ChecksView,
+	SalesEdit:            SalesView,
+	PricesEdit:           SalesView,
+	ReceivablesEdit:      ReceivablesView,
+	StockEdit:            StockView,
+	SelectClassify:       StockView,
+	PurchasesEdit:        PurchasesView,
+	InvoicesEdit:         InvoicesView,
 }
 
 // Valid diz se a permissão existe no catálogo.

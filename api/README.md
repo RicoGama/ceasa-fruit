@@ -1414,8 +1414,8 @@ O pedido de cadastro feito no site (`/area/cadastro`) chega pelo inbox do
 `portalsync` e vira uma linha em `portal_signups` (o mesmo `site_id` não
 entra duas vezes), já com o que o cadastro tem do CPF/CNPJ: cliente, só
 fornecedor ou novo. Nada é liberado sozinho. Rotas (ver: `customers.view`;
-decidir: `customers.edit`, a mesma permissão que cria acesso à área do
-cliente):
+decidir: `portal_signups.approve`, configurável em Papéis e permissões; começa
+com o gerente, e o administrador pode tudo):
 
 - `GET /portal-signups?status=` (pendentes primeiro, com o total pendente) e
   `GET /portal-signups/{id}`: mostram se o e-mail confere com o do cadastro

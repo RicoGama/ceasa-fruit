@@ -15,7 +15,7 @@ type CNPJData = components['schemas']['CNPJData']
 const auth = useAuthStore()
 const api = useApi()
 const toast = useToast()
-const canEdit = computed(() => auth.can('customers.edit'))
+const canEdit = computed(() => auth.can('portal_signups.approve'))
 const { load: reloadBadge } = usePortalSignupsPending()
 
 const tab = ref<'pending' | 'approved' | 'rejected'>('pending')
