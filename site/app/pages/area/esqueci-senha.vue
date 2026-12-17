@@ -24,7 +24,7 @@ async function submit() {
       <UFormField label="E-mail">
         <UInput v-model="email" type="email" autocomplete="email" required class="w-full" size="lg" data-testid="area-forgot-email" />
       </UFormField>
-      <UButton type="submit" label="Mandar o link" block size="lg" :loading="busy" class="bg-site-red text-white hover:bg-site-red/90" />
+      <UButton type="submit" label="Mandar o link" block size="lg" :loading="busy" class="bg-site-green py-3.5 font-bold text-white hover:bg-site-ink" />
       <p class="text-center text-sm">
         <NuxtLink to="/area/entrar" class="text-site-green underline-offset-2 hover:underline">Voltar para entrar</NuxtLink>
       </p>

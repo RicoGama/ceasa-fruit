@@ -89,7 +89,7 @@ const field = 'w-full'
         <label>Site da empresa <input v-model="form.website" type="text" tabindex="-1" autocomplete="off"></label>
       </div>
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" data-testid="signup-error" />
-      <UButton type="submit" label="Enviar pedido de cadastro" block size="lg" :loading="busy" class="bg-site-red text-white hover:bg-site-red/90" data-testid="signup-submit" />
+      <UButton type="submit" label="Enviar pedido de cadastro" block size="lg" :loading="busy" class="bg-site-green py-3.5 font-bold text-white hover:bg-site-ink" data-testid="signup-submit" />
     </form>
     <template #footer>
       Já tem acesso? <NuxtLink to="/area/entrar" class="font-semibold text-site-green underline-offset-2 hover:underline">Entrar</NuxtLink>

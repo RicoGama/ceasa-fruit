@@ -29,7 +29,7 @@ async function submit() {
   <AreaAuthCard title="Criar a senha" subtitle="Escolha a senha do seu acesso à área do cliente.">
     <div v-if="done" class="space-y-4 text-center" data-testid="area-password-done">
       <p>Senha salva. Agora é só entrar.</p>
-      <UButton label="Entrar" to="/area/entrar" block size="lg" class="bg-site-red text-white hover:bg-site-red/90" />
+      <UButton label="Entrar" to="/area/entrar" block size="lg" class="bg-site-green py-3.5 font-bold text-white hover:bg-site-ink" />
     </div>
     <UAlert v-else-if="!token" color="error" variant="subtle" title="Link incompleto" description="Abra o link que chegou no seu e-mail ou peça um novo." />
     <form v-else class="space-y-4" @submit.prevent="submit">
@@ -40,7 +40,7 @@ async function submit() {
         <UInput v-model="form.confirm" type="password" autocomplete="new-password" required class="w-full" size="lg" data-testid="area-new-password-2" />
       </UFormField>
       <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :title="error" />
-      <UButton type="submit" label="Salvar a senha" block size="lg" :loading="busy" class="bg-site-red text-white hover:bg-site-red/90" data-testid="area-save-password" />
+      <UButton type="submit" label="Salvar a senha" block size="lg" :loading="busy" class="bg-site-green py-3.5 font-bold text-white hover:bg-site-ink" data-testid="area-save-password" />
     </form>
   </AreaAuthCard>
 </template>
