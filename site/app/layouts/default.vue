@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Cabeçalho com o menu e "Minha cotação", e o rodapé.
+// Cabeçalho com o menu, "Minha cotação" e a Área do cliente (sempre à
+// vista, em qualquer tela), e o rodapé.
 const portalUrl = useRuntimeConfig().public.portalUrl
 const year = new Date().getFullYear()
 const menuOpen = ref(false)
@@ -21,16 +22,16 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
 <template>
   <div class="min-h-dvh bg-white font-sans text-site-ink antialiased">
     <header class="sticky top-0 z-30 border-b border-black/5 bg-white/95 backdrop-blur">
-      <div class="mx-auto flex h-20 max-w-7xl items-center gap-6 px-5 sm:px-8 lg:px-10">
+      <div class="mx-auto flex h-20 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-8 lg:px-10">
         <NuxtLink to="/" class="shrink-0" aria-label="Irmãos Faisão — início">
-          <img src="/logo.webp" alt="Irmãos Faisão Frutícola" class="h-12 w-auto sm:h-14">
+          <img src="/logo.webp" alt="Irmãos Faisão Frutícola" class="h-10 w-auto min-[360px]:h-12 sm:h-14">
         </NuxtLink>
         <nav class="ml-auto hidden items-center gap-7 text-sm font-medium text-site-ink/85 lg:flex" aria-label="Principal">
           <SiteLink v-for="n in nav" :key="n.label" :to="n.to" class="hover:text-site-red" :class="{ 'text-site-red': active(n.to) }">
             {{ n.label }}
           </SiteLink>
         </nav>
-        <div class="ml-auto flex items-center gap-3 lg:ml-0 lg:border-l lg:border-black/10 lg:pl-6">
+        <div class="ml-auto flex items-center gap-2 sm:gap-3 lg:ml-0 lg:border-l lg:border-black/10 lg:pl-6">
           <NuxtLink to="/cotacao" class="flex items-center gap-2 text-sm font-medium text-site-ink/85 hover:text-site-red" data-testid="site-quote">
             <span class="hidden sm:inline">Minha cotação</span>
             <UIcon name="i-lucide-clipboard-list" class="size-5 sm:hidden" />
@@ -41,6 +42,16 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
               </template>
             </ClientOnly>
           </NuxtLink>
+          <!-- Área do cliente: sempre à vista (no celular, só o ícone). -->
+          <a
+            :href="portalUrl"
+            class="flex h-10 items-center gap-2 border border-site-green px-3 text-sm font-semibold text-site-green transition-colors hover:bg-site-green hover:text-white sm:h-11 sm:px-4"
+            aria-label="Área do cliente"
+            data-testid="site-portal"
+          >
+            <UIcon name="i-lucide-user-round" class="size-4" />
+            <span class="hidden sm:inline">Área do cliente</span>
+          </a>
           <button type="button" class="grid size-10 place-items-center rounded-md lg:hidden" :aria-expanded="menuOpen" aria-label="Abrir o menu" @click="menuOpen = !menuOpen">
             <UIcon :name="menuOpen ? 'i-lucide-x' : 'i-lucide-menu'" class="size-6" />
           </button>
@@ -50,9 +61,6 @@ const active = (to?: string) => !!to && !to.includes('#') && route.path.startsWi
         <SiteLink v-for="n in nav" :key="n.label" :to="n.to" class="flex w-full justify-between border-b border-black/5 py-3 text-base font-medium">
           {{ n.label }}<span v-if="!n.to" class="text-xs font-normal text-site-ink/50">em breve</span>
         </SiteLink>
-        <a :href="portalUrl" class="mt-4 flex items-center gap-2 text-sm font-semibold text-site-green">
-          <UIcon name="i-lucide-log-in" class="size-4" /> Área do cliente
-        </a>
       </nav>
     </header>
 
