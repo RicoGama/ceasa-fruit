@@ -1602,6 +1602,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal-signups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Access requests made on the site (pending first) */
+        get: operations["list-portal-signups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-signups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An access request, with what the database has of its CPF/CNPJ */
+        get: operations["get-portal-signup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-signups/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve: create the customer (if new) and the access, and send the invite
+         * @description Known customer: the access is created for it. New CPF/CNPJ: the customer is created from the request (reusing the person when it is already a supplier).
+         */
+        post: operations["approve-portal-signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal-signups/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject: nothing is created; the requester gets a generic notice */
+        post: operations["reject-portal-signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal/auth/login": {
         parameters: {
             query?: never;
@@ -3379,6 +3450,22 @@ export interface components {
             postalCode?: string;
             street?: string;
         };
+        ApproveInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ApproveInputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * @default retailer
+             * @enum {string}
+             */
+            customerType: "retailer" | "supermarket" | "restaurant" | "street_vendor" | "wholesaler" | "institutional" | "consumer" | "other";
+            name?: string;
+            /** Format: int32 */
+            version: number;
+        };
         Attachment: {
             contentType: string;
             filename: string;
@@ -3406,7 +3493,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -6202,6 +6289,17 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody13.json
              */
             readonly $schema?: string;
+            items: components["schemas"]["Signup"][];
+            /** Format: int64 */
+            pending: number;
+        };
+        ListOutputBody14: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody14.json
+             */
+            readonly $schema?: string;
             items: components["schemas"]["Receivable"][];
             /** Format: int64 */
             total: number;
@@ -8587,6 +8685,20 @@ export interface components {
             /** @description Shown to the customer */
             reason: string;
         };
+        RejectInputBody1: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RejectInputBody1.json
+             */
+            readonly $schema?: string;
+            /** @description Send the generic notice by email (default true) */
+            notify?: boolean;
+            /** @description Kept internally; the requester gets a generic notice */
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
         ReleaseInputBody: {
             /**
              * Format: uri
@@ -9306,6 +9418,55 @@ export interface components {
              * @description Orders with shortage nobody decided on yet (the menu badge)
              */
             pending: number;
+        };
+        Signup: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Signup.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            accountId: number | null;
+            businessType: string | null;
+            city: string | null;
+            contactName: string;
+            /** Format: int64 */
+            customerId: number | null;
+            customerName: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedBy: string | null;
+            document: string;
+            email: string;
+            /** @description Only for known customers: the email is the one in the customer record or one of its contacts */
+            emailMatches: boolean;
+            /** @description There is already a portal account with this email */
+            emailTaken: boolean;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description customer = already a customer; supplier = the person exists only as supplier; new = not in the database
+             * @enum {string}
+             */
+            known: "customer" | "supplier" | "new";
+            legalName: string;
+            message: string | null;
+            /** Format: int64 */
+            partyId: number | null;
+            /** @enum {string} */
+            personType: "individual" | "company";
+            phone: string | null;
+            rejectReason: string | null;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: int64 */
+            sameDocument: number;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected";
+            tradeName: string | null;
+            /** Format: int32 */
+            version: number;
         };
         SimSettlement: {
             /**
@@ -10935,7 +11096,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup" | "all";
                 before?: number;
             };
             header?: never;
@@ -10972,7 +11133,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup";
                 entityId: number;
             };
             cookie?: never;
@@ -14679,6 +14840,139 @@ export interface operations {
             };
         };
     };
+    "list-portal-signups": {
+        parameters: {
+            query?: {
+                /** @description Empty = all (pending first) */
+                status?: "pending" | "approved" | "rejected" | "";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody13"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-portal-signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "approve-portal-signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "reject-portal-signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectInputBody1"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signup"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "portal-login": {
         parameters: {
             query?: never;
@@ -15876,7 +16170,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody13"];
+                    "application/json": components["schemas"]["ListOutputBody14"];
                 };
             };
             /** @description Error */

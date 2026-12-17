@@ -392,6 +392,48 @@
         },
         "type": "object"
       },
+      "ApproveInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ApproveInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "customerType": {
+            "default": "retailer",
+            "enum": [
+              "retailer",
+              "supermarket",
+              "restaurant",
+              "street_vendor",
+              "wholesaler",
+              "institutional",
+              "consumer",
+              "other"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "Attachment": {
         "additionalProperties": false,
         "properties": {
@@ -510,7 +552,8 @@
               "inbox_order",
               "delivery_settings",
               "store_order",
-              "purchase_order"
+              "purchase_order",
+              "portal_signup"
             ],
             "type": "string"
           },
@@ -7890,6 +7933,35 @@
           },
           "items": {
             "items": {
+              "$ref": "#/components/schemas/Signup"
+            },
+            "type": "array"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "pending"
+        ],
+        "type": "object"
+      },
+      "ListOutputBody14": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody14.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
               "$ref": "#/components/schemas/Receivable"
             },
             "type": "array"
@@ -14454,6 +14526,40 @@
         ],
         "type": "object"
       },
+      "RejectInputBody1": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/RejectInputBody1.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "notify": {
+            "description": "Send the generic notice by email (default true)",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Kept internally; the requester gets a generic notice",
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "type": "object"
+      },
       "ReleaseInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -16447,6 +16553,184 @@
         "required": [
           "items",
           "pending"
+        ],
+        "type": "object"
+      },
+      "Signup": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Signup.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "accountId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "businessType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "customerId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "customerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "document": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailMatches": {
+            "description": "Only for known customers: the email is the one in the customer record or one of its contacts",
+            "type": "boolean"
+          },
+          "emailTaken": {
+            "description": "There is already a portal account with this email",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "known": {
+            "description": "customer = already a customer; supplier = the person exists only as supplier; new = not in the database",
+            "enum": [
+              "customer",
+              "supplier",
+              "new"
+            ],
+            "type": "string"
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partyId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "personType": {
+            "enum": [
+              "individual",
+              "company"
+            ],
+            "type": "string"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejectReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sameDocument": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "tradeName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "personType",
+          "document",
+          "legalName",
+          "tradeName",
+          "contactName",
+          "email",
+          "phone",
+          "city",
+          "businessType",
+          "message",
+          "known",
+          "partyId",
+          "customerId",
+          "customerName",
+          "emailMatches",
+          "emailTaken",
+          "sameDocument",
+          "accountId",
+          "rejectReason",
+          "decidedBy",
+          "decidedAt",
+          "requestedAt",
+          "version"
         ],
         "type": "object"
       },
@@ -20997,6 +21281,7 @@
                 "delivery_settings",
                 "store_order",
                 "purchase_order",
+                "portal_signup",
                 "all"
               ],
               "type": "string"
@@ -21089,7 +21374,8 @@
                 "inbox_order",
                 "delivery_settings",
                 "store_order",
-                "purchase_order"
+                "purchase_order",
+                "portal_signup"
               ],
               "type": "string"
             }
@@ -27423,6 +27709,237 @@
         ]
       }
     },
+    "/portal-signups": {
+      "get": {
+        "operationId": "list-portal-signups",
+        "parameters": [
+          {
+            "description": "Empty = all (pending first)",
+            "explode": false,
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Empty = all (pending first)",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                ""
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody13"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Access requests made on the site (pending first)",
+        "tags": [
+          "Portal signups"
+        ],
+        "x-permissions": [
+          "customers.view"
+        ]
+      }
+    },
+    "/portal-signups/{id}": {
+      "get": {
+        "operationId": "get-portal-signup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "An access request, with what the database has of its CPF/CNPJ",
+        "tags": [
+          "Portal signups"
+        ],
+        "x-permissions": [
+          "customers.view"
+        ]
+      }
+    },
+    "/portal-signups/{id}/approve": {
+      "post": {
+        "description": "Known customer: the access is created for it. New CPF/CNPJ: the customer is created from the request (reusing the person when it is already a supplier).",
+        "operationId": "approve-portal-signup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Approve: create the customer (if new) and the access, and send the invite",
+        "tags": [
+          "Portal signups"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
+    "/portal-signups/{id}/reject": {
+      "post": {
+        "operationId": "reject-portal-signup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectInputBody1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signup"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Reject: nothing is created; the requester gets a generic notice",
+        "tags": [
+          "Portal signups"
+        ],
+        "x-permissions": [
+          "customers.edit"
+        ]
+      }
+    },
     "/portal/auth/login": {
       "post": {
         "operationId": "portal-login",
@@ -29478,7 +29995,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutputBody13"
+                  "$ref": "#/components/schemas/ListOutputBody14"
                 }
               }
             },

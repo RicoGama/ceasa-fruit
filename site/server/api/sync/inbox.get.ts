@@ -19,5 +19,6 @@ export default defineEventHandler(async (event) => {
     cancels: cancels.map(q => q.id),
     resets,
     leads: (await listLeads()).slice(0, 200),
+    signups: (await listSignups()).slice(0, 200),
   }
 })

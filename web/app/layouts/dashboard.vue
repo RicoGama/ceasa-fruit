@@ -12,6 +12,7 @@ const open = ref(false)
 const soon = { disabled: true, badge: { label: 'em breve', color: 'neutral' as const, variant: 'outline' as const, size: 'sm' as const } }
 
 const webOrdersPending = useWebOrdersPending()
+const { pending: signupsPending } = usePortalSignupsPending()
 const { counters: inboxCounters } = useInboxCounters()
 const { state: shortages } = useShortages()
 
@@ -104,6 +105,12 @@ const registryLinks = computed<NavigationMenuItem[]>(() => [
   ...(auth.can('products.view') ? [{ label: 'Produtos', icon: 'i-lucide-apple', to: '/app/products' }] : []),
   ...(auth.can('suppliers.view') ? [{ label: 'Fornecedores', icon: 'i-lucide-truck', to: '/app/suppliers' }] : []),
   ...(auth.can('customers.view') ? [{ label: 'Clientes', icon: 'i-lucide-users', to: '/app/customers' }] : []),
+  ...(auth.can('customers.view')
+    ? [{
+        label: 'Pedidos de acesso', icon: 'i-lucide-user-plus', to: '/app/access-requests',
+        badge: signupsPending.value ? { label: String(signupsPending.value), color: 'warning' as const, variant: 'solid' as const, size: 'sm' as const } : undefined,
+      }]
+    : []),
 ])
 
 // Certificado digital: selo "vence em N dias" no menu e aviso uma vez por sessão.

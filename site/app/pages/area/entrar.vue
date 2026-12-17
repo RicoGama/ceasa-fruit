@@ -42,7 +42,8 @@ async function submit() {
       </p>
     </form>
     <template #footer>
-      Ainda não tem acesso? Fale com o comercial da Irmãos Faisão.
+      Ainda não tem acesso?
+      <NuxtLink to="/area/cadastro" class="font-semibold text-site-green underline-offset-2 hover:underline" data-testid="area-signup-link">Solicite o seu cadastro</NuxtLink>
     </template>
   </AreaAuthCard>
 </template>

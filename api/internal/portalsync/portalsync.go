@@ -41,6 +41,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
+	"github.com/RicoGama/ceasa-fruit/api/internal/signup"
 	"github.com/RicoGama/ceasa-fruit/api/internal/weborder"
 )
 
@@ -128,6 +129,8 @@ type Inbox struct {
 	Resets  []Reset  `json:"resets" doc:"\"Forgot my password\" requests"`
 	// Solicitações do formulário público "Minha cotação" (sem login).
 	Leads []inbox.SiteLead `json:"leads"`
+	// Pedidos de acesso à área do cliente (vão para a moderação).
+	Signups []signup.SiteSignup `json:"signups"`
 }
 
 // Reset: um pedido de "esqueci a senha".
@@ -142,6 +145,7 @@ type Ack struct {
 	Cancels []string   `json:"cancels"`
 	Resets  []string   `json:"resets"`
 	Leads   []string   `json:"leads"`
+	Signups []string   `json:"signups"`
 }
 
 // QuoteAck: a cotação entrou como o pedido do site boxOrderId.
@@ -285,10 +289,21 @@ func (s *Syncer) pullInbox(ctx context.Context) error {
 	if err := s.call(ctx, http.MethodGet, "/api/sync/inbox", nil, &in); err != nil {
 		return err
 	}
-	if len(in.Quotes)+len(in.Cancels)+len(in.Resets)+len(in.Leads) == 0 {
+	if len(in.Quotes)+len(in.Cancels)+len(in.Resets)+len(in.Leads)+len(in.Signups) == 0 {
 		return nil
 	}
-	ack := Ack{Quotes: []QuoteAck{}, Cancels: []string{}, Resets: []string{}, Leads: []string{}}
+	ack := Ack{Quotes: []QuoteAck{}, Cancels: []string{}, Resets: []string{}, Leads: []string{}, Signups: []string{}}
+	// Pedidos de acesso: entram na moderação, já sabendo se o CPF/CNPJ é de
+	// um cliente. Nada é liberado aqui.
+	for _, su := range in.Signups {
+		if err := s.DB.InTx(ctx, func(tx postgres.Tx) error {
+			_, err := signup.Save(ctx, tx, su)
+			return err
+		}); err != nil {
+			return err
+		}
+		ack.Signups = append(ack.Signups, su.ID)
+	}
 	// Formulário público: vira pedido na caixa de entrada (a mesma
 	// solicitação não entra duas vezes, então buscar de novo não duplica).
 	for _, l := range in.Leads {

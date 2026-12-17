@@ -50,6 +50,17 @@ número de protocolo. O box busca junto com o inbox da área do cliente
 do ack, a solicitação é apagada daqui. Contra robôs: um campo escondido e no
 máximo 5 envios por hora por IP.
 
+## Pedido de cadastro (`/area/cadastro`)
+
+Quem ainda não tem acesso pede aqui (CPF/CNPJ com dígito conferido, razão
+social, nome, e-mail, telefone). `POST /api/area/signup` guarda em
+`.data/site/signups/` e responde sempre igual: o site **não diz** se o
+CPF/CNPJ ou o e-mail já existem (isso entregaria quem é cliente). O box busca
+junto com o inbox (campo `signups`) e o pedido vai para a **moderação** no
+sistema (Cadastros → Pedidos de acesso): nada é liberado sozinho, porque pode
+ser um concorrente querendo ver os preços. Aprovado, chega o convite por
+e-mail. Contra robôs: campo escondido e 3 pedidos válidos por hora por IP.
+
 ## Área do cliente (`/area`)
 
 A área do cliente mora aqui, com login próprio, e não depende do box estar

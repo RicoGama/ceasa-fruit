@@ -1408,6 +1408,26 @@ situação, endereço com o município do IBGE, telefone e e-mail públicos.
   documentado de cada serviço; os serviços de verdade não estavam acessíveis
   do ambiente de desenvolvimento.
 
+## Pedidos de acesso do site (`internal/signup`)
+
+O pedido de cadastro feito no site (`/area/cadastro`) chega pelo inbox do
+`portalsync` e vira uma linha em `portal_signups` (o mesmo `site_id` não
+entra duas vezes), já com o que o cadastro tem do CPF/CNPJ: cliente, só
+fornecedor ou novo. Nada é liberado sozinho. Rotas (ver: `customers.view`;
+decidir: `customers.edit`, a mesma permissão que cria acesso à área do
+cliente):
+
+- `GET /portal-signups?status=` (pendentes primeiro, com o total pendente) e
+  `GET /portal-signups/{id}`: mostram se o e-mail confere com o do cadastro
+  do cliente (ou de um contato), se já existe acesso com o e-mail e quantos
+  outros pedidos o mesmo CPF/CNPJ tem.
+- `POST /portal-signups/{id}/approve`: cliente conhecido → só o acesso;
+  só fornecedor → a mesma pessoa vira cliente; novo → cria o cliente com os
+  dados do pedido (`customerType` à escolha). Em todos, cria o acesso e manda
+  o convite com o link do site.
+- `POST /portal-signups/{id}/reject` (`reason`, `notify`): o motivo fica só no
+  sistema; a pessoa recebe um aviso genérico (`portal_signup_rejected`).
+
 ## Painel do gestor (`internal/dashboard`)
 
 `GET /dashboard?month=YYYY-MM&unitId=N` (permissão `dashboard.view`, do

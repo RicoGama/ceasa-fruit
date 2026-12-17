@@ -682,6 +682,32 @@ type PortalSession struct {
 	ExpiresAt   time.Time
 }
 
+type PortalSignup struct {
+	ID           int64
+	SiteID       string
+	PersonType   string
+	Document     string
+	LegalName    string
+	TradeName    *string
+	ContactName  string
+	Email        string
+	Phone        *string
+	City         *string
+	BusinessType *string
+	Message      *string
+	PartyID      *int64
+	CustomerID   *int64
+	Status       string
+	AccountID    *int64
+	RejectReason *string
+	DecidedBy    *int64
+	DecidedAt    *time.Time
+	RequestedAt  time.Time
+	Version      int32
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type PortalSync struct {
 	ID            bool
 	AccountsHash  *string

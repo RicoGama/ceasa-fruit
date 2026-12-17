@@ -25,6 +25,7 @@ type Querier interface {
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
 	// Classificar mais caixas do mesmo lote de origem soma no lote Select.
 	AddSelectLotQuantity(ctx context.Context, arg AddSelectLotQuantityParams) error
+	ApprovePortalSignup(ctx context.Context, arg ApprovePortalSignupParams) (int64, error)
 	// O ISPB (8 dígitos) vira número para entrar no mesmo mapa de nomes.
 	AuditBankNames(ctx context.Context, ids []int64) ([]AuditBankNamesRow, error)
 	AuditCardAcquirerNames(ctx context.Context, ids []int64) ([]AuditCardAcquirerNamesRow, error)
@@ -42,6 +43,7 @@ type Querier interface {
 	AuditPartyNames(ctx context.Context, ids []int64) ([]AuditPartyNamesRow, error)
 	AuditPaymentTermNames(ctx context.Context, ids []int64) ([]AuditPaymentTermNamesRow, error)
 	AuditPortalAccountNames(ctx context.Context, ids []int64) ([]AuditPortalAccountNamesRow, error)
+	AuditPortalSignupNames(ctx context.Context, ids []int64) ([]AuditPortalSignupNamesRow, error)
 	AuditPriceTableNames(ctx context.Context, ids []int64) ([]AuditPriceTableNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
 	AuditPurchaseOrderNames(ctx context.Context, ids []int64) ([]AuditPurchaseOrderNamesRow, error)
@@ -110,8 +112,10 @@ type Querier interface {
 	CountInboxOrders(ctx context.Context, arg CountInboxOrdersParams) (int32, error)
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
+	CountPendingPortalSignups(ctx context.Context) (int64, error)
 	CountPendingWebOrders(ctx context.Context) (int64, error)
 	CountPortalPurchases(ctx context.Context, arg CountPortalPurchasesParams) (int64, error)
+	CountPortalSignupsByDocument(ctx context.Context, document string) (int64, error)
 	CountProducts(ctx context.Context, arg CountProductsParams) (int64, error)
 	CountReceivables(ctx context.Context, arg CountReceivablesParams) (int64, error)
 	CountSaleActiveReceipts(ctx context.Context, saleID int64) (int64, error)
@@ -156,6 +160,8 @@ type Querier interface {
 	CreatePortalPasswordToken(ctx context.Context, arg CreatePortalPasswordTokenParams) error
 	CreatePortalSession(ctx context.Context, arg CreatePortalSessionParams) error
 	CreatePortalSessionLog(ctx context.Context, arg CreatePortalSessionLogParams) (int64, error)
+	// O mesmo pedido (site_id) não entra duas vezes: buscar de novo não duplica.
+	CreatePortalSignup(ctx context.Context, arg CreatePortalSignupParams) (int64, error)
 	CreatePriceTable(ctx context.Context, arg CreatePriceTableParams) (int64, error)
 	CreatePriceTableItem(ctx context.Context, arg CreatePriceTableItemParams) error
 	// Cadastro de produtos e suas embalagens.
@@ -365,6 +371,7 @@ type Querier interface {
 	GetPortalPurchase(ctx context.Context, arg GetPortalPurchaseParams) (GetPortalPurchaseRow, error)
 	// A sessão só vale com a conta ativa, com senha criada e o cliente não inativo.
 	GetPortalSession(ctx context.Context, tokenHash []byte) (GetPortalSessionRow, error)
+	GetPortalSignup(ctx context.Context, id int64) (GetPortalSignupRow, error)
 	GetPortalSync(ctx context.Context) (PortalSync, error)
 	GetPortalSyncCustomer(ctx context.Context, id int64) (GetPortalSyncCustomerRow, error)
 	GetPriceTable(ctx context.Context, id int64) (PriceTable, error)
@@ -517,6 +524,7 @@ type Querier interface {
 	ListPortalAccounts(ctx context.Context, customerID int64) ([]ListPortalAccountsRow, error)
 	// Minhas compras (sempre do cliente da conta logada) ------------------------------
 	ListPortalPurchases(ctx context.Context, arg ListPortalPurchasesParams) ([]ListPortalPurchasesRow, error)
+	ListPortalSignups(ctx context.Context, status *string) ([]ListPortalSignupsRow, error)
 	// Área do cliente no site (VPS): o que o box envia e o que já foi enviado.
 	// Todas as contas (a VPS precisa saber também das desativadas, para tirar o
 	// acesso), com "pode entrar" = conta e cliente ativos.
@@ -636,6 +644,7 @@ type Querier interface {
 	LockLoginEmail(ctx context.Context, email string) error
 	LockLot(ctx context.Context, id int64) (LockLotRow, error)
 	LockLots(ctx context.Context, ids []int64) ([]LockLotsRow, error)
+	LockPortalSignup(ctx context.Context, id int64) (PortalSignup, error)
 	// Trava os lotes com saldo de um produto numa linha (o item convencional sai
 	// de lote convencional; o Select, de lote Select), sempre na ordem do id
 	// (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
@@ -664,6 +673,7 @@ type Querier interface {
 	PalletBalances(ctx context.Context, partyID *int64) ([]PalletBalancesRow, error)
 	// O cadastro é cliente? fornecedor?
 	PalletPartyRoles(ctx context.Context, partyID int64) (PalletPartyRolesRow, error)
+	PortalAccountEmailTaken(ctx context.Context, email string) (bool, error)
 	// O que falta pagar e quanto já venceu (vendas não canceladas).
 	PortalOpenTotals(ctx context.Context, arg PortalOpenTotalsParams) (PortalOpenTotalsRow, error)
 	// unit_id vazio = todos os boxes somados. Lote em avaliação não conta.
@@ -676,6 +686,7 @@ type Querier interface {
 	// Falhas recentes vindas deste IP (com qualquer e-mail).
 	RecentIPFailures(ctx context.Context, arg RecentIPFailuresParams) ([]time.Time, error)
 	RecordFinancialInstitutionsSync(ctx context.Context, arg RecordFinancialInstitutionsSyncParams) error
+	RejectPortalSignup(ctx context.Context, arg RejectPortalSignupParams) (int64, error)
 	RejectWebOrder(ctx context.Context, arg RejectWebOrderParams) (int64, error)
 	// O Banco Central passou este código para outra instituição: a antiga fica sem.
 	ReleaseFinancialInstitutionCode(ctx context.Context, arg ReleaseFinancialInstitutionCodeParams) error
@@ -744,6 +755,8 @@ type Querier interface {
 	SetWebOrderPortalQuote(ctx context.Context, arg SetWebOrderPortalQuoteParams) error
 	// Marca que caiu (só se ainda não estava marcado e o recebimento vale).
 	SettleCardSettlement(ctx context.Context, arg SettleCardSettlementParams) (int64, error)
+	// O e-mail do pedido é o do cadastro do cliente (ou de um contato dele)?
+	SignupEmailMatchesCustomer(ctx context.Context, arg SignupEmailMatchesCustomerParams) (bool, error)
 	// A nota na fila passa para contingência: novo XML (outra chave), e a
 	// tentativa normal fica guardada.
 	StartInvoiceContingency(ctx context.Context, arg StartInvoiceContingencyParams) (int64, error)
