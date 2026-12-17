@@ -77,17 +77,17 @@ func (h *handler) registerAccounts(api huma.API) {
 		Summary:     "Give a person of the customer access to the portal",
 		Description: "Sends the invitation email with a link to create the password (valid for 3 days).",
 		Tags:        tags, DefaultStatus: http.StatusCreated,
-	}, auth.CustomersEdit), h.create)
+	}, auth.PortalSignupsApprove), h.create)
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "update-portal-account", Method: http.MethodPut, Path: "/portal-accounts/{id}",
 		Summary: "Change name, email or disable a portal login", Tags: tags,
-	}, auth.CustomersEdit), h.update)
+	}, auth.PortalSignupsApprove), h.update)
 	huma.Register(api, auth.Protect(api, huma.Operation{
 		OperationID: "resend-portal-invite", Method: http.MethodPost, Path: "/portal-accounts/{id}/invite",
 		Summary:     "Send the invitation again",
 		Description: "Old links stop working. If the person already has a password, the link lets them create a new one.",
 		Tags:        tags,
-	}, auth.CustomersEdit), h.resend)
+	}, auth.PortalSignupsApprove), h.resend)
 }
 
 func (h *handler) list(ctx context.Context, in *customerIDInput) (*accountsOutput, error) {

@@ -68,8 +68,9 @@ const (
 	InvoicesView Permission = "invoices.view"
 	InvoicesEdit Permission = "invoices.edit"
 	FiscalEdit   Permission = "fiscal.edit"
-	// PortalSignupsApprove: aprovar ou recusar os pedidos de acesso à área do
-	// cliente feitos no site (o acesso mostra os preços de cada cliente).
+	// PortalSignupsApprove: liberar acesso à área do cliente (o acesso mostra
+	// os preços de cada cliente): aprovar ou recusar os pedidos de cadastro do
+	// site e dar, alterar ou desativar acesso no cadastro do cliente.
 	PortalSignupsApprove Permission = "portal_signups.approve"
 	// DashboardView: o painel do gestor (Visão geral) com os totais de
 	// venda, compra, perda e estoque.

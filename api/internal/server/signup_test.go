@@ -169,6 +169,10 @@ func TestIntegrationPortalSignups(t *testing.T) {
 	seller.expect(http.StatusOK, "POST", "/auth/login", map[string]any{"email": "v@test.com", "password": "senha-vend-123"}, nil)
 	seller.expect(http.StatusForbidden, "POST", fmt.Sprintf("/portal-signups/%d/reject", novo.ID), map[string]any{"version": 1, "reason": "teste"}, nil)
 
+	// Nem pelo cadastro do cliente: dar acesso direto é a mesma permissão.
+	seller.expect(http.StatusForbidden, "POST", fmt.Sprintf("/customers/%d/portal-accounts", cust.ID), map[string]any{"name": "Fulano", "email": "fulano@bompreco.test"}, nil)
+	seller.expect(http.StatusOK, "GET", fmt.Sprintf("/customers/%d/portal-accounts", cust.ID), nil, nil) // ver, pode
+
 	// O gerente recebe a permissão por padrão.
 	var mgr int
 	if err := env.pool.QueryRow(ctx, "SELECT count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.key = 'manager' AND rp.permission = 'portal_signups.approve'").Scan(&mgr); err != nil || mgr != 1 {

@@ -356,7 +356,7 @@ const statusOptions = toOptions(supplierStatusLabels)
       <div v-if="props.customer" v-show="tab === 'cadastro'" class="mx-auto w-full pb-6 lg:max-w-4xl">
         <CustomersPortalAccess
           :customer-id="props.customer.id"
-          :can-edit="canEdit"
+          :can-edit="auth.can('portal_signups.approve')"
           :suggested-email="props.customer.email"
           :suggested-name="props.customer.tradeName ?? props.customer.legalName"
         />

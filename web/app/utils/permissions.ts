@@ -30,9 +30,9 @@ export const permissionGroups = [
         ],
       },
       {
-        label: 'Pedidos de acesso do site',
-        description: 'Quem pede cadastro na área do cliente pelo site. Ver a fila: quem vê clientes. Aprovar libera os preços para quem pediu (e cria o cliente, se for novo); recusar manda um aviso genérico.',
-        actions: [{ permission: 'portal_signups.approve', label: 'Aprovar e recusar' }],
+        label: 'Acesso à área do cliente',
+        description: 'O acesso mostra os preços de cada cliente. Liberar: aprovar ou recusar os pedidos de cadastro do site e dar, alterar ou desativar acesso no cadastro do cliente. Ver a fila e os acessos: quem vê clientes.',
+        actions: [{ permission: 'portal_signups.approve', label: 'Liberar acessos' }],
       },
       {
         label: 'Produtos',
