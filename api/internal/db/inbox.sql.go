@@ -245,6 +245,37 @@ func (q *Queries) FindCustomersByEmail(ctx context.Context, email string) ([]int
 	return items, nil
 }
 
+const findCustomersByPhone = `-- name: FindCustomersByPhone :many
+SELECT DISTINCT c.party_id
+FROM customers c
+JOIN parties p ON p.id = c.party_id
+WHERE c.status <> 'inactive'
+  AND length($1::text) >= 10
+  AND right(regexp_replace(coalesce(p.phone, ''), '\D', '', 'g'), 11) = right($1::text, 11)
+LIMIT 2
+`
+
+// O telefone informado no site, só os dígitos (com ou sem DDD 55).
+func (q *Queries) FindCustomersByPhone(ctx context.Context, digits string) ([]int64, error) {
+	rows, err := q.db.Query(ctx, findCustomersByPhone, digits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var party_id int64
+		if err := rows.Scan(&party_id); err != nil {
+			return nil, err
+		}
+		items = append(items, party_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getInboxAttachment = `-- name: GetInboxAttachment :one
 SELECT id, order_id, filename, content_type, size_bytes, data, created_at FROM inbox_attachments WHERE id = $1 AND order_id = $2
 `
@@ -693,7 +724,7 @@ func (q *Queries) ListSaleStatusChanges(ctx context.Context, saleID int64) ([]Li
 }
 
 const lockInboxOrder = `-- name: LockInboxOrder :one
-SELECT o.id, o.source, o.status, o.version, o.customer_id, o.sale_id, o.assigned_to, s.status AS sale_status
+SELECT o.id, o.source, o.status, o.version, o.customer_id, o.sale_id, o.assigned_to, o.web_order_id, s.status AS sale_status
 FROM inbox_orders o
 LEFT JOIN sales s ON s.id = o.sale_id
 WHERE o.id = $1
@@ -708,6 +739,7 @@ type LockInboxOrderRow struct {
 	CustomerID *int64
 	SaleID     *int64
 	AssignedTo *int64
+	WebOrderID *int64
 	SaleStatus *string
 }
 
@@ -722,6 +754,7 @@ func (q *Queries) LockInboxOrder(ctx context.Context, id int64) (LockInboxOrderR
 		&i.CustomerID,
 		&i.SaleID,
 		&i.AssignedTo,
+		&i.WebOrderID,
 		&i.SaleStatus,
 	)
 	return i, err

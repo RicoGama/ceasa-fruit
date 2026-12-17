@@ -27,7 +27,9 @@ useRealtime('sales', (ev) => { if (open.value && o.value?.saleId && ev.id === o.
 
 const isOpen = computed(() => o.value?.status === 'new' || o.value?.status === 'in_progress')
 const mine = computed(() => !!o.value?.assignedTo && o.value.assignedTo === auth.user?.id)
-const isSite = computed(() => o.value?.source === 'site')
+// Pedido da área do cliente (decide-se no pedido do site). A solicitação do
+// formulário público "Minha cotação" também é do site, mas segue como as outras.
+const isSite = computed(() => o.value?.source === 'site' && !!o.value?.webOrderId)
 const who = computed(() => {
   const x = o.value
   if (!x) return ''

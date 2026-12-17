@@ -14,7 +14,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/RicoGama/ceasa-fruit/api/internal/inbox"
 	"github.com/RicoGama/ceasa-fruit/api/internal/portalsync"
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/quantity"
@@ -93,7 +95,7 @@ func TestIntegrationPortalSync(t *testing.T) {
 		{"productId": tomato.ID, "unitKind": "stock", "price": "100.00"},
 	}}, nil)
 	admin.expect(http.StatusCreated, "POST", "/price-tables", map[string]any{"name": "Menos 10", "adjustmentPercent": "-10"}, &table)
-	admin.expect(http.StatusCreated, "POST", "/customers", map[string]any{"personType": "company", "legalName": "Rede Bom Preço", "priceTableId": table.ID}, &cust)
+	admin.expect(http.StatusCreated, "POST", "/customers", map[string]any{"personType": "company", "legalName": "Rede Bom Preço", "priceTableId": table.ID, "phone": "(21) 99876-5432"}, &cust)
 	var stores struct {
 		Items []idResp `json:"items"`
 	}
@@ -202,6 +204,60 @@ func TestIntegrationPortalSync(t *testing.T) {
 	if !strings.Contains(reset.Text, "https://site.test/area/criar-senha?token=") || len(vps.accounts[0].Tokens) != 2 {
 		t.Fatalf("reset: %s / %+v", reset.Text, vps.accounts)
 	}
+
+	// --- Formulário público "Minha cotação" (sem login): cai na caixa de entrada ------------
+	lead := inbox.SiteLead{
+		ID: "7", Company: "Rede Bom Preço", Name: "Ana", Phone: "21 998765432", Email: "ana@nova.test",
+		Frequency: "Semanal", Notes: "Entrega até 6h.", CreatedAt: time.Now(),
+		Items: []inbox.SiteLeadItem{{ProductID: tomato.ID, Name: "Tomate", Quantity: 3, Unit: "box"}, {ProductID: tomato.ID, Name: "Tomate", Select: true, Quantity: 1, Unit: "kg"}},
+	}
+	other := inbox.SiteLead{ID: "8", Company: "Mercadinho Novo", Name: "Beto", Email: "beto@novo.test", Notes: "Quero conhecer o portfólio."}
+	vps.inbox = portalsync.Inbox{Leads: []inbox.SiteLead{lead, other}}
+	sync()
+	if a := vps.acks[len(vps.acks)-1]; len(a.Leads) != 2 {
+		t.Fatalf("leads ack: %+v", a)
+	}
+	vps.inbox = portalsync.Inbox{Leads: []inbox.SiteLead{lead}} // a VPS manda de novo (ack perdido)
+	sync()
+	var box struct {
+		Items []struct {
+			ID         int64  `json:"id"`
+			Source     string `json:"source"`
+			Subject    string `json:"subject"`
+			WebOrderID *int64 `json:"webOrderId"`
+			Customer   *struct {
+				ID int64 `json:"id"`
+			} `json:"customer"`
+		} `json:"items"`
+	}
+	admin.expect(http.StatusOK, "GET", "/inbox?source=site&search=Cota%C3%A7%C3%A3o", nil, &box)
+	if len(box.Items) != 2 {
+		t.Fatalf("site leads in inbox: %+v", box.Items)
+	}
+	byName := map[string]int{}
+	for i, it := range box.Items {
+		byName[it.Subject] = i
+	}
+	first := box.Items[byName["Cotação do site nº 7 · Rede Bom Preço"]]
+	if first.WebOrderID != nil || first.Customer == nil || first.Customer.ID != cust.ID {
+		t.Fatalf("lead matched by phone: %+v", first)
+	}
+	if b := box.Items[byName["Cotação do site nº 8 · Mercadinho Novo"]]; b.Customer != nil {
+		t.Fatalf("unknown sender got a customer: %+v", b)
+	}
+	var detail struct {
+		Body    string `json:"body"`
+		Version int32  `json:"version"`
+	}
+	admin.expect(http.StatusOK, "GET", fmt.Sprintf("/inbox/%d", first.ID), nil, &detail)
+	for _, want := range []string{"Contato: Ana", "- 3 caixas de Tomate", "- 1 quilo de Tomate · Faisão Select", "Entrega até 6h."} {
+		if !strings.Contains(detail.Body, want) {
+			t.Fatalf("lead body without %q:\n%s", want, detail.Body)
+		}
+	}
+	// É um pedido como os outros: dá para pegar e descartar.
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/inbox/%d/claim", first.ID), map[string]any{"version": detail.Version}, &detail)
+	admin.expect(http.StatusOK, "POST", fmt.Sprintf("/inbox/%d/discard", first.ID), map[string]any{"version": detail.Version, "reason": "Só cotação"}, nil)
 
 	// --- Conta desativada: a VPS tira o acesso e os dados do cliente ------------------------
 	var accs struct {

@@ -269,6 +269,8 @@ type Querier interface {
 	FindCityByName(ctx context.Context, arg FindCityByNameParams) (City, error)
 	// O remetente do e-mail no cadastro: e-mail da pessoa ou de um contato dela.
 	FindCustomersByEmail(ctx context.Context, email string) ([]int64, error)
+	// O telefone informado no site, só os dígitos (com ou sem DDD 55).
+	FindCustomersByPhone(ctx context.Context, digits string) ([]int64, error)
 	// O resultado da SEFAZ: autorizada (xml = nfeProc), rejeitada ou denegada.
 	FinishInvoiceTransmission(ctx context.Context, arg FinishInvoiceTransmissionParams) (int64, error)
 	GetActiveCertificate(ctx context.Context) (GetActiveCertificateRow, error)

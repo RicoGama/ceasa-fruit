@@ -1,5 +1,6 @@
 // O que espera o box: cotações novas, cancelamentos de cotações que o box já
-// recebeu e pedidos de "esqueci a senha" (o e-mail sai do box).
+// recebeu, pedidos de "esqueci a senha" (o e-mail sai do box) e as
+// solicitações do formulário público "Minha cotação".
 export default defineEventHandler(async (event) => {
   requireBox(event)
   const quotes = await listQuotes(q => q.status === 'pending' && !q.acked)
@@ -17,5 +18,6 @@ export default defineEventHandler(async (event) => {
     })),
     cancels: cancels.map(q => q.id),
     resets,
+    leads: (await listLeads()).slice(0, 200),
   }
 })

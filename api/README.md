@@ -549,7 +549,11 @@ busca o inbox do site (cotações viram `web_orders` com `portal_quote_id`
 único, então buscar duas vezes não duplica; cancelamentos; "esqueci a senha"
 vira o e-mail com o link), envia as contas, envia os dados de cada cliente
 que mudaram (hash em `portal_sync_customers`) e envia a situação das cotações
-que mudaram (`web_orders.portal_pushed_status`). O estado aparece em
+que mudaram (`web_orders.portal_pushed_status`). O inbox também traz as
+solicitações do formulário público "Minha cotação" (`leads`), que viram
+pedido na caixa de entrada (`inbox.SaveSiteLead`: origem `site`, sem
+`web_order_id`, `message_id = site-lead:N`, cliente achado pelo e-mail ou
+telefone). O estado aparece em
 `portal_sync`. Detalhes do lado do site: [site/README.md](../site/README.md).
 
 ## Área do cliente (portal), parte 1: acesso

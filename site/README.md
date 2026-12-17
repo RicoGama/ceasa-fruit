@@ -40,6 +40,16 @@ revisar e baixar (.txt). O
 envio da solicitação para o comercial é a próxima etapa (o box vai buscar as
 solicitações na VPS, sem abrir porta no box).
 
+## Formulário "Minha cotação" (`/cotacao`)
+
+Quem não tem login monta o mix no catálogo e envia o formulário. O envio
+(`POST /api/quote`) guarda a solicitação em `.data/site/leads/` e devolve o
+número de protocolo. O box busca junto com o inbox da área do cliente
+(`GET /api/sync/inbox`, campo `leads`) e cada solicitação vira um pedido na
+**Caixa de pedidos** do sistema, com origem "Site" e o texto do mix; depois
+do ack, a solicitação é apagada daqui. Contra robôs: um campo escondido e no
+máximo 5 envios por hora por IP.
+
 ## Área do cliente (`/area`)
 
 A área do cliente mora aqui, com login próprio, e não depende do box estar

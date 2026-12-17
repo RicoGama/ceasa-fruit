@@ -39,8 +39,10 @@ var notRealtime = map[string]string{
 	"web_order_items": "gravados junto com o pedido do site, que já avisa",
 	// anexos e linha do tempo da caixa de entrada: gravados junto com o
 	// pedido recebido, que já avisa (inbox_orders_notify)
-	"inbox_attachments": "gravados junto com o pedido recebido, que já avisa",
-	"inbox_mail_state":  "situação da leitura do pedidos@; a tela lê junto com os contadores",
+	"inbox_attachments":     "gravados junto com o pedido recebido, que já avisa",
+	"inbox_mail_state":      "situação da leitura do pedidos@; a tela lê junto com os contadores",
+	"portal_sync":           "situação da troca de dados com a área do cliente no site; só o servidor lê",
+	"portal_sync_customers": "hash do último envio de cada cliente ao site; uso interno do envio",
 	// linhas e células do mapa: gravadas junto com o mapa, que já avisa
 	"store_order_lines": "gravadas junto com o mapa, que já avisa",
 	"store_order_cells": "gravadas junto com o mapa, que já avisa",
@@ -167,6 +169,8 @@ var notAudited = map[string]string{
 	"inbox_events":                "é a própria linha do tempo do pedido recebido",
 	"inbox_attachments":           "arquivos recebidos, nunca editados; a chegada fica na linha do tempo",
 	"inbox_mail_state":            "situação da leitura do pedidos@, muda a cada verificação",
+	"portal_sync":                 "situação da troca de dados com o site, muda a cada rodada",
+	"portal_sync_customers":       "hash do último envio de cada cliente ao site, muda a cada envio",
 	"store_order_cells":           "as quantidades do mapa: o mapa todo é regravado junto com as linhas (que entram no histórico)",
 	"lot_events":                  "é o próprio histórico de qualidade do lote",
 	"lot_photos":                  "fotos, nunca editadas; incluir e tirar ficam em lot_events",

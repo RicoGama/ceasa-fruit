@@ -575,7 +575,7 @@ func (h *handler) setCustomer(ctx context.Context, in *customerInput) (*orderOut
 		if o.Status == StatusConverted {
 			return huma.Error409Conflict("the order is already a sale")
 		}
-		if o.Source == SourceSite {
+		if o.WebOrderID != nil { // pedido da área do cliente: decide-se no pedido do site
 			return huma.Error409Conflict("a site order always has its customer")
 		}
 		note := "Cliente removido"
@@ -611,7 +611,7 @@ func (h *handler) note(ctx context.Context, in *noteInput) (*orderOutput, error)
 
 func (h *handler) discard(ctx context.Context, in *discardInput) (*orderOutput, error) {
 	return h.change(ctx, in.ID, in.Body.Version, func(tx postgres.Tx, o db.LockInboxOrderRow) error {
-		if o.Source == SourceSite {
+		if o.WebOrderID != nil { // pedido da área do cliente: decide-se no pedido do site
 			return huma.Error409Conflict("reject the site order in the web orders screen")
 		}
 		if !open(o.Status) {
@@ -630,7 +630,7 @@ func (h *handler) discard(ctx context.Context, in *discardInput) (*orderOutput, 
 
 func (h *handler) reopen(ctx context.Context, in *versionInput) (*orderOutput, error) {
 	return h.change(ctx, in.ID, in.Body.Version, func(tx postgres.Tx, o db.LockInboxOrderRow) error {
-		if o.Source == SourceSite {
+		if o.WebOrderID != nil { // pedido da área do cliente: decide-se no pedido do site
 			return huma.Error409Conflict("site orders are handled in the web orders screen")
 		}
 		var note *string
@@ -677,7 +677,7 @@ func Convert(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int
 	if err != nil {
 		return err
 	}
-	if o.Source == SourceSite {
+	if o.WebOrderID != nil { // pedido da área do cliente: decide-se no pedido do site
 		return fieldError("body.inboxOrderId", "confirm the site order with webOrderId", orderID)
 	}
 	if !open(o.Status) {

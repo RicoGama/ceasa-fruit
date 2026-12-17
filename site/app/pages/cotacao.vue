@@ -1,13 +1,19 @@
 <script setup lang="ts">
 // "Minha cotação", conforme o layout do designer: o mix escolhido (com
-// quantidade e formato), os dados da solicitação e o resumo para revisar e
-// baixar. O envio direto ao comercial é a próxima etapa.
+// quantidade e formato) e os dados da solicitação. O envio guarda a
+// solicitação no site; o sistema do box busca e ela cai na caixa de entrada
+// de pedidos do comercial. Depois do envio, o resumo fica para baixar.
 import { businessTypes, frequencies, interests, quoteUnits, type QuoteItem } from '~/composables/useQuote'
 
 const quote = useQuote()
 const c = quote.contact
 const step = ref<'form' | 'summary'>('form')
 const errors = ref<Record<string, string>>({})
+const sending = ref(false)
+const sendError = ref('')
+const protocol = ref('')
+// Campo escondido contra robôs (pessoas não veem nem preenchem).
+const website = ref('')
 
 // Interesse acompanha o mix (itens Select, normais ou os dois) até o
 // visitante escolher à mão.
@@ -39,18 +45,45 @@ function validate() {
   return !Object.keys(e).length
 }
 
-async function review() {
+async function send() {
+  sendError.value = ''
   if (!validate()) {
     await nextTick()
     document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
     return
   }
+  sending.value = true
+  try {
+    const v = c.value
+    const res = await $fetch<{ id: string }>('/api/quote', {
+      method: 'POST',
+      body: {
+        company: v.company, name: v.name, businessType: v.businessType, city: v.city, phone: v.phone, email: v.email,
+        frequency: v.frequency, interest: v.interest, notes: v.notes, website: website.value,
+        items: quote.items.value.map(i => ({ id: i.id, name: i.name, select: i.select, quantity: i.quantity ?? 1, unit: i.unit ?? 'box' })),
+      },
+    })
+    protocol.value = res.id
+    sentText.value = summary.value.replace('IRMÃOS FAISÃO', `IRMÃOS FAISÃO · Nº ${res.id}`)
+  }
+  catch (e: unknown) {
+    sendError.value = (e as { data?: { statusMessage?: string } })?.data?.statusMessage
+      || 'Não foi possível enviar agora. Confira a conexão e tente de novo.'
+    sending.value = false
+    return
+  }
+  sending.value = false
+  // Enviado: o mix e as observações começam de novo; os dados de contato ficam.
+  quote.items.value = []
+  c.value.notes = ''
+  c.value.interestSet = false
   step.value = 'summary'
   await nextTick()
   document.getElementById('resumo')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 const orNot = (v: string) => v.trim() || 'Não informado'
+const sentText = ref('')
 const summary = computed(() => {
   const v = c.value
   const lines = [
@@ -77,7 +110,7 @@ const summary = computed(() => {
 })
 
 function download() {
-  const blob = new Blob([summary.value + '\n'], { type: 'text/plain;charset=utf-8' })
+  const blob = new Blob([(sentText.value || summary.value) + '\n'], { type: 'text/plain;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   const slug = c.value.company.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -178,7 +211,7 @@ useSeoMeta({
       <!-- Sobre a solicitação / Resumo -->
       <div id="resumo" class="scroll-mt-28">
         <ClientOnly>
-          <form v-if="step === 'form'" novalidate data-testid="site-quote-form" @submit.prevent="review">
+          <form v-if="step === 'form'" novalidate data-testid="site-quote-form" @submit.prevent="send">
             <h2 class="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
               Sobre a solicitação
             </h2>
@@ -227,30 +260,39 @@ useSeoMeta({
                 />
               </QuoteField>
             </div>
+            <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true">
+              <label>Site da empresa <input v-model="website" type="text" name="website" tabindex="-1" autocomplete="off"></label>
+            </div>
             <p class="mt-6 text-xs text-site-ink/60">
-              O botão gera um resumo para revisar e baixar. O envio direto ao comercial chega em breve.
+              A solicitação vai direto para o comercial da Irmãos Faisão, que retorna pelo telefone ou e-mail informado.
             </p>
-            <button type="submit" class="group mt-6 inline-flex items-center gap-3 bg-site-red px-7 py-4 text-sm font-bold text-white transition hover:bg-[#961a23]" data-testid="site-quote-review">
-              Gerar resumo da solicitação
+            <p v-if="sendError" role="alert" class="mt-4 border-l-2 border-site-red bg-site-red/5 px-4 py-3 text-sm text-site-red" data-testid="site-quote-error">
+              {{ sendError }}
+            </p>
+            <button type="submit" :disabled="sending" class="group mt-6 inline-flex items-center gap-3 bg-site-red px-7 py-4 text-sm font-bold text-white transition hover:bg-[#961a23] disabled:opacity-60" data-testid="site-quote-review">
+              {{ sending ? 'Enviando…' : 'Enviar solicitação' }}
               <UIcon name="i-lucide-arrow-up-right" class="size-4 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </button>
           </form>
 
           <div v-else data-testid="site-quote-summary">
-            <h2 class="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Resumo pronto para revisão.
+            <p class="text-[0.7rem] font-bold uppercase tracking-[0.2em] text-site-rust">
+              Solicitação nº {{ protocol }}
+            </p>
+            <h2 class="mt-3 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Solicitação enviada.
             </h2>
             <p class="mt-4 text-base text-site-ink/65">
-              Confira as informações antes de encaminhar uma solicitação comercial.
+              O comercial recebeu o seu pedido de cotação e retorna pelo telefone ou e-mail informado. Guarde o resumo, se quiser.
             </p>
-            <pre class="mt-8 whitespace-pre-wrap break-words bg-site-paper px-6 py-7 font-sans text-sm leading-relaxed text-site-ink sm:px-8" data-testid="site-quote-text">{{ summary }}</pre>
+            <pre class="mt-8 whitespace-pre-wrap break-words bg-site-paper px-6 py-7 font-sans text-sm leading-relaxed text-site-ink sm:px-8" data-testid="site-quote-text">{{ sentText }}</pre>
             <div class="mt-8 flex flex-wrap items-center gap-6">
               <button type="button" class="inline-flex items-center gap-2 bg-site-green px-7 py-4 text-sm font-bold text-white transition hover:bg-site-ink" data-testid="site-quote-download" @click="download">
                 Baixar solicitação
               </button>
-              <button type="button" class="text-sm font-bold text-site-green hover:text-site-red" @click="step = 'form'">
-                Voltar e editar
-              </button>
+              <SiteLink to="/produtos" arrow class="text-sm font-bold text-site-green hover:text-site-red">
+                Fazer outra solicitação
+              </SiteLink>
             </div>
           </div>
         </ClientOnly>

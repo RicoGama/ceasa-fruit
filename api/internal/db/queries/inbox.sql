@@ -30,7 +30,7 @@ LEFT JOIN sales s ON s.id = o.sale_id
 WHERE o.id = @id;
 
 -- name: LockInboxOrder :one
-SELECT o.id, o.source, o.status, o.version, o.customer_id, o.sale_id, o.assigned_to, s.status AS sale_status
+SELECT o.id, o.source, o.status, o.version, o.customer_id, o.sale_id, o.assigned_to, o.web_order_id, s.status AS sale_status
 FROM inbox_orders o
 LEFT JOIN sales s ON s.id = o.sale_id
 WHERE o.id = @id
@@ -180,3 +180,13 @@ SELECT coalesce(p.trade_name, p.legal_name)::text FROM customers c JOIN parties 
 SELECT o.id, ('Pedido recebido nº ' || o.id || coalesce(' · ' || coalesce(p.trade_name, p.legal_name), coalesce(' · ' || o.sender_email, '')))::text AS name
 FROM inbox_orders o LEFT JOIN parties p ON p.id = o.customer_id
 WHERE o.id = ANY (@ids::bigint[]);
+
+-- name: FindCustomersByPhone :many
+-- O telefone informado no site, só os dígitos (com ou sem DDD 55).
+SELECT DISTINCT c.party_id
+FROM customers c
+JOIN parties p ON p.id = c.party_id
+WHERE c.status <> 'inactive'
+  AND length(@digits::text) >= 10
+  AND right(regexp_replace(coalesce(p.phone, ''), '\D', '', 'g'), 11) = right(@digits::text, 11)
+LIMIT 2;
