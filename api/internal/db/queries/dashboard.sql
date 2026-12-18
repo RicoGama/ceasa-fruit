@@ -193,3 +193,26 @@ LEFT JOIN users u ON u.id = o.assigned_to
 WHERE o.status IN ('new', 'in_progress')
 ORDER BY o.received_at
 LIMIT 6;
+
+-- name: DashboardProposals :one
+-- Propostas de preço: as versões mais novas de cada pedido, enviadas no período.
+WITH last AS (
+    SELECT DISTINCT ON (inbox_order_id) *
+    FROM proposals
+    WHERE (created_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN sqlc.arg('from_day')::date AND sqlc.arg('to_day')::date
+    ORDER BY inbox_order_id, version DESC
+)
+SELECT count(*)::bigint AS sent,
+       count(*) FILTER (WHERE status = 'accepted')::bigint AS accepted,
+       count(*) FILTER (WHERE status = 'lost')::bigint AS lost,
+       count(*) FILTER (WHERE status = 'sent' AND valid_until >= sqlc.arg('today')::date)::bigint AS waiting,
+       count(*) FILTER (WHERE status = 'sent' AND valid_until < sqlc.arg('today')::date)::bigint AS expired,
+       coalesce(sum(total) FILTER (WHERE status = 'accepted'), 0)::money_amount AS accepted_value
+FROM last;
+
+-- name: DashboardProposalLossReasons :many
+SELECT lost_reason::text AS reason, count(*)::bigint AS count
+FROM proposals
+WHERE status = 'lost'
+  AND (decided_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN sqlc.arg('from_day')::date AND sqlc.arg('to_day')::date
+GROUP BY lost_reason ORDER BY 2 DESC;

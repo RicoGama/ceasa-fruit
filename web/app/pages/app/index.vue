@@ -155,6 +155,7 @@ const attention = computed(() => {
     { n: a.shortages, label: ['pedido com falta de estoque', 'pedidos com falta de estoque'], to: '/app/sales/shortages', icon: 'i-lucide-package-x', tone: 'error' },
     { n: a.lotsHeld, label: ['lote em avaliação', 'lotes em avaliação'], to: '/app/stock?aba=avaliacao', icon: 'i-lucide-shield-alert', tone: 'warning' },
     { n: a.lotsExpiring, label: ['lote vencendo em até 2 dias', 'lotes vencendo em até 2 dias'], to: '/app/stock', icon: 'i-lucide-calendar-clock', tone: 'error' },
+    { n: data.value?.proposals.expired ?? 0, label: ['proposta de preço vencida sem resposta', 'propostas de preço vencidas sem resposta'], to: '/app/sales/inbox', icon: 'i-lucide-receipt-text', tone: 'warning' },
     { n: a.purchasesLate, label: ['pedido de compra atrasado', 'pedidos de compra atrasados'], to: '/app/purchases', icon: 'i-lucide-truck', tone: 'warning' },
     { n: a.transfersArriving, label: ['transferência chegando', 'transferências chegando'], to: '/app/stock/transfers', icon: 'i-lucide-arrow-right-left', tone: 'info' },
   ].filter(x => x.n > 0).map(x => ({ ...x, text: x.label[x.n === 1 ? 0 : 1]! }))
@@ -389,7 +390,7 @@ const tableRows = computed(() => (data.value?.products ?? []).slice(0, 30))
           </section>
         </div>
 
-        <div v-if="data" class="grid gap-4 lg:grid-cols-3">
+        <div v-if="data" class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
           <!-- Estoque por lote -->
           <section class="rounded-2xl bg-default p-6 ring ring-default" data-testid="dash-stock">
             <NuxtLink to="/app/stock" class="flex items-start justify-between">
@@ -451,6 +452,58 @@ const tableRows = computed(() => (data.value?.products ?? []).slice(0, 30))
                 </div>
               </li>
             </ul>
+          </section>
+
+          <!-- Propostas de preço -->
+          <section class="rounded-2xl bg-default p-6 ring ring-default" data-testid="dash-proposals">
+            <NuxtLink to="/app/sales/inbox" class="flex items-start justify-between">
+              <div>
+                <h3 class="text-lg font-bold text-highlighted">
+                  Propostas de preço
+                </h3>
+                <p class="text-sm text-muted">
+                  Respondidas no período
+                </p>
+              </div>
+              <UIcon name="i-lucide-arrow-up-right" class="size-4 text-dimmed" />
+            </NuxtLink>
+            <p v-if="!data.proposals.sent" class="mt-6 text-sm text-muted">
+              Nenhuma proposta no período.
+            </p>
+            <template v-else>
+              <div class="mt-4 flex items-baseline gap-3">
+                <p class="text-3xl font-extrabold tabular-nums text-highlighted">
+                  {{ Math.round((data.proposals.accepted / data.proposals.sent) * 100) }}%
+                </p>
+                <p class="text-sm text-muted">
+                  fecharam · {{ formatMoney(data.proposals.acceptedValue) }}
+                </p>
+              </div>
+              <ul class="mt-3 space-y-1.5 text-sm">
+                <li class="flex justify-between">
+                  <span class="text-muted">Enviadas</span><span class="font-semibold tabular-nums text-highlighted">{{ data.proposals.sent }}</span>
+                </li>
+                <li class="flex justify-between">
+                  <span class="text-muted">Aceitas</span><span class="font-semibold tabular-nums text-success">{{ data.proposals.accepted }}</span>
+                </li>
+                <li class="flex justify-between">
+                  <span class="text-muted">Esperando resposta</span><span class="font-semibold tabular-nums text-highlighted">{{ data.proposals.waiting }}</span>
+                </li>
+                <li class="flex justify-between">
+                  <span class="text-muted">Perdidas</span><span class="font-semibold tabular-nums text-error">{{ data.proposals.lost }}</span>
+                </li>
+              </ul>
+              <div v-if="data.proposals.lossReasons.length" class="mt-3 flex flex-wrap gap-1.5">
+                <UBadge
+                  v-for="l in data.proposals.lossReasons"
+                  :key="l.reason"
+                  :label="`${proposalLostReasonLabels[l.reason]}: ${l.count}`"
+                  color="error"
+                  variant="subtle"
+                  size="sm"
+                />
+              </div>
+            </template>
           </section>
 
           <!-- Clientes que mais compraram -->

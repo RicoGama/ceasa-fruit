@@ -553,7 +553,8 @@
               "delivery_settings",
               "store_order",
               "purchase_order",
-              "portal_signup"
+              "portal_signup",
+              "proposal"
             ],
             "type": "string"
           },
@@ -4711,6 +4712,82 @@
         ],
         "type": "object"
       },
+      "DashProposalLoss": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "price",
+              "delivery",
+              "no_answer",
+              "bought_elsewhere",
+              "no_stock",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ],
+        "type": "object"
+      },
+      "DashProposals": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "acceptedValue": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "expired": {
+            "description": "Sent and past validity without an answer",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lossReasons": {
+            "items": {
+              "$ref": "#/components/schemas/DashProposalLoss"
+            },
+            "type": "array"
+          },
+          "lost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sent": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Sent and still valid",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sent",
+          "accepted",
+          "lost",
+          "waiting",
+          "expired",
+          "acceptedValue",
+          "lossReasons"
+        ],
+        "type": "object"
+      },
       "DashPurchases": {
         "additionalProperties": false,
         "properties": {
@@ -4916,6 +4993,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "proposals": {
+            "$ref": "#/components/schemas/DashProposals"
+          },
           "purchases": {
             "$ref": "#/components/schemas/DashPurchases"
           },
@@ -4944,6 +5024,7 @@
         "required": [
           "period",
           "quotes",
+          "proposals",
           "sales",
           "purchases",
           "losses",
@@ -5045,6 +5126,25 @@
         "required": [
           "items"
         ],
+        "type": "object"
+      },
+      "DecideInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DecideInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "DeclassifyInputBody": {
@@ -7963,6 +8063,30 @@
           },
           "items": {
             "items": {
+              "$ref": "#/components/schemas/Proposal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListOutputBody15": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ListOutputBody15.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "items": {
+            "items": {
               "$ref": "#/components/schemas/Receivable"
             },
             "type": "array"
@@ -8462,6 +8586,39 @@
         "required": [
           "email",
           "password"
+        ],
+        "type": "object"
+      },
+      "LoseInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/LoseInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "price",
+              "delivery",
+              "no_answer",
+              "bought_elsewhere",
+              "no_stock",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -10129,6 +10286,9 @@
           "receivedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "requester": {
+            "$ref": "#/components/schemas/Requester"
           },
           "saleId": {
             "format": "int64",
@@ -13019,6 +13179,451 @@
         ],
         "type": "object"
       },
+      "Proposal": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/Proposal.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "emailedTo": {
+            "description": "Where the email went (empty: sent by WhatsApp or phone)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expired": {
+            "description": "Sent and past its validity without an answer",
+            "type": "boolean"
+          },
+          "freight": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inboxOrderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalItem"
+            },
+            "type": "array"
+          },
+          "lostReason": {
+            "enum": [
+              "price",
+              "delivery",
+              "no_answer",
+              "bought_elsewhere",
+              "no_stock",
+              "other"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paymentTermId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "paymentTermName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientEmail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "superseded",
+              "accepted",
+              "lost"
+            ],
+            "type": "string"
+          },
+          "subtotal": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "text": {
+            "description": "The proposal as plain text (to paste on WhatsApp)",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "validUntil": {
+            "format": "date",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "inboxOrderId",
+          "version",
+          "status",
+          "expired",
+          "recipientName",
+          "recipientEmail",
+          "emailedTo",
+          "validUntil",
+          "deliveryMode",
+          "freight",
+          "paymentTermId",
+          "paymentTermName",
+          "notes",
+          "subtotal",
+          "total",
+          "items",
+          "lostReason",
+          "decisionNote",
+          "decidedBy",
+          "decidedAt",
+          "createdBy",
+          "createdAt",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ProposalDraft": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ProposalDraft.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "enum": [
+              "previous",
+              "requested",
+              "empty"
+            ],
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalDraftItem"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientEmail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validUntil": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "items",
+          "recipientName",
+          "recipientEmail",
+          "validUntil",
+          "deliveryMode",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "ProposalDraftItem": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Suggested: customer table or daily price; null = no price today",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "line",
+          "unitKind",
+          "packagingId",
+          "quantity",
+          "unitPrice"
+        ],
+        "type": "object"
+      },
+      "ProposalItem": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
+          "packagingId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "productId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "total": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "productName",
+          "line",
+          "unitKind",
+          "packagingId",
+          "unitLabel",
+          "quantity",
+          "unitPrice",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ProposalItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "enum": [
+              "conventional",
+              "select"
+            ],
+            "type": "string"
+          },
+          "packagingId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "productId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "Decimal quantity with up to 3 places, dot as separator",
+            "examples": [
+              "12.5"
+            ],
+            "pattern": "^-?\\d{1,11}(\\.\\d{1,3})?$",
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "stock",
+              "kg",
+              "packaging"
+            ],
+            "type": "string"
+          },
+          "unitPrice": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "unitKind",
+          "quantity",
+          "unitPrice"
+        ],
+        "type": "object"
+      },
       "PurchaseCloseInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -14581,6 +15186,38 @@
         },
         "type": "object"
       },
+      "Requester": {
+        "additionalProperties": false,
+        "properties": {
+          "businessType": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "name",
+          "email",
+          "phone",
+          "city",
+          "businessType"
+        ],
+        "type": "object"
+      },
       "ResetInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -15878,6 +16515,71 @@
           "id",
           "code",
           "balance"
+        ],
+        "type": "object"
+      },
+      "SendInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/SendInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "deliveryMode": {
+            "enum": [
+              "pickup",
+              "delivery"
+            ],
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 150,
+            "type": "string"
+          },
+          "freight": {
+            "description": "Amount in BRL, dot as decimal separator, up to 2 places",
+            "examples": [
+              "1234.56"
+            ],
+            "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalItemInput"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "paymentTermId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "recipientName": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "validUntil": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "validUntil",
+          "deliveryMode"
         ],
         "type": "object"
       },
@@ -19196,6 +19898,9 @@
               "converted",
               "discarded",
               "reopened",
+              "proposal_sent",
+              "proposal_accepted",
+              "proposal_lost",
               "sale_separated",
               "sale_delivered",
               "sale_cancelled",
@@ -21286,6 +21991,7 @@
                 "store_order",
                 "purchase_order",
                 "portal_signup",
+                "proposal",
                 "all"
               ],
               "type": "string"
@@ -21379,7 +22085,8 @@
                 "delivery_settings",
                 "store_order",
                 "purchase_order",
-                "portal_signup"
+                "portal_signup",
+                "proposal"
               ],
               "type": "string"
             }
@@ -23901,7 +24608,7 @@
           "Customer portal"
         ],
         "x-permissions": [
-          "customers.edit"
+          "portal_signups.approve"
         ]
       }
     },
@@ -26129,6 +26836,169 @@
         ]
       }
     },
+    "/inbox/{id}/proposal-draft": {
+      "get": {
+        "description": "The last proposal (to revise it) or what was requested on the site form, with suggested prices for today.",
+        "operationId": "proposal-draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalDraft"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Starting point for a new proposal",
+        "tags": [
+          "Proposals"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/inbox/{id}/proposals": {
+      "get": {
+        "operationId": "list-proposals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOutputBody14"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The price proposals of an order received (newest version first)",
+        "tags": [
+          "Proposals"
+        ],
+        "x-permissions": [
+          "sales.view"
+        ]
+      },
+      "post": {
+        "description": "With email, it goes to that address now; without it, it is only recorded (the seller sends the text on WhatsApp).",
+        "operationId": "send-proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Send a price proposal (a new version replaces the open one)",
+        "tags": [
+          "Proposals"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
     "/inbox/{id}/release": {
       "post": {
         "operationId": "release-inbox-order",
@@ -27658,7 +28528,7 @@
           "Customer portal"
         ],
         "x-permissions": [
-          "customers.edit"
+          "portal_signups.approve"
         ]
       }
     },
@@ -27709,7 +28579,7 @@
           "Customer portal"
         ],
         "x-permissions": [
-          "customers.edit"
+          "portal_signups.approve"
         ]
       }
     },
@@ -29400,6 +30270,128 @@
         ]
       }
     },
+    "/proposals/{id}/accept": {
+      "post": {
+        "operationId": "accept-proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The customer accepted: the sale is launched from it",
+        "tags": [
+          "Proposals"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
+    "/proposals/{id}/lose": {
+      "post": {
+        "operationId": "lose-proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoseInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "The proposal did not close (reason); the order is discarded",
+        "tags": [
+          "Proposals"
+        ],
+        "x-permissions": [
+          "sales.edit"
+        ]
+      }
+    },
     "/purchases": {
       "get": {
         "operationId": "list-purchase-orders",
@@ -29999,7 +30991,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListOutputBody14"
+                  "$ref": "#/components/schemas/ListOutputBody15"
                 }
               }
             },

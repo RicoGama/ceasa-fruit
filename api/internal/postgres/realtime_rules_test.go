@@ -33,6 +33,8 @@ var notRealtime = map[string]string{
 	// itens e parcelas mudam junto com a venda, que avisa (sales_notify)
 	"sale_items":   "gravados na mesma transação da venda, que já avisa",
 	"sale_numbers": "contador da numeração",
+	// itens da proposta: gravados com ela, que avisa (proposals_notify)
+	"proposal_items": "gravados na mesma transação da proposta, que já avisa",
 	// cada movimentação muda o saldo do lote na mesma transação, e o lote avisa
 	"stock_movements": "gravadas junto com o saldo do lote, que já avisa",
 	"invoice_items":   "gravados junto com a nota, que já avisa",
@@ -153,6 +155,7 @@ var notAudited = map[string]string{
 	"password_reset_tokens":       "links de troca de senha",
 	"portal_sessions":             "sessões da área do cliente; o registro de acessos cobre",
 	"portal_password_tokens":      "links de senha da área do cliente",
+	"proposal_items":              "gravados com a proposta (uma versão nunca muda; mudar é enviar outra)",
 	"goose_db_version":            "controle das migrations",
 	"access_log":                  "já é um registro (de acessos)",
 	"vehicle_positions":           "posições do GPS, não são alterações de cadastro",

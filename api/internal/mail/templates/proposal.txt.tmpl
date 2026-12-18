@@ -1,0 +1,18 @@
+{{define "proposal.subject"}}Proposta {{.Number}} - {{.Company}}{{end}}
+{{define "proposal.text"}}Olá{{if .Name}}, {{.Name}}{{end}}!
+
+Obrigado pelo contato. Seguem os preços da {{.Company}} para o que você pediu (proposta {{.Number}}):
+
+{{range .Items}}- {{.Qty}} {{.Unit}} de {{.Name}}: {{.Total}} ({{.Price}} cada)
+{{end}}{{if .HasFreight}}
+Subtotal: {{.Subtotal}}
+Frete: {{.Freight}}{{end}}
+Total: {{.Total}}
+
+{{.Delivery}}{{if .Payment}} · Pagamento: {{.Payment}}{{end}}
+Preços válidos até {{.ValidUntil}} (hortifrúti muda de preço todo dia).
+{{if .Notes}}
+{{.Notes}}
+{{end}}
+Para fechar, é só responder este e-mail ou falar com o nosso comercial.
+{{end}}

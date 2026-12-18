@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { InboxOrder } from '~/types'
+import type { components } from '~/types/api'
+
+type Proposal = components['schemas']['Proposal']
 
 // Um pedido recebido: o que o cliente mandou (texto e anexos, como chegou),
 // quem está atendendo, e a linha do tempo até a entrega. Daqui se pega o
@@ -20,7 +23,58 @@ async function load() {
   const { data } = await api.GET('/inbox/{id}', { params: { path: { id: props.orderId } } })
   loading.value = false
   o.value = (data ?? null) as InboxOrder | null
+  await loadProposals()
 }
+
+// --- Propostas de preço ----------------------------------------------------------------------
+const proposals = ref<Proposal[]>([])
+async function loadProposals() {
+  if (!props.orderId) return
+  const { data } = await api.GET('/inbox/{id}/proposals', { params: { path: { id: props.orderId } } })
+  proposals.value = (data?.items ?? []) as Proposal[]
+}
+const current = computed(() => proposals.value[0] ?? null)
+const accepted = computed(() => proposals.value.find(p => p.status === 'accepted') ?? null)
+const showOld = ref(false)
+const proposalOpen = ref(false)
+async function onSent() {
+  await load()
+}
+async function copyText(p: Proposal) {
+  try {
+    await navigator.clipboard.writeText(p.text)
+    toast.add({ title: 'Texto copiado: é só colar no WhatsApp', color: 'success' })
+  }
+  catch {
+    toast.add({ title: 'Não deu para copiar. Selecione o texto e copie.', color: 'warning' })
+  }
+}
+async function acceptProposal(p: Proposal) {
+  busy.value = true
+  const { error } = await api.POST('/proposals/{id}/accept', { params: { path: { id: p.id } }, body: {} })
+  busy.value = false
+  if (error) return void toast.add({ title: apiErrorMessage(error), color: 'error' })
+  toast.add({ title: 'Proposta aceita. Agora é lançar a venda.', color: 'success' })
+  await load()
+}
+const loseOpen = ref(false)
+const loseReason = ref<keyof typeof proposalLostReasonLabels>('price')
+const loseNote = ref('')
+const loseItems = Object.entries(proposalLostReasonLabels).map(([value, label]) => ({ value, label }))
+async function loseProposal() {
+  const p = current.value
+  if (!p) return
+  busy.value = true
+  const { error } = await api.POST('/proposals/{id}/lose', { params: { path: { id: p.id } }, body: { reason: loseReason.value, note: loseNote.value.trim() || undefined } })
+  busy.value = false
+  if (error) return void toast.add({ title: apiErrorMessage(error), color: 'error' })
+  loseOpen.value = false
+  loseNote.value = ''
+  toast.add({ title: 'Proposta registrada como perdida', color: 'neutral' })
+  await load()
+}
+const dmy = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
+const brl = (v: string) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 watch(() => [open.value, props.orderId], () => { if (open.value) load() }, { immediate: true })
 useRealtime('inbox', (ev) => { if (open.value && ev.id === props.orderId && !busy.value) load() })
 useRealtime('sales', (ev) => { if (open.value && o.value?.saleId && ev.id === o.value.saleId) load() })
@@ -172,8 +226,19 @@ const timeline = computed(() => [...(o.value?.timeline ?? [])].reverse())
         <div v-if="canEdit && !isSite" class="flex flex-wrap gap-2">
           <template v-if="isOpen">
             <UButton
+              v-if="!accepted"
+              :label="current?.status === 'sent' ? 'Revisar a proposta' : 'Responder com preços'"
+              icon="i-lucide-receipt-text"
+              :color="current ? 'neutral' : 'primary'"
+              :variant="current ? 'outline' : 'solid'"
+              data-testid="inbox-propose"
+              @click="proposalOpen = true"
+            />
+            <UButton
               label="Lançar venda"
               icon="i-lucide-shopping-cart"
+              :color="current && !accepted ? 'neutral' : 'primary'"
+              :variant="current && !accepted ? 'outline' : 'solid'"
               :to="`/app/sales/new?pedido=${o.id}`"
               data-testid="inbox-convert"
             />
@@ -215,6 +280,16 @@ const timeline = computed(() => [...(o.value?.timeline ?? [])].reverse())
           <UFormField v-if="canEdit && !isSite && o.status !== 'converted'" label="Cliente" :help="o.customer ? undefined : 'Não achamos o cliente pelo e-mail ou telefone. Escolha no cadastro.'">
             <PartySelect v-model="customerId" source="customers" :current="o.customer ? { id: o.customer.id, name: o.customer.name } : null" placeholder="Buscar cliente" data-testid="inbox-customer" />
           </UFormField>
+          <UButton
+            v-if="canEdit && isOpen && !o.customer && auth.can('customers.edit') && (o.requester || o.senderName || o.senderEmail)"
+            label="Cadastrar cliente com estes dados"
+            icon="i-lucide-user-plus"
+            size="xs"
+            color="neutral"
+            variant="outline"
+            :to="`/app/customers/new?pedido=${o.id}`"
+            data-testid="inbox-new-customer"
+          />
           <p v-else class="text-sm">
             <span class="text-muted">Cliente: </span>
             <NuxtLink v-if="o.customer" :to="`/app/customers/${o.customer.id}`" class="font-medium text-highlighted hover:text-primary">
@@ -305,6 +380,72 @@ const timeline = computed(() => [...(o.value?.timeline ?? [])].reverse())
           :actions="[{ label: 'Abrir o mapa', to: `/app/sales/maps/${o.storeOrderId}`, color: 'success', variant: 'outline' }]"
         />
 
+        <!-- Propostas de preço -->
+        <section v-if="proposals.length" class="space-y-3" data-testid="inbox-proposals">
+          <h3 class="text-sm font-semibold text-highlighted">
+            Proposta de preços
+          </h3>
+          <template v-for="(p, i) in proposals" :key="p.id">
+            <div v-if="i === 0 || showOld" class="rounded-xl border p-4" :class="i === 0 ? 'border-default' : 'border-dashed border-default opacity-75'">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="font-semibold text-highlighted">
+                  Proposta {{ p.inboxOrderId }}.{{ p.version }}
+                  <span class="text-sm font-normal text-muted">· {{ formatWhen(p.createdAt) }}<template v-if="p.createdBy"> · {{ p.createdBy }}</template></span>
+                </p>
+                <UBadge
+                  :label="p.expired ? 'Vencida' : proposalStatusLabels[p.status]"
+                  :color="p.expired ? 'warning' : proposalStatusColors[p.status]"
+                  variant="subtle"
+                  data-testid="proposal-status"
+                />
+              </div>
+              <ul class="mt-3 divide-y divide-default text-sm">
+                <li v-for="(it, k) in p.items" :key="k" class="flex items-baseline justify-between gap-3 py-1.5">
+                  <span class="min-w-0">
+                    <span class="text-highlighted">{{ it.productName }}</span>
+                    <UBadge v-if="it.line === 'select'" label="Select" color="warning" variant="subtle" size="sm" class="ml-1" />
+                    <span class="block text-xs text-muted">{{ Number(it.quantity).toLocaleString('pt-BR') }} {{ it.unitLabel }} × {{ brl(it.unitPrice) }}</span>
+                  </span>
+                  <span class="shrink-0 tabular-nums text-highlighted">{{ brl(it.total) }}</span>
+                </li>
+              </ul>
+              <div class="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-default pt-2 text-sm">
+                <span class="text-muted">
+                  {{ p.deliveryMode === 'delivery' ? 'Entrega' : 'Retirada' }}<template v-if="Number(p.freight)"> · frete {{ brl(p.freight) }}</template>
+                  <template v-if="p.paymentTermName"> · {{ p.paymentTermName }}</template>
+                  · válida até {{ dmy(p.validUntil) }}
+                  <template v-if="p.emailedTo"> · e-mail para {{ p.emailedTo }}</template>
+                </span>
+                <strong class="tabular-nums text-highlighted">{{ brl(p.total) }}</strong>
+              </div>
+              <p v-if="p.notes" class="mt-2 whitespace-pre-wrap text-sm text-muted">
+                {{ p.notes }}
+              </p>
+              <p v-if="p.status === 'lost'" class="mt-2 text-sm text-error">
+                Perdida: {{ proposalLostReasonLabels[p.lostReason!] }}<template v-if="p.decisionNote"> · {{ p.decisionNote }}</template>
+              </p>
+              <p v-else-if="p.status === 'accepted'" class="mt-2 text-sm text-success">
+                Aceita<template v-if="p.decidedBy"> · registrado por {{ p.decidedBy }}</template><template v-if="p.decisionNote"> · {{ p.decisionNote }}</template>
+              </p>
+              <div v-if="i === 0" class="mt-3 flex flex-wrap gap-2">
+                <UButton label="Copiar para o WhatsApp" icon="i-lucide-copy" size="xs" color="neutral" variant="outline" data-testid="proposal-copy" @click="copyText(p)" />
+                <template v-if="canEdit && isOpen && p.status === 'sent'">
+                  <UButton label="Cliente aceitou" icon="i-lucide-handshake" size="xs" color="success" variant="outline" :loading="busy" data-testid="proposal-accept" @click="acceptProposal(p)" />
+                  <UButton label="Não fechou" icon="i-lucide-thumbs-down" size="xs" color="error" variant="ghost" data-testid="proposal-lose" @click="loseOpen = true" />
+                </template>
+              </div>
+            </div>
+          </template>
+          <UButton
+            v-if="proposals.length > 1"
+            :label="showOld ? 'Esconder as versões anteriores' : `Ver as versões anteriores (${proposals.length - 1})`"
+            size="xs"
+            color="neutral"
+            variant="link"
+            @click="showOld = !showOld"
+          />
+        </section>
+
         <!-- Linha do tempo -->
         <section class="space-y-3">
           <h3 class="text-sm font-semibold text-highlighted">
@@ -344,6 +485,25 @@ const timeline = computed(() => [...(o.value?.timeline ?? [])].reverse())
       </div>
     </template>
   </USlideover>
+  <InboxProposalForm v-if="o" v-model:open="proposalOpen" :inbox-id="o.id" :customer-id="o.customer?.id ?? null" @sent="onSent" />
+  <UModal v-model:open="loseOpen" title="A proposta não fechou" description="O pedido sai dos abertos, com o motivo (entra no painel do gestor).">
+    <template #body>
+      <div class="space-y-3">
+        <UFormField label="Por quê?">
+          <USelect v-model="loseReason" :items="loseItems" class="w-full" data-testid="proposal-lose-reason" />
+        </UFormField>
+        <UFormField label="Detalhe (opcional)">
+          <UInput v-model="loseNote" class="w-full" placeholder="Ex.: achou 10% mais barato no box ao lado" />
+        </UFormField>
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton label="Voltar" color="neutral" variant="ghost" @click="loseOpen = false" />
+        <UButton label="Registrar como perdida" color="error" :loading="busy" data-testid="proposal-lose-confirm" @click="loseProposal" />
+      </div>
+    </template>
+  </UModal>
 
   <UModal v-model:open="discardOpen" title="Descartar o pedido" description="Ele sai da fila e fica registrado com o motivo. Dá para reabrir depois.">
     <template #body>

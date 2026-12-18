@@ -1185,6 +1185,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inbox/{id}/proposal-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Starting point for a new proposal
+         * @description The last proposal (to revise it) or what was requested on the site form, with suggested prices for today.
+         */
+        get: operations["proposal-draft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inbox/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The price proposals of an order received (newest version first) */
+        get: operations["list-proposals"];
+        put?: never;
+        /**
+         * Send a price proposal (a new version replaces the open one)
+         * @description With email, it goes to that address now; without it, it is only recorded (the seller sends the text on WhatsApp).
+         */
+        post: operations["send-proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/inbox/{id}/release": {
         parameters: {
             query?: never;
@@ -2042,6 +2083,40 @@ export interface paths {
         get: operations["list-product-suppliers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proposals/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The customer accepted: the sale is launched from it */
+        post: operations["accept-proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/proposals/{id}/lose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The proposal did not close (reason); the order is discarded */
+        post: operations["lose-proposal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3493,7 +3568,7 @@ export interface components {
             entityId: number;
             entityName: string;
             /** @enum {string} */
-            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup";
+            entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup" | "proposal";
             /**
              * Format: int64
              * @description Id of the newest row of the event (for keys and pagination)
@@ -5064,6 +5139,36 @@ export interface components {
             stockUnit: string;
             variety: string | null;
         };
+        DashProposalLoss: {
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            reason: "price" | "delivery" | "no_answer" | "bought_elsewhere" | "no_stock" | "other";
+        };
+        DashProposals: {
+            /** Format: int64 */
+            accepted: number;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            acceptedValue: string;
+            /**
+             * Format: int64
+             * @description Sent and past validity without an answer
+             */
+            expired: number;
+            lossReasons: components["schemas"]["DashProposalLoss"][];
+            /** Format: int64 */
+            lost: number;
+            /** Format: int64 */
+            sent: number;
+            /**
+             * Format: int64
+             * @description Sent and still valid
+             */
+            waiting: number;
+        };
         DashPurchases: {
             /** Format: int64 */
             entries: number;
@@ -5176,6 +5281,7 @@ export interface components {
              * @description Products in the table without average weight (their kg is 0)
              */
             productsWithoutWeight: number;
+            proposals: components["schemas"]["DashProposals"];
             purchases: components["schemas"]["DashPurchases"];
             quotes: components["schemas"]["DashQuotes"];
             sales: components["schemas"]["DashSales"];
@@ -5212,6 +5318,15 @@ export interface components {
             readonly $schema?: string;
             /** @description Sunday to Saturday */
             items: components["schemas"]["DayColor"][];
+        };
+        DecideInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DecideInputBody.json
+             */
+            readonly $schema?: string;
+            note?: string;
         };
         DeclassifyInputBody: {
             /**
@@ -6300,6 +6415,15 @@ export interface components {
              * @example https://example.com/schemas/ListOutputBody14.json
              */
             readonly $schema?: string;
+            items: components["schemas"]["Proposal"][];
+        };
+        ListOutputBody15: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListOutputBody15.json
+             */
+            readonly $schema?: string;
             items: components["schemas"]["Receivable"][];
             /** Format: int64 */
             total: number;
@@ -6493,6 +6617,17 @@ export interface components {
             readonly $schema?: string;
             email: string;
             password: string;
+        };
+        LoseInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/LoseInputBody.json
+             */
+            readonly $schema?: string;
+            note?: string;
+            /** @enum {string} */
+            reason: "price" | "delivery" | "no_answer" | "bought_elsewhere" | "no_stock" | "other";
         };
         LossInputBody: {
             /**
@@ -7092,6 +7227,7 @@ export interface components {
             id: number;
             /** Format: date-time */
             receivedAt: string;
+            requester?: components["schemas"]["Requester"];
             /** Format: int64 */
             saleId: number | null;
             /** Format: int64 */
@@ -8081,6 +8217,149 @@ export interface components {
             version: number;
             whatsapp?: string;
         };
+        Proposal: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Proposal.json
+             */
+            readonly $schema?: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decidedBy: string | null;
+            decisionNote: string | null;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** @description Where the email went (empty: sent by WhatsApp or phone) */
+            emailedTo: string | null;
+            /** @description Sent and past its validity without an answer */
+            expired: boolean;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            freight: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            inboxOrderId: number;
+            items: components["schemas"]["ProposalItem"][];
+            /** @enum {string|null} */
+            lostReason: "price" | "delivery" | "no_answer" | "bought_elsewhere" | "no_stock" | "other" | null;
+            notes: string | null;
+            /** Format: int64 */
+            paymentTermId: number | null;
+            paymentTermName: string | null;
+            recipientEmail: string | null;
+            recipientName: string | null;
+            /** @enum {string} */
+            status: "sent" | "superseded" | "accepted" | "lost";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            subtotal: string;
+            /** @description The proposal as plain text (to paste on WhatsApp) */
+            text: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /** Format: date */
+            validUntil: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ProposalDraft: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ProposalDraft.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** @enum {string} */
+            from: "previous" | "requested" | "empty";
+            items: components["schemas"]["ProposalDraftItem"][];
+            notes: string | null;
+            recipientEmail: string | null;
+            recipientName: string | null;
+            /** Format: date */
+            validUntil: string;
+        };
+        ProposalDraftItem: {
+            /** @enum {string} */
+            line: "conventional" | "select";
+            /** Format: int64 */
+            packagingId: number | null;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            /**
+             * @description Suggested: customer table or daily price; null = no price today
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        ProposalItem: {
+            /** @enum {string} */
+            line: "conventional" | "select";
+            /** Format: int64 */
+            packagingId: number | null;
+            /** Format: int64 */
+            productId: number;
+            productName: string;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            total: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            unitLabel: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
+        ProposalItemInput: {
+            /** @enum {string} */
+            line?: "conventional" | "select";
+            /** Format: int64 */
+            packagingId?: number;
+            /** Format: int64 */
+            productId: number;
+            /**
+             * @description Decimal quantity with up to 3 places, dot as separator
+             * @example 12.5
+             */
+            quantity: string;
+            /** @enum {string} */
+            unitKind: "stock" | "kg" | "packaging";
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            unitPrice: string;
+        };
         PurchaseCloseInputBody: {
             /**
              * Format: uri
@@ -8709,6 +8988,14 @@ export interface components {
             /** @description What the evaluation found */
             notes?: string;
         };
+        Requester: {
+            businessType: string;
+            city: string;
+            company: string;
+            email: string;
+            name: string;
+            phone: string;
+        };
         ResetInputBody: {
             /**
              * Format: uri
@@ -9155,6 +9442,30 @@ export interface components {
             code: string;
             /** Format: int64 */
             id: number;
+        };
+        SendInputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/SendInputBody.json
+             */
+            readonly $schema?: string;
+            /** @enum {string} */
+            deliveryMode: "pickup" | "delivery";
+            /** Format: email */
+            email?: string;
+            /**
+             * @description Amount in BRL, dot as decimal separator, up to 2 places
+             * @example 1234.56
+             */
+            freight?: string;
+            items: components["schemas"]["ProposalItemInput"][];
+            notes?: string;
+            /** Format: int64 */
+            paymentTermId?: number;
+            recipientName?: string;
+            /** Format: date */
+            validUntil: string;
         };
         ServiceStatus: {
             /** @enum {string} */
@@ -10297,7 +10608,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            kind: "received" | "claimed" | "released" | "customer" | "note" | "converted" | "discarded" | "reopened" | "sale_separated" | "sale_delivered" | "sale_cancelled" | "sale_confirmed" | "invoice_authorized" | "invoice_cancelled";
+            kind: "received" | "claimed" | "released" | "customer" | "note" | "converted" | "discarded" | "reopened" | "proposal_sent" | "proposal_accepted" | "proposal_lost" | "sale_separated" | "sale_delivered" | "sale_cancelled" | "sale_confirmed" | "invoice_authorized" | "invoice_cancelled";
             note: string | null;
             user: string | null;
         };
@@ -11096,7 +11407,7 @@ export interface operations {
                 days?: number;
                 /** @description Only changes made by this user */
                 actorId?: number;
-                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup" | "all";
+                entityType?: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup" | "proposal" | "all";
                 before?: number;
             };
             header?: never;
@@ -11133,7 +11444,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup";
+                entityType: "party" | "product" | "user" | "role" | "company" | "vehicle" | "driver" | "certificate" | "payment_term" | "stock_location" | "check" | "sale" | "price_table" | "cash_session" | "lot" | "stock_entry" | "day_color" | "fiscal_settings" | "tax_group" | "invoice" | "web_order" | "site_item" | "card_acquirer" | "cash_register" | "unit" | "stock_transfer" | "inbox_order" | "delivery_settings" | "store_order" | "purchase_order" | "portal_signup" | "proposal";
                 entityId: number;
             };
             cookie?: never;
@@ -13915,6 +14226,103 @@ export interface operations {
             };
         };
     };
+    "proposal-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalDraft"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOutputBody14"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "send-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendInputBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "release-inbox-order": {
         parameters: {
             query?: never;
@@ -15871,6 +16279,76 @@ export interface operations {
             };
         };
     };
+    "accept-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "lose-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoseInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "list-purchase-orders": {
         parameters: {
             query?: {
@@ -16170,7 +16648,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListOutputBody14"];
+                    "application/json": components["schemas"]["ListOutputBody15"];
                 };
             };
             /** @description Error */

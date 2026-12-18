@@ -425,6 +425,7 @@ type InboxOrder struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	StoreOrderID  *int64
+	Requested     []byte
 }
 
 type Invoice struct {
@@ -772,6 +773,45 @@ type ProductPackaging struct {
 	Name      string
 	Quantity  *quantity.Quantity
 	Position  int16
+}
+
+type Proposal struct {
+	ID             int64
+	InboxOrderID   int64
+	Version        int32
+	Status         string
+	CustomerID     *int64
+	RecipientName  *string
+	RecipientEmail *string
+	ValidUntil     time.Time
+	DeliveryMode   string
+	Freight        money.Money
+	PaymentTermID  *int64
+	Notes          *string
+	Subtotal       money.Money
+	Total          money.Money
+	EmailedTo      *string
+	LostReason     *string
+	DecisionNote   *string
+	DecidedBy      *int64
+	DecidedAt      *time.Time
+	CreatedBy      *int64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type ProposalItem struct {
+	ID          int64
+	ProposalID  int64
+	Position    int16
+	ProductID   int64
+	Line        string
+	UnitKind    string
+	PackagingID *int64
+	UnitLabel   string
+	Quantity    quantity.Quantity
+	UnitPrice   money.Money
+	Total       money.Money
 }
 
 type PurchaseOrder struct {

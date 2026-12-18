@@ -17,6 +17,7 @@ package inbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -87,7 +88,20 @@ type Order struct {
 	AttachmentCnt int32          `json:"attachmentCount"`
 	Attachments   []Attachment   `json:"attachments,omitempty"`
 	Timeline      []TimelineItem `json:"timeline,omitempty"`
-	Version       int32          `json:"version"`
+	// Quem pediu pelo formulário do site (sem login): os dados que a pessoa
+	// informou, para a proposta e para o cadastro do cliente.
+	Requester *Requester `json:"requester,omitempty"`
+	Version   int32      `json:"version"`
+}
+
+// Requester: os dados informados no formulário "Minha cotação" do site.
+type Requester struct {
+	Company      string `json:"company"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	Phone        string `json:"phone"`
+	City         string `json:"city"`
+	BusinessType string `json:"businessType"`
 }
 
 // CustomerRef: o cliente do pedido.
@@ -108,7 +122,7 @@ type Attachment struct {
 // TimelineItem: um passo da vida do pedido.
 type TimelineItem struct {
 	At   time.Time `json:"at"`
-	Kind string    `json:"kind" enum:"received,claimed,released,customer,note,converted,discarded,reopened,sale_separated,sale_delivered,sale_cancelled,sale_confirmed,invoice_authorized,invoice_cancelled"`
+	Kind string    `json:"kind" enum:"received,claimed,released,customer,note,converted,discarded,reopened,proposal_sent,proposal_accepted,proposal_lost,sale_separated,sale_delivered,sale_cancelled,sale_confirmed,invoice_authorized,invoice_cancelled"`
 	Note *string   `json:"note"`
 	User *string   `json:"user"`
 }
@@ -687,6 +701,10 @@ func Convert(ctx context.Context, tx postgres.Tx, orderID int64, customerID *int
 	if err := tx.ConvertInboxOrder(ctx, db.ConvertInboxOrderParams{ID: o.ID, SaleID: &saleID, CustomerID: customerID, UserID: user}); err != nil {
 		return err
 	}
+	// Proposta ainda "enviada": virou venda, então foi aceita.
+	if _, err := tx.AcceptOpenProposalOnSale(ctx, db.AcceptOpenProposalOnSaleParams{InboxOrderID: o.ID, DecidedBy: user}); err != nil {
+		return err
+	}
 	return tx.AddInboxEvent(ctx, db.AddInboxEventParams{OrderID: o.ID, Kind: EventConverted, UserID: user})
 }
 
@@ -714,6 +732,14 @@ func Load(ctx context.Context, tx postgres.Tx, id int64) (Order, error) {
 		o.Attachments = append(o.Attachments, Attachment{ID: a.ID, Filename: a.Filename, ContentType: a.ContentType, Size: a.SizeBytes})
 	}
 	o.AttachmentCnt = int32(len(atts))
+	if raw, err := tx.GetInboxRequested(ctx, id); err != nil {
+		return o, err
+	} else if len(raw) > 0 {
+		var rq Requester
+		if json.Unmarshal(raw, &rq) == nil && (rq.Company != "" || rq.Name != "") {
+			o.Requester = &rq
+		}
+	}
 
 	events, err := tx.ListInboxEvents(ctx, id)
 	if err != nil {

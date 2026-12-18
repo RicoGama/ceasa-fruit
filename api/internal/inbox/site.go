@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -93,6 +94,29 @@ func SaveSiteLead(ctx context.Context, tx postgres.Tx, l SiteLead) (bool, error)
 		return false, nil // já entrou
 	}
 	if err != nil {
+		return false, err
+	}
+	// O mix e os dados de quem pediu, organizados (a proposta e o cadastro
+	// do cliente partem daqui).
+	type reqItem struct {
+		ProductID int64  `json:"productId"`
+		Name      string `json:"name"`
+		Select    bool   `json:"select"`
+		Quantity  int64  `json:"quantity"`
+		Unit      string `json:"unit"`
+	}
+	req := struct {
+		Requester
+		Items []reqItem `json:"items"`
+	}{Requester: Requester{Company: l.Company, Name: l.Name, Email: strings.ToLower(l.Email), Phone: l.Phone, City: l.City, BusinessType: l.BusinessType}}
+	for _, it := range l.Items {
+		req.Items = append(req.Items, reqItem(it))
+	}
+	raw, err := json.Marshal(req)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.SetInboxRequested(ctx, db.SetInboxRequestedParams{ID: id, Requested: raw}); err != nil {
 		return false, err
 	}
 	note := fmt.Sprintf("Solicitação nº %s pelo formulário \"Minha cotação\" do site", l.ID)

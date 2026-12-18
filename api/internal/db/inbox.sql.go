@@ -323,7 +323,7 @@ func (q *Queries) GetInboxMailState(ctx context.Context) (InboxMailState, error)
 }
 
 const getInboxOrder = `-- name: GetInboxOrder :one
-SELECT o.id, o.source, o.status, o.customer_id, o.sender_name, o.sender_email, o.sender_phone, o.forwarded_by, o.subject, o.body, o.message_id, o.web_order_id, o.sale_id, o.assigned_to, o.assigned_at, o.discard_reason, o.received_at, o.created_by, o.version, o.created_at, o.updated_at, o.store_order_id, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
+SELECT o.id, o.source, o.status, o.customer_id, o.sender_name, o.sender_email, o.sender_phone, o.forwarded_by, o.subject, o.body, o.message_id, o.web_order_id, o.sale_id, o.assigned_to, o.assigned_at, o.discard_reason, o.received_at, o.created_by, o.version, o.created_at, o.updated_at, o.store_order_id, o.requested, p.trade_name AS customer_trade_name, p.legal_name AS customer_legal_name, p.document AS customer_document,
        au.name AS assigned_name, cu.name AS created_by_name,
        s.number AS sale_number, s.status AS sale_status
 FROM inbox_orders o
@@ -357,6 +357,7 @@ type GetInboxOrderRow struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	StoreOrderID      *int64
+	Requested         []byte
 	CustomerTradeName *string
 	CustomerLegalName *string
 	CustomerDocument  *string
@@ -392,6 +393,7 @@ func (q *Queries) GetInboxOrder(ctx context.Context, id int64) (GetInboxOrderRow
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.StoreOrderID,
+		&i.Requested,
 		&i.CustomerTradeName,
 		&i.CustomerLegalName,
 		&i.CustomerDocument,

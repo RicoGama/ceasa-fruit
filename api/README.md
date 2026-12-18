@@ -1408,6 +1408,28 @@ situação, endereço com o município do IBGE, telefone e e-mail públicos.
   documentado de cada serviço; os serviços de verdade não estavam acessíveis
   do ambiente de desenvolvimento.
 
+## Proposta de preços (`internal/proposal`)
+
+A resposta do comercial a um pedido da caixa, inclusive de quem ainda não é
+cliente (e não vê preço nenhum no site). Ver: `sales.view`; fazer: `sales.edit`.
+
+- `GET /inbox/{id}/proposal-draft`: ponto de partida — a última proposta (para
+  revisar) ou o mix pedido no formulário do site (`inbox_orders.requested`,
+  gravado por `inbox.SaveSiteLead`), com o preço de hoje sugerido (preço do
+  dia ou a tabela do cliente, `price.ProductQuotes`). Validade padrão: amanhã.
+- `POST /inbox/{id}/proposals`: grava uma versão nova (a aberta vira
+  `superseded`), com os mesmos rótulos e cálculos da venda; com `email`, manda
+  na hora (template `proposal`); sem, só registra e o texto (`text`) vai para
+  o WhatsApp. Quem responde fica com o pedido.
+- `POST /proposals/{id}/accept` e `/lose` (`reason`: price, delivery,
+  no_answer, bought_elsewhere, no_stock, other): só a versão aberta. Perdida
+  descarta o pedido com o motivo.
+- Lançar a venda do pedido marca a proposta ainda "enviada" como aceita; a
+  tela da venda nasce com os itens e preços da proposta aceita.
+- Cada passo entra na linha do tempo do pedido (`proposal_sent`,
+  `proposal_accepted`, `proposal_lost`); o painel do gestor mostra enviadas,
+  aceitas, perdidas (com os motivos) e vencidas sem resposta.
+
 ## Pedidos de acesso do site (`internal/signup`)
 
 O pedido de cadastro feito no site (`/area/cadastro`) chega pelo inbox do

@@ -552,6 +552,9 @@ export const inboxTimelineLabels = {
   converted: 'Virou venda',
   discarded: 'Descartado',
   reopened: 'Reaberto',
+  proposal_sent: 'Proposta de preços enviada',
+  proposal_accepted: 'Proposta aceita',
+  proposal_lost: 'Proposta perdida',
   sale_confirmed: 'Venda confirmada',
   sale_separated: 'Mercadoria separada',
   sale_delivered: 'Entregue',
@@ -568,12 +571,37 @@ export const inboxTimelineIcons = {
   converted: 'i-lucide-shopping-cart',
   discarded: 'i-lucide-archive-x',
   reopened: 'i-lucide-rotate-ccw',
+  proposal_sent: 'i-lucide-send',
+  proposal_accepted: 'i-lucide-handshake',
+  proposal_lost: 'i-lucide-thumbs-down',
   sale_confirmed: 'i-lucide-check',
   sale_separated: 'i-lucide-package-check',
   sale_delivered: 'i-lucide-truck',
   sale_cancelled: 'i-lucide-circle-x',
   invoice_authorized: 'i-lucide-file-check',
   invoice_cancelled: 'i-lucide-file-x',
+} as const
+
+// Proposta de preços.
+export const proposalStatusLabels = {
+  sent: 'Enviada',
+  superseded: 'Substituída',
+  accepted: 'Aceita',
+  lost: 'Perdida',
+} as const
+export const proposalStatusColors = {
+  sent: 'info',
+  superseded: 'neutral',
+  accepted: 'success',
+  lost: 'error',
+} as const
+export const proposalLostReasonLabels = {
+  price: 'Preço',
+  delivery: 'Prazo ou entrega',
+  no_answer: 'Cliente não respondeu',
+  bought_elsewhere: 'Comprou de outro',
+  no_stock: 'Faltou mercadoria',
+  other: 'Outro motivo',
 } as const
 
 // Mapa de pedido por lojas.

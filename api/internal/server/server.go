@@ -44,6 +44,7 @@ import (
 	"github.com/RicoGama/ceasa-fruit/api/internal/postgres"
 	"github.com/RicoGama/ceasa-fruit/api/internal/price"
 	"github.com/RicoGama/ceasa-fruit/api/internal/product"
+	"github.com/RicoGama/ceasa-fruit/api/internal/proposal"
 	"github.com/RicoGama/ceasa-fruit/api/internal/purchase"
 	"github.com/RicoGama/ceasa-fruit/api/internal/queue"
 	"github.com/RicoGama/ceasa-fruit/api/internal/receivable"
@@ -295,6 +296,7 @@ func build(d Deps) (http.Handler, huma.API) {
 		signupURL = strings.TrimRight(d.AppURL, "/") + "/portal"
 	}
 	signup.Register(authed, signup.Options{DB: database, Emails: emails, PortalURL: signupURL})
+	proposal.Register(authed, proposal.Options{DB: database, Emails: emails})
 	price.Register(authed, database)
 	receivable.Register(authed, database)
 	stock.Register(authed, database)

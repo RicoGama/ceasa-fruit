@@ -1,0 +1,25 @@
+{{define "proposal.html"}}{{template "layout.header" .}}
+<p>Olá{{if .Data.Name}}, {{.Data.Name}}{{end}}!</p>
+<p>Obrigado pelo contato. Seguem os preços da {{.Data.Company}} para o que você pediu (proposta {{.Data.Number}}):</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:14px;margin:16px 0;">
+  <tr style="background:#f4f4f5;">
+    <th align="left" style="padding:8px;border-bottom:1px solid #e4e4e7;">Produto</th>
+    <th align="right" style="padding:8px;border-bottom:1px solid #e4e4e7;">Qtd.</th>
+    <th align="right" style="padding:8px;border-bottom:1px solid #e4e4e7;">Preço</th>
+    <th align="right" style="padding:8px;border-bottom:1px solid #e4e4e7;">Total</th>
+  </tr>
+  {{range .Data.Items}}<tr>
+    <td style="padding:8px;border-bottom:1px solid #f4f4f5;">{{.Name}}</td>
+    <td align="right" style="padding:8px;border-bottom:1px solid #f4f4f5;white-space:nowrap;">{{.Qty}} {{.Unit}}</td>
+    <td align="right" style="padding:8px;border-bottom:1px solid #f4f4f5;white-space:nowrap;">{{.Price}}</td>
+    <td align="right" style="padding:8px;border-bottom:1px solid #f4f4f5;white-space:nowrap;">{{.Total}}</td>
+  </tr>{{end}}
+  {{if .Data.HasFreight}}<tr><td colspan="3" align="right" style="padding:8px;">Subtotal</td><td align="right" style="padding:8px;white-space:nowrap;">{{.Data.Subtotal}}</td></tr>
+  <tr><td colspan="3" align="right" style="padding:8px;">Frete</td><td align="right" style="padding:8px;white-space:nowrap;">{{.Data.Freight}}</td></tr>{{end}}
+  <tr><td colspan="3" align="right" style="padding:8px;font-weight:bold;">Total</td><td align="right" style="padding:8px;font-weight:bold;white-space:nowrap;">{{.Data.Total}}</td></tr>
+</table>
+<p style="font-size:14px;">{{.Data.Delivery}}{{if .Data.Payment}} · Pagamento: {{.Data.Payment}}{{end}}<br>
+<strong>Preços válidos até {{.Data.ValidUntil}}</strong> (hortifrúti muda de preço todo dia).</p>
+{{if .Data.Notes}}<p style="font-size:14px;white-space:pre-line;">{{.Data.Notes}}</p>{{end}}
+<p>Para fechar, é só responder este e-mail ou falar com o nosso comercial.</p>
+{{template "layout.footer" .}}{{end}}

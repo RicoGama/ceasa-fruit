@@ -43,6 +43,24 @@ type DashQuotes struct {
 	Discarded int64 `json:"discarded" doc:"Discarded in the period (lost)"`
 }
 
+// DashProposals: propostas de preço respondidas no período (a versão mais
+// nova de cada pedido).
+type DashProposals struct {
+	Sent          int64              `json:"sent"`
+	Accepted      int64              `json:"accepted"`
+	Lost          int64              `json:"lost"`
+	Waiting       int64              `json:"waiting" doc:"Sent and still valid"`
+	Expired       int64              `json:"expired" doc:"Sent and past validity without an answer"`
+	AcceptedValue money.Money        `json:"acceptedValue"`
+	LossReasons   []DashProposalLoss `json:"lossReasons"`
+}
+
+// DashProposalLoss: propostas perdidas por motivo.
+type DashProposalLoss struct {
+	Reason string `json:"reason" enum:"price,delivery,no_answer,bought_elsewhere,no_stock,other"`
+	Count  int64  `json:"count"`
+}
+
 // Sales: vendas do período (sem as canceladas).
 type DashSales struct {
 	Count         int64       `json:"count"`
@@ -152,6 +170,7 @@ type DashOpenOrder struct {
 type Dashboard struct {
 	Period       DashPeriod      `json:"period"`
 	Quotes       DashQuotes      `json:"quotes"`
+	Proposals    DashProposals   `json:"proposals"`
 	Sales        DashSales       `json:"sales"`
 	Purchases    DashPurchases   `json:"purchases"`
 	Losses       DashLosses      `json:"losses"`
@@ -241,6 +260,20 @@ func load(ctx context.Context, tx postgres.Tx, p DashPeriod, today time.Time, un
 		return err
 	}
 	out.Quotes = DashQuotes(q)
+
+	pr, err := tx.DashboardProposals(ctx, db.DashboardProposalsParams{FromDay: p.From, ToDay: p.To, Today: today})
+	if err != nil {
+		return err
+	}
+	out.Proposals = DashProposals{Sent: pr.Sent, Accepted: pr.Accepted, Lost: pr.Lost, Waiting: pr.Waiting, Expired: pr.Expired,
+		AcceptedValue: pr.AcceptedValue, LossReasons: []DashProposalLoss{}}
+	lr, err := tx.DashboardProposalLossReasons(ctx, db.DashboardProposalLossReasonsParams{FromDay: p.From, ToDay: p.To})
+	if err != nil {
+		return err
+	}
+	for _, x := range lr {
+		out.Proposals.LossReasons = append(out.Proposals.LossReasons, DashProposalLoss(x))
+	}
 
 	s, err := tx.DashboardSales(ctx, db.DashboardSalesParams{FromDay: p.From, ToDay: p.To, UnitID: unit})
 	if err != nil {

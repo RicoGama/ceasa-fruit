@@ -26,6 +26,13 @@ func TestRenderTemplates(t *testing.T) {
 		{"invoice", map[string]any{"Name": "Mercadinho", "Kind": "NF-e", "Number": 1234, "Series": 1, "Company": "Irmãos Faisão",
 			"Total": "273,00", "Issued": "01/12/2026", "Key": "3326 1211", "HasPDF": true},
 			"NF-e nº 1234 - Irmãos Faisão", []string{"Olá, Mercadinho!", "R$ 273,00", "3326 1211", "DANFE em PDF"}},
+		{"proposal", map[string]any{"Name": "Ana", "Company": "Irmãos Faisão", "Number": "12.2",
+			"Items":    []map[string]string{{"Name": "Abacate Breda", "Qty": "3", "Unit": "caixa", "Price": "R$ 90,00", "Total": "R$ 270,00"}},
+			"Subtotal": "R$ 270,00", "Freight": "R$ 0,00", "HasFreight": false, "Total": "R$ 270,00", "ValidUntil": "19/12/2026",
+			"Delivery": "Retirada no box", "Payment": "", "Notes": ""},
+			"Proposta 12.2 - Irmãos Faisão", []string{"Olá, Ana!", "Abacate Breda", "R$ 270,00", "19/12/2026"}},
+		{"portal_signup_rejected", map[string]any{"Name": "Zé", "Company": "Irmãos Faisão"},
+			"Seu pedido de acesso - Irmãos Faisão", []string{"Olá, Zé!", "comercial"}},
 		{"portal_reset", map[string]any{"Name": "Jorge", "Company": "Irmãos Faisão", "ResetURL": "http://app.test/portal/criar-senha?token=ABC", "ExpiresInMinutes": 60},
 			"Troca de senha da área do cliente - Irmãos Faisão", []string{"Olá, Jorge!", "token=ABC", "60 minutos"}},
 	}

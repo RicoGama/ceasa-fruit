@@ -327,6 +327,90 @@ func (q *Queries) DashboardProducts(ctx context.Context, arg DashboardProductsPa
 	return items, nil
 }
 
+const dashboardProposalLossReasons = `-- name: DashboardProposalLossReasons :many
+SELECT lost_reason::text AS reason, count(*)::bigint AS count
+FROM proposals
+WHERE status = 'lost'
+  AND (decided_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN $1::date AND $2::date
+GROUP BY lost_reason ORDER BY 2 DESC
+`
+
+type DashboardProposalLossReasonsParams struct {
+	FromDay time.Time
+	ToDay   time.Time
+}
+
+type DashboardProposalLossReasonsRow struct {
+	Reason string
+	Count  int64
+}
+
+func (q *Queries) DashboardProposalLossReasons(ctx context.Context, arg DashboardProposalLossReasonsParams) ([]DashboardProposalLossReasonsRow, error) {
+	rows, err := q.db.Query(ctx, dashboardProposalLossReasons, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DashboardProposalLossReasonsRow
+	for rows.Next() {
+		var i DashboardProposalLossReasonsRow
+		if err := rows.Scan(&i.Reason, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dashboardProposals = `-- name: DashboardProposals :one
+WITH last AS (
+    SELECT DISTINCT ON (inbox_order_id) id, inbox_order_id, version, status, customer_id, recipient_name, recipient_email, valid_until, delivery_mode, freight, payment_term_id, notes, subtotal, total, emailed_to, lost_reason, decision_note, decided_by, decided_at, created_by, created_at, updated_at
+    FROM proposals
+    WHERE (created_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN $2::date AND $3::date
+    ORDER BY inbox_order_id, version DESC
+)
+SELECT count(*)::bigint AS sent,
+       count(*) FILTER (WHERE status = 'accepted')::bigint AS accepted,
+       count(*) FILTER (WHERE status = 'lost')::bigint AS lost,
+       count(*) FILTER (WHERE status = 'sent' AND valid_until >= $1::date)::bigint AS waiting,
+       count(*) FILTER (WHERE status = 'sent' AND valid_until < $1::date)::bigint AS expired,
+       coalesce(sum(total) FILTER (WHERE status = 'accepted'), 0)::money_amount AS accepted_value
+FROM last
+`
+
+type DashboardProposalsParams struct {
+	Today   time.Time
+	FromDay time.Time
+	ToDay   time.Time
+}
+
+type DashboardProposalsRow struct {
+	Sent          int64
+	Accepted      int64
+	Lost          int64
+	Waiting       int64
+	Expired       int64
+	AcceptedValue money.Money
+}
+
+// Propostas de preço: as versões mais novas de cada pedido, enviadas no período.
+func (q *Queries) DashboardProposals(ctx context.Context, arg DashboardProposalsParams) (DashboardProposalsRow, error) {
+	row := q.db.QueryRow(ctx, dashboardProposals, arg.Today, arg.FromDay, arg.ToDay)
+	var i DashboardProposalsRow
+	err := row.Scan(
+		&i.Sent,
+		&i.Accepted,
+		&i.Lost,
+		&i.Waiting,
+		&i.Expired,
+		&i.AcceptedValue,
+	)
+	return i, err
+}
+
 const dashboardPurchases = `-- name: DashboardPurchases :one
 SELECT count(DISTINCT l.entry_id)::bigint AS entries,
        coalesce(sum(l.quantity * l.unit_cost), 0)::money_amount AS total,

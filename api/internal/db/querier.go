@@ -12,6 +12,8 @@ import (
 )
 
 type Querier interface {
+	// A venda foi lançada com a proposta ainda "enviada": ela conta como aceita.
+	AcceptOpenProposalOnSale(ctx context.Context, arg AcceptOpenProposalOnSaleParams) (int64, error)
 	AcceptWebOrder(ctx context.Context, arg AcceptWebOrderParams) error
 	AckShortage(ctx context.Context, arg AckShortageParams) (int64, error)
 	AddInboxAttachment(ctx context.Context, arg AddInboxAttachmentParams) (int64, error)
@@ -22,6 +24,7 @@ type Querier interface {
 	// alfabética do português: "Maçã" antes de "Manga"). Categoria no site: a informada ou, sem ela, ovos em Ovos e o
 	// resto em Frutas. Ignora produtos inativos e os que já estão no site.
 	AddProductsToSite(ctx context.Context, arg AddProductsToSiteParams) (int64, error)
+	AddProposalItem(ctx context.Context, arg AddProposalItemParams) error
 	AddRolePermissions(ctx context.Context, arg AddRolePermissionsParams) error
 	// Classificar mais caixas do mesmo lote de origem soma no lote Select.
 	AddSelectLotQuantity(ctx context.Context, arg AddSelectLotQuantityParams) error
@@ -46,6 +49,7 @@ type Querier interface {
 	AuditPortalSignupNames(ctx context.Context, ids []int64) ([]AuditPortalSignupNamesRow, error)
 	AuditPriceTableNames(ctx context.Context, ids []int64) ([]AuditPriceTableNamesRow, error)
 	AuditProductNames(ctx context.Context, ids []int64) ([]AuditProductNamesRow, error)
+	AuditProposalNames(ctx context.Context, ids []int64) ([]AuditProposalNamesRow, error)
 	AuditPurchaseOrderNames(ctx context.Context, ids []int64) ([]AuditPurchaseOrderNamesRow, error)
 	AuditRoleNames(ctx context.Context, ids []int64) ([]AuditRoleNamesRow, error)
 	AuditSaleNames(ctx context.Context, ids []int64) ([]AuditSaleNamesRow, error)
@@ -109,6 +113,7 @@ type Querier interface {
 	CountCheckMovements(ctx context.Context, checkID int64) (int64, error)
 	CountChecks(ctx context.Context, arg CountChecksParams) (int64, error)
 	CountCustomers(ctx context.Context, arg CountCustomersParams) (int64, error)
+	CountInboxOpenProposalsExpired(ctx context.Context, today time.Time) (int64, error)
 	CountInboxOrders(ctx context.Context, arg CountInboxOrdersParams) (int32, error)
 	// Quantos fornecedores e clientes usam a condição como padrão.
 	CountPaymentTermUses(ctx context.Context, id int64) (int64, error)
@@ -167,6 +172,7 @@ type Querier interface {
 	// Cadastro de produtos e suas embalagens.
 	CreateProduct(ctx context.Context, arg CreateProductParams) (int64, error)
 	CreateProductPackaging(ctx context.Context, arg CreateProductPackagingParams) error
+	CreateProposal(ctx context.Context, arg CreateProposalParams) (int64, error)
 	// Compras: pedidos aos fornecedores e a sugestão de reposição.
 	CreatePurchaseOrder(ctx context.Context, arg CreatePurchaseOrderParams) (int64, error)
 	CreatePurchaseOrderLine(ctx context.Context, arg CreatePurchaseOrderLineParams) error
@@ -223,6 +229,9 @@ type Querier interface {
 	// Por produto: vendas, compras e perdas no período e no anterior, e o
 	// estoque de agora. As linhas que tiveram algum movimento.
 	DashboardProducts(ctx context.Context, arg DashboardProductsParams) ([]DashboardProductsRow, error)
+	DashboardProposalLossReasons(ctx context.Context, arg DashboardProposalLossReasonsParams) ([]DashboardProposalLossReasonsRow, error)
+	// Propostas de preço: as versões mais novas de cada pedido, enviadas no período.
+	DashboardProposals(ctx context.Context, arg DashboardProposalsParams) (DashboardProposalsRow, error)
 	// Compras = entradas de fornecedor (não conta lote que veio de outro box nem
 	// caixa classificada como Select, que já tinham entrado).
 	DashboardPurchases(ctx context.Context, arg DashboardPurchasesParams) (DashboardPurchasesRow, error)
@@ -247,6 +256,7 @@ type Querier interface {
 	DeactivateUnitLocations(ctx context.Context, unitID int64) error
 	DeactivateUnitRegisters(ctx context.Context, unitID int64) error
 	DeactivateVehicle(ctx context.Context, id int64) (int64, error)
+	DecideProposal(ctx context.Context, arg DecideProposalParams) (int64, error)
 	// O box mudou de lugar: as distâncias calculadas dele valem mais nada (as corrigidas à mão ficam).
 	DeleteAutoDistancesForUnit(ctx context.Context, unitID int64) error
 	DeleteBankAccount(ctx context.Context, id int64) error
@@ -337,6 +347,7 @@ type Querier interface {
 	// Leitura do e-mail ----------------------------------------------------------------
 	GetInboxMailState(ctx context.Context) (InboxMailState, error)
 	GetInboxOrder(ctx context.Context, id int64) (GetInboxOrderRow, error)
+	GetInboxRequested(ctx context.Context, id int64) ([]byte, error)
 	// Trava a parcela: dois recebimentos ao mesmo tempo não passam do valor.
 	GetInstallmentForUpdate(ctx context.Context, id int64) (GetInstallmentForUpdateRow, error)
 	GetInvoice(ctx context.Context, id int64) (GetInvoiceRow, error)
@@ -550,6 +561,8 @@ type Querier interface {
 	ListProductsForMatch(ctx context.Context) ([]ListProductsForMatchRow, error)
 	// Produtos ativos que ainda não estão no catálogo do site.
 	ListProductsOffSite(ctx context.Context) ([]ListProductsOffSiteRow, error)
+	ListProposalItems(ctx context.Context, inboxOrderID int64) ([]ListProposalItemsRow, error)
+	ListProposals(ctx context.Context, inboxOrderID int64) ([]ListProposalsRow, error)
 	ListPurchaseOrderEntries(ctx context.Context, orderID *int64) ([]ListPurchaseOrderEntriesRow, error)
 	// As linhas com o que já chegou (a soma dos lotes ligados a cada uma).
 	ListPurchaseOrderLines(ctx context.Context, orderID int64) ([]ListPurchaseOrderLinesRow, error)
@@ -650,6 +663,7 @@ type Querier interface {
 	// (assim duas separações ao mesmo tempo não se travam uma à outra). Só os
 	// lotes do box da venda, e nunca os em avaliação.
 	LockProductLots(ctx context.Context, arg LockProductLotsParams) ([]LockProductLotsRow, error)
+	LockProposal(ctx context.Context, id int64) (Proposal, error)
 	LockPurchaseOrder(ctx context.Context, id int64) (LockPurchaseOrderRow, error)
 	LockSaleForInvoice(ctx context.Context, id int64) (LockSaleForInvoiceRow, error)
 	// Uma alteração de local por vez (duas pessoas marcando padrões diferentes
@@ -665,6 +679,7 @@ type Querier interface {
 	MarkPortalInvited(ctx context.Context, arg MarkPortalInvitedParams) error
 	MarkWebOrderPushed(ctx context.Context, arg MarkWebOrderPushedParams) error
 	NextInvoiceEventSeq(ctx context.Context, arg NextInvoiceEventSeqParams) (int32, error)
+	NextProposalVersion(ctx context.Context, inboxOrderID int64) (int32, error)
 	// Trava o contador até o fim da transação: números em ordem e sem buracos.
 	NextSaleNumber(ctx context.Context) (int64, error)
 	// Controle de pallets (internal/pallet).
@@ -727,6 +742,7 @@ type Querier interface {
 	SetInboxCustomer(ctx context.Context, arg SetInboxCustomerParams) (int64, error)
 	SetInboxMailChecked(ctx context.Context, arg SetInboxMailCheckedParams) error
 	SetInboxMailPosition(ctx context.Context, arg SetInboxMailPositionParams) error
+	SetInboxRequested(ctx context.Context, arg SetInboxRequestedParams) error
 	SetInboxStoreOrder(ctx context.Context, arg SetInboxStoreOrderParams) error
 	SetInvoiceEmailed(ctx context.Context, arg SetInvoiceEmailedParams) error
 	SetInvoiceLastError(ctx context.Context, arg SetInvoiceLastErrorParams) error
@@ -768,6 +784,7 @@ type Querier interface {
 	StockByProduct(ctx context.Context, arg StockByProductParams) ([]StockByProductRow, error)
 	// Quanto do cheque já foi usado em recebimentos (um cheque pode pagar várias parcelas).
 	SumCheckActiveReceipts(ctx context.Context, checkID *int64) (money.Money, error)
+	SupersedeOpenProposal(ctx context.Context, inboxOrderID int64) error
 	// Toma o próximo número da série (trava a linha da sequência até o fim da
 	// transação: duas notas nunca pegam o mesmo).
 	TakeInvoiceNumber(ctx context.Context, arg TakeInvoiceNumberParams) (int32, error)

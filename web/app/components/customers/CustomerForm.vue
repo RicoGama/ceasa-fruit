@@ -84,6 +84,32 @@ const version = ref(props.customer?.version ?? 0)
 const savedSnapshot = ref(JSON.stringify(state))
 const dirty = computed(() => JSON.stringify(state) !== savedSnapshot.value)
 
+// ?pedido=ID: cadastro do cliente a partir de um pedido da caixa (quem pediu
+// pelo site sem ser cliente). Os dados vêm preenchidos; ao salvar, o pedido
+// fica com o cliente e a tela volta para ele.
+const fromInbox = !props.customer && Number(route.query.pedido) ? Number(route.query.pedido) : null
+if (fromInbox) {
+  const { data: io } = await api.GET('/inbox/{id}', { params: { path: { id: fromInbox } } })
+  if (io && !io.customer) {
+    const rq = io.requester
+    const company = rq?.company || ''
+    const name = rq?.name || io.senderName || ''
+    const email = rq?.email || io.senderEmail || ''
+    const phone = rq?.phone || io.senderPhone || ''
+    const businessTypes: Record<string, State['customerType']> = { 'Supermercado': 'supermarket', 'Hortifruti': 'retailer', 'Atacado / distribuidor': 'wholesaler', 'Restaurante / food service': 'restaurant' }
+    Object.assign(state, {
+      legalName: company || name,
+      tradeName: company ? company : '',
+      email,
+      phone,
+      customerType: businessTypes[rq?.businessType ?? ''] ?? 'retailer',
+      contacts: name ? [{ name, role: 'Compras', phone, isWhatsapp: false, email }] : [],
+      notes: [`Cadastro a partir do pedido recebido nº ${fromInbox}.`, rq?.city ? `Cidade informada: ${rq.city}.` : ''].filter(Boolean).join(' '),
+    })
+    savedSnapshot.value = JSON.stringify(emptyState())
+  }
+}
+
 // Cliente novo em cima de uma pessoa que já existe (ex.: um fornecedor com o mesmo CNPJ).
 const reusing = ref<PartyMatch | null>(null)
 function useExisting(match: PartyMatch) {
@@ -188,6 +214,15 @@ async function onSubmit(_event: FormSubmitEvent<z.output<typeof schema>>) {
   savedSnapshot.value = JSON.stringify(state)
   toast.add({ title: props.customer ? 'Cliente atualizado' : 'Cliente cadastrado', color: 'success' })
   if (!props.customer && portalInvite.enabled) await sendPortalInvite(saved.id)
+  if (!props.customer && fromInbox) {
+    // O pedido fica com o cliente novo; volta para ele.
+    const { data: io } = await api.GET('/inbox/{id}', { params: { path: { id: fromInbox } } })
+    if (io && !io.customer) {
+      await api.POST('/inbox/{id}/customer', { params: { path: { id: fromInbox } }, body: { customerId: saved.id, version: io.version } })
+    }
+    await navigateTo(`/app/sales/inbox?pedido=${fromInbox}`)
+    return
+  }
   if (!props.customer) await navigateTo(`/app/customers/${saved.id}`)
 }
 

@@ -77,11 +77,41 @@ if (wo) {
 }
 // --- Pedido da caixa de entrada: canal e cliente vêm dele; os itens, quem lê lança ------------
 const io = props.inboxOrder
+const proposalUsed = ref<string | null>(null)
 if (io) {
   Object.assign(form, {
     channel: inboxSaleChannel[io.source] as Channel, customerId: io.customer?.id ?? null,
     deliveryMode: io.source === 'counter' ? 'pickup' : form.deliveryMode, deliverNow: io.source === 'counter',
   })
+}
+// Proposta aceita (ou a última enviada): a venda nasce com os itens e preços dela.
+if (io) {
+  const { data: pr } = await api.GET('/inbox/{id}/proposals', { params: { path: { id: io.id } } })
+  const prop = (pr?.items ?? []).find(p => p.status === 'accepted') ?? (pr?.items ?? []).find(p => p.status === 'sent')
+  if (prop) {
+    Object.assign(form, {
+      deliveryMode: prop.deliveryMode,
+      paymentTermId: prop.paymentTermId ?? form.paymentTermId,
+      notes: [`Proposta ${prop.inboxOrderId}.${prop.version}`, prop.notes ?? ''].filter(Boolean).join(' · '),
+      deliverNow: false,
+    })
+    rows.value = prop.items.map(it => ({
+      ...emptyRow(),
+      product: { id: it.productId, displayName: it.productName },
+      unit: it.unitKind === 'packaging' ? `pk:${it.packagingId}` : it.unitKind,
+      line: it.line,
+      quantity: Number(it.quantity),
+      unitPrice: Number(it.unitPrice), // o preço combinado na proposta vale
+      priceTouched: true,
+    }))
+    proposalUsed.value = `${prop.inboxOrderId}.${prop.version}`
+    onMounted(async () => {
+      for (const r of rows.value) {
+        r.info = await productInfo(r.product!.id)
+        await Promise.all([loadQuotes(r), loadAvailability(r)])
+      }
+    })
+  }
 }
 const inboxWho = io ? (io.customer?.name || io.senderName || io.senderEmail || 'cliente não identificado') : ''
 const showOriginal = ref(true)
@@ -501,7 +531,7 @@ useUnsavedChangesGuard(() => dirtyGuard && !saving.value && rows.value.some(r =>
             <div class="min-w-0">
               <p class="flex items-center gap-2 font-medium text-highlighted">
                 <UIcon :name="inboxSourceIcons[io.source]" class="size-4 shrink-0 text-muted" />
-                <span class="truncate">Pedido nº {{ io.id }} · {{ inboxSourceLabels[io.source] }} · {{ inboxWho }}</span>
+                <span class="truncate">Pedido nº {{ io.id }} · {{ inboxSourceLabels[io.source] }} · {{ inboxWho }}<template v-if="proposalUsed"> · itens e preços da proposta {{ proposalUsed }}</template></span>
               </p>
               <p class="text-xs text-muted">
                 Recebido {{ formatWhen(io.receivedAt) }}. Lance os itens conferindo com o pedido. Ao registrar, o pedido fica ligado a esta venda.
