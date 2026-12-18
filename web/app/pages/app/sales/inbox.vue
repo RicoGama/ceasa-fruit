@@ -157,11 +157,11 @@ const checkedAgo = computed(() => mail.value?.lastSuccessAt ? formatAgo(mail.val
             </div>
           </div>
 
-          <ul v-if="data?.items.length" class="mt-3 divide-y divide-default" data-testid="inbox-list">
-            <li v-for="o in data.items" :key="o.id">
+          <ul v-if="data?.items.length" class="mt-3 w-full min-w-0 divide-y divide-default overflow-hidden" data-testid="inbox-list">
+            <li v-for="o in data.items" :key="o.id" class="min-w-0">
               <button
                 type="button"
-                class="flex w-full items-start gap-3 py-3 text-left"
+                class="flex w-full min-w-0 items-start gap-3 py-3 text-left"
                 :class="o.status === 'new' && 'font-medium'"
                 data-testid="inbox-row"
                 @click="show(o.id)"
