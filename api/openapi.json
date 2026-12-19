@@ -13404,6 +13404,12 @@
             },
             "type": "array"
           },
+          "notFound": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "notes": {
             "type": [
               "string",
@@ -13434,7 +13440,8 @@
           "recipientEmail",
           "validUntil",
           "deliveryMode",
-          "notes"
+          "notes",
+          "notFound"
         ],
         "type": "object"
       },

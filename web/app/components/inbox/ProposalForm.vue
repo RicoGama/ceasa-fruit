@@ -11,7 +11,9 @@ type PriceQuote = components['schemas']['PriceQuote']
 type ProductUnits = NonNullable<Awaited<ReturnType<ReturnType<typeof useProductUnits>['load']>>>
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ inboxId: number, customerId: number | null }>()
+// request: o que a pessoa mandou, para responder olhando o pedido.
+const props = defineProps<{ inboxId: number, customerId: number | null, request?: { title: string, body: string | null } }>()
+const showRequest = ref(true)
 const emit = defineEmits<{ sent: [p: Proposal] }>()
 
 const api = useApi()
@@ -38,6 +40,7 @@ const form = reactive({
   paymentTermId: null as number | null, notes: '', recipientName: '', email: '', sendEmail: true,
 })
 const from = ref<'previous' | 'requested' | 'empty'>('empty')
+const notFound = ref<string[]>([])
 const loading = ref(false)
 const saving = ref(false)
 
@@ -47,6 +50,7 @@ async function loadDraft() {
   loading.value = false
   if (!data) return
   from.value = data.from
+  notFound.value = data.notFound ?? []
   Object.assign(form, {
     validUntil: data.validUntil, deliveryMode: data.deliveryMode, freight: null, paymentTermId: null,
     notes: data.notes ?? '', recipientName: data.recipientName ?? '', email: data.recipientEmail ?? '', sendEmail: !!data.recipientEmail,
@@ -144,14 +148,37 @@ async function send() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="from === 'previous' ? 'Revisar a proposta' : 'Responder com preços'" description="O preço vai só para quem pediu. Preço sugerido: o de hoje (ou a tabela do cliente)." :ui="{ content: 'sm:max-w-3xl' }">
+  <UModal v-model:open="open" :title="from === 'previous' ? 'Revisar a proposta' : 'Responder com preços'" description="O preço vai só para quem pediu. Preço sugerido: o de hoje (ou a tabela do cliente)." :ui="{ content: request ? 'sm:max-w-6xl' : 'sm:max-w-3xl' }">
     <template #body>
+      <div :class="request ? 'grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''">
+      <!-- O pedido, à vista enquanto se responde -->
+      <aside v-if="request" class="min-w-0 lg:sticky lg:top-0 lg:self-start" data-testid="proposal-request">
+        <button type="button" class="flex w-full items-center justify-between gap-2 text-left text-sm font-semibold text-highlighted lg:pointer-events-none" @click="showRequest = !showRequest">
+          <span class="flex min-w-0 items-center gap-2"><UIcon name="i-lucide-inbox" class="size-4 shrink-0 text-muted" /><span class="truncate">{{ request.title }}</span></span>
+          <UIcon :name="showRequest ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-4 shrink-0 text-muted lg:hidden" />
+        </button>
+        <div v-show="showRequest" class="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-xl bg-elevated/60 p-4 text-sm text-default lg:block lg:max-h-[calc(100dvh-16rem)]">
+          {{ request.body || 'Sem texto: veja os anexos no pedido.' }}
+        </div>
+      </aside>
       <div v-if="loading" class="space-y-2">
         <USkeleton v-for="i in 3" :key="i" class="h-12 rounded-lg" />
       </div>
-      <div v-else class="space-y-5" data-testid="proposal-form">
+      <div v-else class="min-w-0 space-y-5" data-testid="proposal-form">
         <p v-if="from === 'requested'" class="text-sm text-muted">
-          Os itens vieram do que a pessoa pediu no site.
+          Os itens vieram do que a pessoa pediu no site. Confira com o pedido.
+        </p>
+        <UAlert
+          v-if="notFound.length"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-search-x"
+          title="Não achamos no cadastro (lance à mão)"
+          :description="notFound.join(' · ')"
+          data-testid="proposal-not-found"
+        />
+        <p v-else-if="from === 'empty' && request" class="text-sm text-muted">
+          Monte os itens olhando o pedido: busque cada produto e coloque a quantidade.
         </p>
         <p v-else-if="from === 'previous'" class="text-sm text-muted">
           Partindo da proposta anterior: ajuste e envie a nova versão (a anterior fica guardada).
@@ -220,6 +247,7 @@ async function send() {
           </div>
           <UCheckbox v-model="form.sendEmail" label="Mandar por e-mail agora (senão, só registra; o texto fica para copiar no WhatsApp)" />
         </div>
+      </div>
       </div>
     </template>
     <template #footer>

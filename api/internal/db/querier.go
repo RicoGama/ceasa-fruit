@@ -451,6 +451,8 @@ type Querier interface {
 	LastInvoiceNumber(ctx context.Context, arg LastInvoiceNumberParams) (int32, error)
 	// session_open: a sessão ainda existe e não venceu (para "online" e "expirou").
 	ListAccessLog(ctx context.Context, arg ListAccessLogParams) ([]ListAccessLogRow, error)
+	// Para achar no cadastro os produtos citados no texto de um pedido.
+	ListActiveProductNames(ctx context.Context) ([]ListActiveProductNamesRow, error)
 	// Só o que aparece no site (item visível e produto ativo), na ordem do site.
 	// select_available: tem caixa Select livre (lotes Select − pedidos Select
 	// confirmados); só conta para produto elegível.

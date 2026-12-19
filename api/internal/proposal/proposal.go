@@ -15,6 +15,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -107,6 +109,8 @@ type ProposalDraft struct {
 	ValidUntil     string              `json:"validUntil" format:"date"`
 	DeliveryMode   string              `json:"deliveryMode" enum:"pickup,delivery"`
 	Notes          *string             `json:"notes"`
+	// Itens do texto do pedido que não foram achados no cadastro (o vendedor lança à mão).
+	NotFound []string `json:"notFound"`
 }
 
 type orderInput struct {
@@ -281,7 +285,7 @@ func (h *handler) draft(ctx context.Context, in *orderInput) (*draftOutput, erro
 			return notFound(err)
 		}
 		today := price.Today()
-		out = ProposalDraft{From: "empty", Items: []ProposalDraftItem{}, ValidUntil: today.AddDate(0, 0, 1).Format("2006-01-02"), DeliveryMode: "pickup",
+		out = ProposalDraft{From: "empty", Items: []ProposalDraftItem{}, NotFound: []string{}, ValidUntil: today.AddDate(0, 0, 1).Format("2006-01-02"), DeliveryMode: "pickup",
 			RecipientName: o.SenderName, RecipientEmail: o.SenderEmail}
 		var table *db.PriceTable
 		if o.CustomerID != nil {
@@ -364,6 +368,41 @@ func (h *handler) draft(ctx context.Context, in *orderInput) (*draftOutput, erro
 					}
 					qty := quantity.Quantity(max(it.Quantity, 1) * int64(quantity.One))
 					if err := add(it.ProductID, line, kind, nil, qty); err != nil {
+						return err
+					}
+				}
+				if len(out.Items) > 0 {
+					out.From = "requested"
+				}
+			}
+		}
+		// Pedido do site anterior ao mix guardado: lê o mix do próprio texto
+		// ("- 3 caixas de Tomate · Faisão Select"), achando o produto pelo nome.
+		if len(out.Items) == 0 && o.Body != nil {
+			lines := ParseMix(*o.Body)
+			if len(lines) > 0 {
+				names, err := tx.ListActiveProductNames(ctx)
+				if err != nil {
+					return err
+				}
+				byName := map[string]int64{}
+				for _, n := range names {
+					byName[normName(price.ProductName(n.Name, n.Variety, n.Grade))] = n.ID
+				}
+				for _, l := range lines {
+					id, ok := byName[normName(l.Name)]
+					if !ok {
+						out.NotFound = append(out.NotFound, fmt.Sprintf("%d × %s", l.Quantity, l.Name))
+						continue // nome que não está no cadastro: o vendedor lança à mão
+					}
+					line, kind := price.LineConventional, "stock"
+					if l.Select {
+						line = price.LineSelect
+					}
+					if l.Kg {
+						kind = "kg"
+					}
+					if err := add(id, line, kind, nil, quantity.Quantity(l.Quantity*int64(quantity.One))); err != nil {
 						return err
 					}
 				}
@@ -668,6 +707,56 @@ func Text(p Proposal, company string) string {
 		fmt.Fprintf(&b, "\n%s\n", *p.Notes)
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// MixLine: uma linha do mix escrito no texto do pedido do site.
+type MixLine struct {
+	Quantity int64
+	Kg       bool
+	Name     string
+	Select   bool
+}
+
+var mixLine = regexp.MustCompile(`^-\s*(\d+)\s+(\S+)\s+de\s+(.+?)(\s+·\s+Faisão Select)?\s*$`)
+
+// ParseMix lê as linhas "- 3 caixas de Tomate" depois de "Mix de interesse:".
+func ParseMix(body string) []MixLine {
+	var out []MixLine
+	in := false
+	for _, raw := range strings.Split(body, "\n") {
+		l := strings.TrimSpace(raw)
+		if strings.HasPrefix(l, "Mix de interesse") {
+			in = true
+			continue
+		}
+		if !in {
+			continue
+		}
+		if l == "" || !strings.HasPrefix(l, "-") {
+			if len(out) > 0 {
+				break
+			}
+			continue
+		}
+		m := mixLine.FindStringSubmatch(l)
+		if m == nil {
+			continue
+		}
+		q, err := strconv.ParseInt(m[1], 10, 64)
+		if err != nil || q < 1 || q > 99999 {
+			continue
+		}
+		unit := strings.ToLower(m[2])
+		out = append(out, MixLine{Quantity: q, Kg: strings.HasPrefix(unit, "quilo"), Name: m[3], Select: m[4] != ""})
+	}
+	return out
+}
+
+// normName: compara nomes sem acento, caixa ou espaços repetidos.
+func normName(s string) string {
+	s = strings.ToLower(strings.Join(strings.Fields(s), " "))
+	r := strings.NewReplacer("á", "a", "à", "a", "â", "a", "ã", "a", "é", "e", "ê", "e", "í", "i", "ó", "o", "ô", "o", "õ", "o", "ú", "u", "ü", "u", "ç", "c", "(", "", ")", "")
+	return strings.Join(strings.Fields(r.Replace(s)), " ")
 }
 
 // dmy: "2026-12-19" → "19/12/2026".

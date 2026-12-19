@@ -8286,6 +8286,7 @@ export interface components {
             /** @enum {string} */
             from: "previous" | "requested" | "empty";
             items: components["schemas"]["ProposalDraftItem"][];
+            notFound: string[];
             notes: string | null;
             recipientEmail: string | null;
             recipientName: string | null;

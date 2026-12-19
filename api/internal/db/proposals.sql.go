@@ -196,6 +196,43 @@ func (q *Queries) GetInboxRequested(ctx context.Context, id int64) ([]byte, erro
 	return requested, err
 }
 
+const listActiveProductNames = `-- name: ListActiveProductNames :many
+SELECT id, name, variety, grade FROM products WHERE active
+`
+
+type ListActiveProductNamesRow struct {
+	ID      int64
+	Name    string
+	Variety *string
+	Grade   *string
+}
+
+// Para achar no cadastro os produtos citados no texto de um pedido.
+func (q *Queries) ListActiveProductNames(ctx context.Context) ([]ListActiveProductNamesRow, error) {
+	rows, err := q.db.Query(ctx, listActiveProductNames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveProductNamesRow
+	for rows.Next() {
+		var i ListActiveProductNamesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Variety,
+			&i.Grade,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProposalItems = `-- name: ListProposalItems :many
 SELECT i.id, i.proposal_id, i.position, i.product_id, i.line, i.unit_kind, i.packaging_id, i.unit_label, i.quantity, i.unit_price, i.total, pr.name AS product_name, pr.variety AS product_variety, pr.grade AS product_grade
 FROM proposal_items i

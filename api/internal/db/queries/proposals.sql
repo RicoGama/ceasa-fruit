@@ -61,3 +61,7 @@ FROM proposals p WHERE p.id = ANY (@ids::bigint[]);
 UPDATE proposals
 SET status = 'accepted', decision_note = 'Virou venda', decided_by = sqlc.narg('decided_by'), decided_at = now(), updated_at = now()
 WHERE inbox_order_id = @inbox_order_id AND status = 'sent';
+
+-- name: ListActiveProductNames :many
+-- Para achar no cadastro os produtos citados no texto de um pedido.
+SELECT id, name, variety, grade FROM products WHERE active;

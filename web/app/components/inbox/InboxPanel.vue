@@ -485,7 +485,7 @@ const timeline = computed(() => [...(o.value?.timeline ?? [])].reverse())
       </div>
     </template>
   </USlideover>
-  <InboxProposalForm v-if="o" v-model:open="proposalOpen" :inbox-id="o.id" :customer-id="o.customer?.id ?? null" @sent="onSent" />
+  <InboxProposalForm v-if="o" v-model:open="proposalOpen" :inbox-id="o.id" :customer-id="o.customer?.id ?? null" :request="{ title: o.subject || `Pedido nº ${o.id} · ${who}`, body: o.body ?? null }" @sent="onSent" />
   <UModal v-model:open="loseOpen" title="A proposta não fechou" description="O pedido sai dos abertos, com o motivo (entra no painel do gestor).">
     <template #body>
       <div class="space-y-3">
